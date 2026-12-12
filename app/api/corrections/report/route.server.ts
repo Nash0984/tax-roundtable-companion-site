@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { appendCorrectionRow } from "@/corrections/corrections-sheet-store";
 import { checkCorrectionReport, type CorrectionReport } from "@/corrections/report-correction";
 import { todayInSiteTimeZone } from "@/dates/format-dates";
-import { comesFromThisSite } from "@/moderators/moderator-requests";
+import { readJsonBody } from "@/page-requests/read-json-body";
+import { comesFromThisSite, siteAddress } from "@/moderators/moderator-requests";
 import { usesSampleContent } from "@/site-content/load-site-content";
 
 // "Report a correction" on /errata/. Adds a hidden "Reported" row to Errata_Master.
@@ -12,13 +13,13 @@ export async function POST(request: Request) {
   if (!comesFromThisSite(request)) return new NextResponse(null, { status: 403 });
   if (usesSampleContent()) return new NextResponse("This copy of the site uses sample content and saves nothing.", { status: 409 });
   const wantsJson = (request.headers.get("content-type") ?? "").includes("application/json");
-  const fields: Record<string, unknown> = wantsJson ? await request.json().catch(() => ({})) : Object.fromEntries(await request.formData());
+  const fields: Record<string, unknown> = wantsJson ? await readJsonBody(request) : Object.fromEntries(await request.formData());
   const field = (name: string) => (typeof fields[name] === "string" ? (fields[name] as string) : "");
 
   const respond = (result: "sent" | "personal-details" | "missing-details" | "not-sent") =>
     wantsJson
       ? NextResponse.json({ result }, { status: result === "sent" ? 200 : result === "not-sent" ? 503 : 400 })
-      : NextResponse.redirect(new URL(`/errata/?report=${result}#report-correction`, request.url), 303);
+      : NextResponse.redirect(siteAddress(`/errata/?report=${result}#report-correction`, request), 303);
 
   // A filled-in hidden "website" box means a robot sent the form. Say thanks and drop it.
   if (field("website")) return respond("sent");

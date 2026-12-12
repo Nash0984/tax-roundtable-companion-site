@@ -30,9 +30,17 @@ export async function requireModerator(request: Request): Promise<Moderator | Ne
   return check.moderator;
 }
 
+/**
+ * An address on this site. Behind Cloud Run's front end, the address the server sees can
+ * differ from the public one, so SITE_ORIGIN (the public address) is used when it is set.
+ */
+export function siteAddress(path: string, request: Request): URL {
+  return new URL(path, process.env.SITE_ORIGIN || request.url);
+}
+
 /** Sends the moderator back to the desk with one of the fixed result messages. */
 export function backToModeratorDesk(request: Request, result: string): NextResponse {
-  const url = new URL("/admin/", request.url);
+  const url = siteAddress("/admin/", request);
   url.searchParams.set("result", result);
   return NextResponse.redirect(url, 303);
 }

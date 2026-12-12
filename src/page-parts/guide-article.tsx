@@ -196,6 +196,9 @@ export function HelpfulQuestion({ guide }: { guide: Guide }) {
       <p className="thanks helpful-thanks-note" id="helpful-thanks" tabIndex={-1}>
         Thanks. We count answers, not names.
       </p>
+      <p className="thanks helpful-thanks-note" id="helpful-not-counted" tabIndex={-1}>
+        Your answer was not counted. Try again later.
+      </p>
       <p>
         Something missing? <ExternalLink href={ROUNDTABLE_DISCUSSION_URL}>Ask on Groups.io</ExternalLink>
       </p>

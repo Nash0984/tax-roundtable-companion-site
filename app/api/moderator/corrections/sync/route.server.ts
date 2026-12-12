@@ -6,6 +6,6 @@ import { backToModeratorDesk, requireModerator } from "@/moderators/moderator-re
 export async function POST(request: Request) {
   const moderator = await requireModerator(request);
   if (moderator instanceof NextResponse) return moderator;
-  const result = await syncCorrectionsToSite();
+  const result = await syncCorrectionsToSite().catch(() => ({ succeeded: false }));
   return backToModeratorDesk(request, result.succeeded ? "sync-done" : "sync-failed");
 }

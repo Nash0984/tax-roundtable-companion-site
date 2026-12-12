@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { comesFromThisSite } from "@/moderators/moderator-requests";
+import { comesFromThisSite, siteAddress } from "@/moderators/moderator-requests";
 import { MODERATOR_SESSION_COOKIE, endModeratorSession } from "@/moderators/moderator-session";
 
 export async function POST(request: Request) {
@@ -8,5 +8,5 @@ export async function POST(request: Request) {
   const jar = await cookies();
   await endModeratorSession(jar.get(MODERATOR_SESSION_COOKIE)?.value);
   jar.delete(MODERATOR_SESSION_COOKIE);
-  return NextResponse.redirect(new URL("/", request.url), 303);
+  return NextResponse.redirect(siteAddress("/", request), 303);
 }

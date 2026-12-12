@@ -1,12 +1,13 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { comesFromThisSite } from "@/moderators/moderator-requests";
+import { readJsonBody } from "@/page-requests/read-json-body";
 import { MODERATOR_SESSION_COOKIE, SESSION_LENGTH_MS, startModeratorSession } from "@/moderators/moderator-session";
 
 // Trades a Firebase ID token from Google sign-in for a moderator session cookie.
 export async function POST(request: Request) {
   if (!comesFromThisSite(request)) return NextResponse.json({ result: "refused" }, { status: 403 });
-  const body = (await request.json().catch(() => ({}))) as { idToken?: unknown };
+  const body = await readJsonBody(request);
   if (typeof body.idToken !== "string") return NextResponse.json({ result: "invalid-token" }, { status: 400 });
 
   const start = await startModeratorSession(body.idToken);
