@@ -2,8 +2,7 @@
 //   GOOGLE_CLOUD_PROJECT=your-project npm run moderators:add -- someone@example.org
 // To remove someone, set "active" to false on their document in the Firebase console.
 
-import { FieldValue } from "firebase-admin/firestore";
-import { COLLECTIONS, getDatabase } from "../src/google-cloud/firestore-database";
+import { COLLECTIONS, FieldValue, getDatabase } from "../src/storage/database";
 
 async function main() {
   const email = (process.argv[2] ?? "").trim().toLowerCase();

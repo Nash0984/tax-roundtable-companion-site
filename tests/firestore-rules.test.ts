@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { COLLECTIONS } from "@/google-cloud/firestore-database";
+import { COLLECTIONS } from "@/storage/database";
 
 // The Firestore emulator needs Java plus a separate emulator download, which this
 // project's test setup does not fetch. These tests check the rules file's intent instead:

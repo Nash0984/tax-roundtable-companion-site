@@ -1,5 +1,4 @@
-import { FieldValue } from "firebase-admin/firestore";
-import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
+import { COLLECTIONS, FieldValue, getDatabase } from "@/storage/database";
 
 // Adds one to a guide's Yes or No count. Only the count changes: no IP address,
 // no cookie, no time stamp and no free text is stored.

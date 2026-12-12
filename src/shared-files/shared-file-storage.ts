@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Storage } from "@google-cloud/storage";
-import { FieldValue } from "firebase-admin/firestore";
 import { requireEnvironmentValue } from "@/google-cloud/google-api-clients";
-import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
+import { COLLECTIONS, FieldValue, getDatabase } from "@/storage/database";
 import type { SharedFileTag } from "@/site-content/site-content-types";
 import { makeSlug } from "@/text/make-slug";
 

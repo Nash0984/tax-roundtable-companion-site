@@ -35,8 +35,8 @@ export async function loadPublicSiteContent(now: () => number = Date.now): Promi
   // Live content changes, so these pages are rendered for each request.
   await connection();
   if (!publicContentRead || now() - publicContentRead.loadedAt >= PUBLIC_CONTENT_REUSE_MS) {
-    const { loadFirestorePublicSiteContent } = await import("./firestore-site-content");
-    const content = loadFirestorePublicSiteContent();
+    const { loadStoredPublicSiteContent } = await import("./stored-site-content");
+    const content = loadStoredPublicSiteContent();
     publicContentRead = { loadedAt: now(), content };
     // A failed read is not reused: the next page view tries again.
     content.catch(() => {
@@ -49,6 +49,6 @@ export async function loadPublicSiteContent(now: () => number = Date.now): Promi
 export async function loadModeratorDeskContent(moderatorEmail: string): Promise<ModeratorDeskContent> {
   if (usesSampleContent()) return loadSampleModeratorDeskContent();
   await connection();
-  const { loadFirestoreModeratorDeskContent } = await import("./firestore-site-content");
-  return loadFirestoreModeratorDeskContent(moderatorEmail);
+  const { loadStoredModeratorDeskContent } = await import("./stored-site-content");
+  return loadStoredModeratorDeskContent(moderatorEmail);
 }

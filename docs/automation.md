@@ -77,6 +77,8 @@ Each guide ends with Yes and No buttons. A press adds one to the guide's `helpfu
 
 ## Where each record lives
 
+On Neon, each collection name below is a value in the `collection` column of the `documents` table. Nothing reaches Neon from a browser: the site's server and jobs hold the only connection, and they return public records only on public pages. `firestore.rules` applies to Firestore only.
+
 | Collection | Who can read it | What it holds |
 | --- | --- | --- |
 | `guides` | Everyone when published; drafts are admin-only | Guide text, sources, review dates, Yes/No counts |

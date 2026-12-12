@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { FieldValue } from "firebase-admin/firestore";
-import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
+import { COLLECTIONS, FieldValue, getDatabase } from "@/storage/database";
 import { removeHtmlElements } from "@/text/remove-html-elements";
 
 // The IRS source watcher job. It checks each IRS page that guides cite, stores a content

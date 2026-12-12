@@ -1,5 +1,4 @@
-import { FieldValue } from "firebase-admin/firestore";
-import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
+import { ALREADY_EXISTS, COLLECTIONS, FieldValue, getDatabase } from "@/storage/database";
 import type { TopicAreaId } from "@/topic-areas/topic-areas";
 
 // Adds one message to a topic's monthly counts (admin-only "topicSignals").
@@ -63,7 +62,7 @@ export async function suggestGuideIfBusy(month: string, topicArea: TopicAreaId, 
       });
     return true;
   } catch (error) {
-    if ((error as { code?: number }).code === 6) return false; // Already suggested this month.
+    if ((error as { code?: number }).code === ALREADY_EXISTS) return false; // Already suggested this month.
     throw error;
   }
 }
