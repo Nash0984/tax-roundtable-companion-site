@@ -31,6 +31,40 @@ export function fingerprintContent(bytes: Uint8Array, contentType: string): stri
   return hash.digest("hex");
 }
 
+/**
+ * Guides cite government pages, so the watcher only opens https addresses on a .gov site,
+ * with no port or user name. This keeps a mistyped or planted source from making the job
+ * call an internal or unrelated address.
+ */
+export function isWatchableSource(address: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch {
+    return false;
+  }
+  return url.protocol === "https:" && !url.port && !url.username && !url.password && url.hostname.endsWith(".gov");
+}
+
+const MAX_REDIRECTS = 5;
+
+/** Fetches a government page, following a redirect only when it leads to another watchable address. */
+export async function fetchGovernmentPage(address: string, fetchImpl: typeof fetch = fetch): Promise<Response> {
+  let current = address;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    if (!isWatchableSource(current)) throw new Error("The address is not a watched government page.");
+    const response = await fetchImpl(current, {
+      headers: { "User-Agent": "RoundtableCompanionSite-SourceWatcher/1.0", Accept: "text/html,application/pdf;q=0.9,*/*;q=0.8" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(60_000),
+    });
+    const location = response.headers.get("location");
+    if (response.status < 300 || response.status >= 400 || !location) return response;
+    current = new URL(location, current).toString();
+  }
+  throw new Error("Too many redirects.");
+}
+
 export const sourceCheckId = (url: string) => createHash("sha256").update(url).digest("hex").slice(0, 32);
 
 export interface SourceWatchSummary {
@@ -48,7 +82,7 @@ export async function watchIrsSources(fetchImpl: typeof fetch = fetch, now = new
   for (const guide of guides.docs) {
     const sources = (guide.get("sources") ?? []) as { url?: unknown }[];
     for (const source of sources) {
-      if (typeof source.url !== "string" || !/^https:\/\//.test(source.url)) continue;
+      if (typeof source.url !== "string" || !isWatchableSource(source.url)) continue;
       citedBy.set(source.url, [...(citedBy.get(source.url) ?? []), guide.id]);
     }
   }
@@ -58,11 +92,7 @@ export async function watchIrsSources(fetchImpl: typeof fetch = fetch, now = new
     const record = database.collection(COLLECTIONS.sourceChecks).doc(sourceCheckId(url));
     const previous = (await record.get()).data();
     try {
-      const response = await fetchImpl(url, {
-        headers: { "User-Agent": "RoundtableCompanionSite-SourceWatcher/1.0", Accept: "text/html,application/pdf;q=0.9,*/*;q=0.8" },
-        redirect: "follow",
-        signal: AbortSignal.timeout(60_000),
-      });
+      const response = await fetchGovernmentPage(url, fetchImpl);
       if (!response.ok) throw new Error(`Status ${response.status}`);
       const fingerprint = fingerprintContent(new Uint8Array(await response.arrayBuffer()), response.headers.get("content-type") ?? "");
       const changed = typeof previous?.fingerprint === "string" && previous.fingerprint !== fingerprint;

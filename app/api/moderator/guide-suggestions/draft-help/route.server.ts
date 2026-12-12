@@ -12,13 +12,13 @@ export async function POST(request: Request) {
   const suggestionId = readFormText(await request.formData(), "suggestionId", 120);
   const reference = getDatabase().collection(COLLECTIONS.guideSuggestions).doc(suggestionId || "-");
   const suggestion = readGuideSuggestion((await reference.get()).data() ?? {}, reference.id);
-  if (!suggestionId || !suggestion) return backToModeratorDesk(request, "action-failed");
+  if (!suggestionId || !suggestion) return backToModeratorDesk("action-failed");
   try {
     const outline = await draftGuideOutline(suggestion);
-    if (!outline) return backToModeratorDesk(request, "outline-failed");
+    if (!outline) return backToModeratorDesk("outline-failed");
     await reference.update({ draftOutline: outline });
-    return backToModeratorDesk(request, "outline-saved");
+    return backToModeratorDesk("outline-saved");
   } catch {
-    return backToModeratorDesk(request, "outline-failed");
+    return backToModeratorDesk("outline-failed");
   }
 }

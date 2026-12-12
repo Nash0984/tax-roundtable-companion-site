@@ -7,5 +7,5 @@ export async function POST(request: Request) {
   if (moderator instanceof NextResponse) return moderator;
   const slug = readFormText(await request.formData(), "slug", 120);
   const done = slug ? await markGuideReviewed(slug).catch(() => false) : false;
-  return backToModeratorDesk(request, done ? "guide-reviewed" : "action-failed");
+  return backToModeratorDesk(done ? "guide-reviewed" : "action-failed");
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fingerprintContent, sourceCheckId } from "./watch-irs-sources";
+import { fetchGovernmentPage, fingerprintContent, isWatchableSource, sourceCheckId } from "./watch-irs-sources";
 
 const html = (body: string) => new TextEncoder().encode(body);
 
@@ -17,5 +17,26 @@ describe("source fingerprints", () => {
   it("uses a safe, stable record id for each address", () => {
     expect(sourceCheckId("https://www.irs.gov/pub/irs-pdf/p4012.pdf")).toMatch(/^[a-f0-9]{32}$/);
     expect(sourceCheckId("https://www.irs.gov/pub/irs-pdf/p4012.pdf")).toBe(sourceCheckId("https://www.irs.gov/pub/irs-pdf/p4012.pdf"));
+  });
+});
+
+describe("which source addresses the watcher opens", () => {
+  it.each(["https://www.irs.gov/pub/irs-pdf/p4012.pdf", "https://www.govinfo.gov/app/details/USCODE", "https://revenue.pa.gov/"])("opens %s", (address) => {
+    expect(isWatchableSource(address)).toBe(true);
+  });
+
+  it.each(["http://www.irs.gov/", "https://169.254.169.254/latest", "https://irs.gov.example.com/", "https://www.irs.gov:8443/", "https://user@www.irs.gov/", "not a link"])("refuses %s", (address) => {
+    expect(isWatchableSource(address)).toBe(false);
+  });
+
+  it("follows a redirect to another government page and refuses one that leaves", async () => {
+    const pages: Record<string, Response> = {
+      "https://www.irs.gov/old": new Response(null, { status: 301, headers: { location: "/new" } }),
+      "https://www.irs.gov/new": new Response("ok", { status: 200 }),
+      "https://www.irs.gov/away": new Response(null, { status: 302, headers: { location: "http://localhost:8080/" } }),
+    };
+    const fakeFetch = (async (input: string | URL | Request) => pages[String(input)] ?? new Response(null, { status: 404 })) as typeof fetch;
+    expect(await (await fetchGovernmentPage("https://www.irs.gov/old", fakeFetch)).text()).toBe("ok");
+    await expect(fetchGovernmentPage("https://www.irs.gov/away", fakeFetch)).rejects.toThrow("not a watched government page");
   });
 });

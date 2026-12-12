@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readHelpfulAnswer, recordHelpfulAnswer } from "@/helpful-tally/record-helpful-answer";
-import { comesFromThisSite, siteAddress } from "@/moderators/moderator-requests";
+import { comesFromThisSite, redirectToSitePage } from "@/moderators/moderator-requests";
 import { readJsonBody } from "@/page-requests/read-json-body";
 import { usesSampleContent } from "@/site-content/load-site-content";
 
@@ -15,5 +15,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
 
   const counted = await recordHelpfulAnswer(slug, answer).catch(() => false);
   if (wantsJson) return new NextResponse(null, { status: counted ? 204 : 404 });
-  return NextResponse.redirect(siteAddress(`/guides/${slug}/#${counted ? "helpful-thanks" : "helpful-not-counted"}`, request), 303);
+  return redirectToSitePage(`/guides/${slug}/#${counted ? "helpful-thanks" : "helpful-not-counted"}`);
 }
