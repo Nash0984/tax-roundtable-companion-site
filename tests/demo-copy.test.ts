@@ -51,6 +51,16 @@ describe.skipIf(!hasDemoCopy)("the demo copy in out/", () => {
     for (const page of pages) expect(readFileSync(page, "utf8"), page).not.toMatch(/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}\.[A-Za-z]{2,24}/);
   });
 
+  it("opens outside links in a new tab without giving that site a way back to this one", () => {
+    for (const page of pages) {
+      const { document } = new JSDOM(readFileSync(page, "utf8")).window;
+      for (const link of document.querySelectorAll('a[target="_blank"]')) {
+        const rel = (link.getAttribute("rel") ?? "").split(/\s+/);
+        expect(rel, `${path.relative(outDir, page)}: ${link.getAttribute("href")}`).toEqual(expect.arrayContaining(["noopener", "noreferrer"]));
+      }
+    }
+  });
+
   it("says on every page that it is not an official IRS website", () => {
     for (const page of pages) expect(readFileSync(page, "utf8"), page).toContain("This is not an official IRS website.");
   });
