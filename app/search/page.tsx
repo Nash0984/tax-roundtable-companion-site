@@ -10,11 +10,11 @@ import { readPageQuery, type PageSearchParams } from "@/page-requests/read-page-
 import { TAXPAYER_ID_SEARCH_MESSAGE, looksLikeTaxpayerIdNumber } from "@/privacy/find-taxpayer-id-numbers";
 import { textMatchesQuery } from "@/search/site-search";
 import { loadPublicSiteContent } from "@/site-content/load-site-content";
-import { CURRENT_TAX_YEAR, STARTER_SETS } from "@/site-settings/site-settings";
+import { CURRENT_TAX_YEAR, SECTION_NAMES, STARTER_SET_LABELS, STARTER_SETS } from "@/site-settings/site-settings";
 
 export const metadata: Metadata = { title: "Search" };
 
-// Search covers published guides, guide updates and files.
+// Search covers published guides, Pub corrections and files.
 // A query that looks like an SSN, ITIN or EIN is refused here too, not only in the browser,
 // and it is never shown back on the page.
 
@@ -51,7 +51,7 @@ export default async function SearchPage({ searchParams }: { searchParams: PageS
         <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Search" }]} />
 
         <div data-search-state="empty" hidden={state !== "empty"}>
-          <h1>Search guides, updates and files</h1>
+          <h1>Search the site</h1>
           <div className="card stack-gap">
             <SearchForm inputId="search-empty" label="Search" errorMessage={blocked ? TAXPAYER_ID_SEARCH_MESSAGE : ""} />
           </div>
@@ -61,12 +61,12 @@ export default async function SearchPage({ searchParams }: { searchParams: PageS
           <h1>Search results</h1>
           <div className="alert alert-info">
             <p>
-              Showing results that match <strong data-search-query="">{searchText}</strong> for <span data-search-years="">{yearsLabel}</span>.
+              Results for <strong data-search-query="">{searchText}</strong>, <span data-search-years="">{yearsLabel}</span>.
             </p>
           </div>
           <div className="results">
             <section data-search-group="guides" hidden={guideHits === 0} aria-labelledby="search-guides-heading">
-              <h2 id="search-guides-heading">Topic guides</h2>
+              <h2 id="search-guides-heading">{SECTION_NAMES.guides}</h2>
               <ul className="glist">
                 {content.guides.map((guide) => (
                   <GuideCard guide={guide} hidden={!guideMatches(guide.slug)} key={guide.slug} />
@@ -74,7 +74,7 @@ export default async function SearchPage({ searchParams }: { searchParams: PageS
               </ul>
             </section>
             <section data-search-group="corrections" hidden={correctionHits === 0} aria-labelledby="search-corrections-heading">
-              <h2 id="search-corrections-heading">Guide updates</h2>
+              <h2 id="search-corrections-heading">{SECTION_NAMES.corrections}</h2>
               <div className="card">
                 <ul className="ulist">
                   {content.corrections.map((correction) => (
@@ -97,7 +97,7 @@ export default async function SearchPage({ searchParams }: { searchParams: PageS
               </div>
             </section>
             <section data-search-group="files" hidden={fileHits === 0} aria-labelledby="search-files-heading">
-              <h2 id="search-files-heading">Files</h2>
+              <h2 id="search-files-heading">{SECTION_NAMES.files}</h2>
               <ul className="flist">
                 {content.files.map((file) => (
                   <li
@@ -129,23 +129,23 @@ export default async function SearchPage({ searchParams }: { searchParams: PageS
 
         <div data-search-state="none" hidden={state !== "none"}>
           <h1>
-            No guides match <span data-search-query="">‘{searchText}’</span> for <span data-search-years="">{yearsLabel}</span>.
+            Nothing found for <span data-search-query="">‘{searchText}’</span> in <span data-search-years="">{yearsLabel}</span>.
           </h1>
-          <p className="lead">Try a form number, publication tab or reject code. Or use one of the options below.</p>
+          <p className="lead">Try a form number, a Pub page such as C-3, or a reject code such as IND-181-01. Or use one of the options below.</p>
           <div className="btn-row">
             <a className="btn" href={`/search/?q=${encodeURIComponent(searchText)}&year=all`} data-include-prior-year="" hidden={year === "all"}>
               Include {CURRENT_TAX_YEAR - 1} returns
             </a>
             <a className="btn btn-outline" href="/errata/">
-              Check guide updates
+              Check Pub corrections
             </a>
           </div>
-          <h2>Starter sets</h2>
+          <h2>Start from your situation</h2>
           <ul className="chips">
             {STARTER_SETS.map((starterSet) => (
               <li key={starterSet}>
                 <a className="chip" href={`/guides/?starter=${encodeURIComponent(starterSet)}&year=all`}>
-                  {starterSet}
+                  {STARTER_SET_LABELS[starterSet]}
                 </a>
               </li>
             ))}

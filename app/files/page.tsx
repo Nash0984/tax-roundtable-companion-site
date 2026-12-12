@@ -6,9 +6,10 @@ import { FileTagBadge } from "@/page-parts/status-badges";
 import { readPageQuery, type PageSearchParams } from "@/page-requests/read-page-query";
 import { countLabel } from "@/search/site-search";
 import { loadPublicSiteContent } from "@/site-content/load-site-content";
+import { FILE_TAG_LABELS, SECTION_NAMES } from "@/site-settings/site-settings";
 import type { SharedFile, SharedFileTag, SiteLink } from "@/site-content/site-content-types";
 
-export const metadata: Metadata = { title: "Files & links" };
+export const metadata: Metadata = { title: SECTION_NAMES.files };
 
 const FILE_TAGS: SharedFileTag[] = ["Evergreen", "Prior tax year", "Coordinator example"];
 
@@ -34,13 +35,13 @@ export default async function FilesAndLinksPage({ searchParams }: { searchParams
   return (
     <SitePage section="files" contentAsOf={content.contentAsOf}>
       <div className="wrap page">
-        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Files & links" }]} />
-        <h1>Files &amp; links</h1>
-        <p className="lead">Links, tools and shared files for your site, such as desk aids and checklists.</p>
+        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: SECTION_NAMES.files }]} />
+        <h1>Forms &amp; desk aids</h1>
+        <p className="lead">Desk aids, checklists, tools and links to use at your site.</p>
         <div className="grid grid-2 files-top">
           <div className="card">
-            <h2>Starter links</h2>
-            {starterLinks.some((link) => !link.url) ? <p className="muted">Some links have not been added yet.</p> : null}
+            <h2>Start here</h2>
+            {starterLinks.some((link) => !link.url) ? <p className="muted">Some links are not added yet.</p> : null}
             <ul className="plain">
               {starterLinks.map((link) => (
                 <li key={link.id}>
@@ -61,7 +62,7 @@ export default async function FilesAndLinksPage({ searchParams }: { searchParams
                     <h3>
                       <LinkItem link={tool} />
                     </h3>
-                    <p>{tool.url ? tool.description : "Link not added yet."}</p>
+                    <p>{tool.url ? tool.description : "Link is not added yet."}</p>
                   </div>
                 </li>
               ))}
@@ -70,33 +71,33 @@ export default async function FilesAndLinksPage({ searchParams }: { searchParams
         </div>
         <div className="card files-card">
           <div className="head-row">
-            <h2>Files</h2>
+            <h2>Desk aids and checklists</h2>
           </div>
           <form className="js-file-filter" method="get" action="/files/">
             <fieldset className="seg">
-              <legend className="label">Show files tagged</legend>
+              <legend className="label">Show</legend>
               <div className="seg-opts">
                 <label className="seg-opt">
                   <input type="radio" name="tag" value="" defaultChecked={tagChoice === ""} />
-                  <span>All tags</span>
+                  <span>All</span>
                 </label>
                 {FILE_TAGS.map((tag) => (
                   <label className="seg-opt" key={tag}>
                     <input type="radio" name="tag" value={tag} defaultChecked={tagChoice === tag} />
-                    <span>{tag}</span>
+                    <span>{FILE_TAG_LABELS[tag]}</span>
                   </label>
                 ))}
               </div>
             </fieldset>
             <div className="btn-row hide-with-script">
               <button className="btn btn-outline btn-sm" type="submit">
-                Show files
+                Show matching items
               </button>
             </div>
           </form>
           <p className="result-note" id="file-count" role="status" aria-live="polite">
-            {countLabel(shownCount, "file", "files")}
-            {tagChoice ? ` tagged ${tagChoice}` : ""}.
+            {countLabel(shownCount, "item", "items")}
+            {tagChoice ? `: ${FILE_TAG_LABELS[tagChoice]}` : ""}.
           </p>
           <ul className="flist">
             {content.files.map((file) => (
@@ -123,7 +124,7 @@ export default async function FilesAndLinksPage({ searchParams }: { searchParams
                   </h3>
                   <p>
                     {file.note ? `${file.note}. ` : ""}
-                    {file.hasDownload ? describeDownload(file) : "No file attached yet."}
+                    {file.hasDownload ? describeDownload(file) : "No download attached yet."}
                   </p>
                 </div>
                 <FileTagBadge tag={file.tag} />

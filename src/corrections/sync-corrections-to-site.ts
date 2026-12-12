@@ -6,7 +6,7 @@ import { readAllCorrectionRows } from "./corrections-sheet-store";
 
 // Copies the rows that belong on the public site from Errata_Master into Firestore.
 // Runs on a schedule (Cloud Run job "corrections-sync") and from "Sync now" on /admin.
-// If reading the sheet fails, the saved copy in Firestore stays, and the Guide updates
+// If reading the sheet fails, the saved copy in Firestore stays, and the Pub corrections
 // page shows a notice that the list may be out of date.
 
 export interface CorrectionsSyncResult {

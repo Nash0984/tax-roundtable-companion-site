@@ -5,9 +5,9 @@ A free reference website for members of the Free Tax Preparation Roundtable, a G
 The site has four public pages:
 
 - **Home** (`/`): search and the newest guides and corrections.
-- **Topic guides** (`/guides/`): short how-to pages written fresh from IRS sources. Each one opens with a short answer, shows its tax year and review dates, defines acronyms, links every rule to its IRS source, prints to a US Letter page, and asks "Was this guide helpful?"
-- **Guide updates** (`/errata/`): corrections to IRS training publications, such as Pub 4012.
-- **Files & links** (`/files/`): desk aids, checklists and links.
+- **How-to guides** (`/guides/`): short how-to pages written fresh from IRS sources. Each one opens with a short answer, shows its tax year and review dates, defines acronyms, links every rule to its IRS source, prints to a US Letter page, and asks "Was this guide helpful?"
+- **Pub corrections** (`/errata/`): corrections to IRS training pubs, such as Pub 4012.
+- **Forms & desk aids** (`/files/`): desk aids, checklists, tools and links.
 
 Moderators use the moderator desk (`/admin/`) after Google sign-in.
 
@@ -126,7 +126,7 @@ Do these once, in this order. Commands use `PROJECT` for your Google Cloud proje
 12. **Create the jobs.** Create three Cloud Run jobs from the same image, each with command `node` and arguments `dist/jobs/run-job.mjs,<job name>`: `topic-reader`, `corrections-sync` and `daily-checks`.
 13. **Cloud Scheduler.** Create three schedules that run the jobs: `topic-reader` every hour (`0 * * * *`), `corrections-sync` every 15 minutes (`*/15 * * * *`), and `daily-checks` every day at 5 AM Eastern (`0 5 * * *`, time zone America/New_York). Each schedule calls the Cloud Run Admin API's `jobs.run` with the service account.
 14. **Keep searches out of the logs.** Cloud Run logs each request's address. The site blocks searches that look like an SSN, ITIN or EIN before they are sent, but with JavaScript turned off one could still reach the log. In Cloud Logging, add an exclusion filter for request logs whose address contains `/search/?q=`.
-15. **Upload the guides.** `GOOGLE_CLOUD_PROJECT=PROJECT npm run guides:upload -- content/sample-site-content.json`, then press "Sync now" on `/admin` to fill Guide updates.
+15. **Upload the guides.** `GOOGLE_CLOUD_PROJECT=PROJECT npm run guides:upload -- content/sample-site-content.json`, then press "Sync now" on `/admin` to fill Pub corrections.
 
 ## Settings
 

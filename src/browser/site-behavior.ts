@@ -1,7 +1,7 @@
 // The site's only browser script. The pages work without it; it adds:
 // - the mobile menu button
 // - blocking searches and form entries that look like an SSN, ITIN or EIN
-// - instant filters on Topic guides and Files & links
+// - instant filters on How-to guides and Forms & desk aids
 // - search, filters and forms in the demo copy, which has no server
 // - sending "Was this guide helpful?" and "Report a correction" without leaving the page
 // It uses the same matching rules as the server (src/search/site-search.ts).
@@ -83,7 +83,7 @@ function setUpSearchForms() {
   }
 }
 
-/* Topic guides: filter the list in the page. */
+/* How-to guides: filter the list in the page. */
 function setUpGuideFilters() {
   const browser = one<HTMLElement>("[data-guide-browser]");
   const form = one<HTMLFormElement>(".js-guide-filters", browser ?? document);
@@ -171,7 +171,7 @@ function setUpGuideFilters() {
   if (isDemoCopy) apply(readGuideFilters(new URLSearchParams(location.search), allowed, defaultYear));
 }
 
-/* Files & links: filter files by tag. */
+/* Forms & desk aids: filter files by tag. */
 function setUpFileFilter() {
   const form = one<HTMLFormElement>(".js-file-filter");
   if (!form) return;
@@ -185,7 +185,10 @@ function setUpFileFilter() {
       file.hidden = Boolean(tag) && file.dataset.fileTag !== tag;
       if (!file.hidden) shown += 1;
     }
-    if (countLine) countLine.textContent = countLabel(shown, "file", "files") + (tag ? " tagged " + tag : "") + ".";
+    if (countLine) {
+      const tagLabel = tag ? (radios.find((radio) => radio.value === tag)?.closest("label")?.textContent ?? tag).trim() : "";
+      countLine.textContent = countLabel(shown, "item", "items") + (tagLabel ? ": " + tagLabel : "") + ".";
+    }
   };
   for (const radio of radios) {
     radio.addEventListener("change", () => {
@@ -262,7 +265,7 @@ function setUpHelpfulQuestions() {
         button.disabled = true;
       }
       if (isDemoCopy) {
-        if (thanks) thanks.textContent = "Thanks. This demo copy does not count answers.";
+        if (thanks) thanks.textContent = "Thanks. This preview does not count answers.";
         return;
       }
       try {
@@ -275,13 +278,13 @@ function setUpHelpfulQuestions() {
         if (thanks) thanks.textContent = "Thanks. We count answers, not names.";
       } catch {
         for (const button of buttons) button.disabled = false;
-        if (thanks) thanks.textContent = "Your answer was not counted. Try again later.";
+        if (thanks) thanks.textContent = "Your answer was not counted. Try again in a few minutes.";
       }
     });
   }
 }
 
-/* "Report a correction" on Guide updates. */
+/* "Report a correction" on Pub corrections. */
 function setUpCorrectionReports() {
   const box = one<HTMLElement>(".js-report-box");
   const form = one<HTMLFormElement>(".js-report-form", box ?? document);
@@ -322,7 +325,7 @@ function setUpCorrectionReports() {
     event.preventDefault();
     const values = Object.fromEntries(["publication", "page", "whatIsWrong", "sourceLink", "website"].map((name) => [name, field(name).value.trim()]));
     if (!values.publication || !values.whatIsWrong) {
-      showAlert(result, "warn", "Enter the publication and what is wrong.");
+      showAlert(result, "warn", "Enter which Pub and what is wrong.");
       (values.publication ? field("whatIsWrong") : field("publication")).focus();
       return;
     }
@@ -333,7 +336,7 @@ function setUpCorrectionReports() {
     }
     if (isDemoCopy) {
       form.hidden = true;
-      showAlert(result, "ok", "This demo copy does not send reports. On the live site, a moderator checks each one against the IRS source.");
+      showAlert(result, "ok", "This preview does not send reports. On the live site, a moderator checks each one against the IRS source.");
       heading.focus();
       return;
     }
@@ -346,14 +349,14 @@ function setUpCorrectionReports() {
       } else if (body.result === "personal-details") {
         showAlert(result, "warn", "This looks like an SSN, ITIN, EIN, email address or phone number. Remove it and send the form again.");
       } else if (body.result === "missing-details") {
-        showAlert(result, "warn", "Enter the publication and what is wrong.");
+        showAlert(result, "warn", "Enter which Pub and what is wrong.");
       } else if (body.result === "too-many") {
         showAlert(result, "warn", "Several reports came from you in a short time. Try again in a few minutes.");
       } else {
-        showAlert(result, "warn", "Your correction was not sent. Try again later.");
+        showAlert(result, "warn", "Your correction was not sent. Try again in a few minutes.");
       }
     } catch {
-      showAlert(result, "warn", "Your correction was not sent. Try again later.");
+      showAlert(result, "warn", "Your correction was not sent. Try again in a few minutes.");
     }
     heading.focus();
   });

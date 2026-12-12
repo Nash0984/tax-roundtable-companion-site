@@ -6,7 +6,7 @@ import { Badge, CorrectionStatusBadge } from "./status-badges";
 
 // Fixed result messages after a moderator action. Only these texts can appear.
 export const MODERATOR_RESULTS: Record<string, { tone: "ok" | "warn"; text: string }> = {
-  "sync-done": { tone: "ok", text: "Guide updates synced from the corrections sheet." },
+  "sync-done": { tone: "ok", text: "Pub corrections synced from the corrections sheet." },
   "sync-failed": { tone: "warn", text: "The corrections sheet did not sync. The site still shows the saved copy." },
   "status-saved": { tone: "ok", text: "Status saved in the corrections sheet and synced to the site." },
   "status-not-found": { tone: "warn", text: "That correction is no longer in the sheet." },
@@ -69,7 +69,7 @@ export function ModeratorDesk({ desk, readOnly, result }: { desk: ModeratorDeskC
 
       <div className="grid grid-2">
         <section className="card panel" aria-labelledby="desk-corrections">
-          <h2 id="desk-corrections">Guide updates to check</h2>
+          <h2 id="desk-corrections">Pub corrections to check</h2>
           <div className="desk-actions">
             <ActionButton readOnly={readOnly} action="/api/moderator/corrections/sync/" label="Sync now" fields={{}} />
             {desk.correctionsSheetUrl ? <ExternalLink href={desk.correctionsSheetUrl}>Open the corrections sheet</ExternalLink> : null}

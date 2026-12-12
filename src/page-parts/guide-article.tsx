@@ -114,13 +114,13 @@ export function GuideSummary({ guide }: { guide: Guide }) {
           </dd>
         </div>
         <div className="row">
-          <dt>Source</dt>
+          <dt>IRS source</dt>
           <dd>
             <InlineText text={guide.sourceLine} />
           </dd>
         </div>
         <div className="row">
-          <dt>At your site</dt>
+          <dt>What this means at your site</dt>
           <dd>
             <InlineText text={guide.atYourSite} />
           </dd>
@@ -197,10 +197,10 @@ export function HelpfulQuestion({ guide }: { guide: Guide }) {
         Thanks. We count answers, not names.
       </p>
       <p className="thanks helpful-thanks-note" id="helpful-not-counted" tabIndex={-1}>
-        Your answer was not counted. Try again later.
+        Your answer was not counted. Try again in a few minutes.
       </p>
       <p>
-        Something missing? <ExternalLink href={ROUNDTABLE_DISCUSSION_URL}>Ask on Groups.io</ExternalLink>
+        Something missing? <ExternalLink href={ROUNDTABLE_DISCUSSION_URL}>Ask other volunteers on Groups.io</ExternalLink>
       </p>
     </div>
   );

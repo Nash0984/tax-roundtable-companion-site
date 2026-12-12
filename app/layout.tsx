@@ -9,7 +9,7 @@ import "../styles/site.scss";
 export const metadata: Metadata = {
   title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
   description:
-    "Topic guides written from IRS sources, corrections to IRS training publications, and files for VITA and TCE volunteer tax preparers. Not an official IRS website.",
+    "Short how-to guides from IRS sources, corrections to IRS training pubs, and forms and desk aids for VITA and TCE volunteer tax preparers. Not an official IRS website.",
   robots: isStaticExportBuild() ? { index: false, follow: false } : undefined,
 };
 

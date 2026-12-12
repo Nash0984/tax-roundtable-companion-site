@@ -10,7 +10,7 @@ export function SearchForm({
   large = false,
   defaultValue = "",
   errorMessage = "",
-  hint = "Search by form, publication tab or reject code, such as Schedule 1, C-3 or IND-181-01. Never enter a taxpayer's name, SSN or ITIN.",
+  hint = "Search by form, Pub page or reject code, such as Schedule 1, C-3 or IND-181-01. Never type a taxpayer's name, SSN or ITIN.",
 }: {
   inputId: string;
   label: string;
