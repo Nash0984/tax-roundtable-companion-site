@@ -5,20 +5,21 @@ import { Breadcrumbs, SitePage } from "@/page-parts/site-page";
 import { CorrectionStatusBadge } from "@/page-parts/status-badges";
 import { readPageQuery, type PageSearchParams } from "@/page-requests/read-page-query";
 import { isStaticExportBuild, loadPublicSiteContent } from "@/site-content/load-site-content";
+import { SECTION_NAMES } from "@/site-settings/site-settings";
 
-export const metadata: Metadata = { title: "Guide updates" };
+export const metadata: Metadata = { title: SECTION_NAMES.corrections };
 
 // Messages shown after the report form is sent without JavaScript. The page only shows
 // these fixed messages, never text from the address bar.
 const REPORT_RESULTS: Record<string, { tone: "ok" | "warn"; text: string }> = {
   sent: { tone: "ok", text: "Thanks. A moderator will check this against the IRS source." },
   "personal-details": { tone: "warn", text: "This looks like an SSN, ITIN, EIN, email address or phone number. Remove it and send the form again." },
-  "missing-details": { tone: "warn", text: "Enter the publication and what is wrong." },
-  "not-sent": { tone: "warn", text: "Your correction was not sent. Try again later." },
+  "missing-details": { tone: "warn", text: "Enter which Pub and what is wrong." },
+  "not-sent": { tone: "warn", text: "Your correction was not sent. Try again in a few minutes." },
   "too-many": { tone: "warn", text: "Several reports came from you in a short time. Try again in a few minutes." },
 };
 
-export default async function GuideUpdatesPage({ searchParams }: { searchParams: PageSearchParams }) {
+export default async function PubCorrectionsPage({ searchParams }: { searchParams: PageSearchParams }) {
   const [content, query] = await Promise.all([loadPublicSiteContent(), readPageQuery(searchParams)]);
   const sync = content.correctionsSync;
   const asOf = sync.lastSuccessAt ? formatCalendarDate(sync.lastSuccessAt.slice(0, 10)) : formatCalendarDate(content.contentAsOf);
@@ -27,35 +28,35 @@ export default async function GuideUpdatesPage({ searchParams }: { searchParams:
   return (
     <SitePage section="errata" contentAsOf={content.contentAsOf}>
       <div className="wrap page">
-        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Guide updates" }]} />
-        <h1>Guide updates</h1>
-        <p className="lead">Corrections to IRS training publications, such as Pub 4012, checked against the IRS source.</p>
-        <p>Members report errors. A moderator checks each one against the primary source before marking it Verified.</p>
+        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: SECTION_NAMES.corrections }]} />
+        <h1>{SECTION_NAMES.corrections}</h1>
+        <p className="lead">Check whether a page in an IRS training pub, such as Pub 4012, is wrong before you rely on it.</p>
+        <p>Volunteers report errors. A moderator checks each one against the IRS source before marking it Verified.</p>
         <p>
           <a className="btn btn-outline" href="#report-correction" data-open-report="">
-            Report a new correction
+            Report a Pub error
           </a>
         </p>
         {!sync.lastAttemptSucceeded && sync.lastSuccessAt ? (
           <div className="alert alert-warn">
             <p>
               <strong>This list may be out of date.</strong> It is a saved copy from {formatMomentInSiteTimeZone(sync.lastSuccessAt)}, because
-              the updates sheet did not sync.
+              the corrections list could not refresh.
             </p>
           </div>
         ) : null}
         {content.corrections.length > 0 ? (
           <div className="tbl-wrap">
             <table className="tbl stack">
-              <caption>Errors reported in IRS training publications, as of {asOf}</caption>
+              <caption>Known errors in IRS training pubs, as of {asOf}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Publication and page</th>
+                  <th scope="col">Pub and page</th>
                   <th scope="col">What is wrong</th>
-                  <th scope="col">What to do instead</th>
+                  <th scope="col">Do this instead</th>
                   <th scope="col">Status</th>
                   <th scope="col">Verified on</th>
-                  <th scope="col">Primary source</th>
+                  <th scope="col">IRS source</th>
                   <th scope="col">
                     <span className="sr-only">Action</span>
                   </th>
@@ -64,14 +65,14 @@ export default async function GuideUpdatesPage({ searchParams }: { searchParams:
               <tbody>
                 {content.corrections.map((correction) => (
                   <tr key={correction.id} data-correction="" data-search-text={`${correction.publication} ${correction.page} ${correction.alsoAffects} ${correction.whatIsWrong} ${correction.whatToDoInstead}`}>
-                    <td data-label="Publication and page">
+                    <td data-label="Pub and page">
                       <span className="mono">{correction.publication}</span> {correction.page}
                       {correction.alsoAffects ? ` ${correction.alsoAffects}` : ""}
                     </td>
                     <td data-label="What is wrong">
                       <InlineText text={correction.whatIsWrong} />
                     </td>
-                    <td data-label="What to do instead">
+                    <td data-label="Do this instead">
                       <InlineText text={correction.whatToDoInstead} />
                       {correction.relatedGuideSlug ? (
                         <>
@@ -84,7 +85,7 @@ export default async function GuideUpdatesPage({ searchParams }: { searchParams:
                       <CorrectionStatusBadge status={correction.status} />
                     </td>
                     <td data-label="Verified on">{correction.verifiedOn ? formatCalendarDate(correction.verifiedOn) : "Not yet verified"}</td>
-                    <td data-label="Primary source">
+                    <td data-label="IRS source">
                       <ul className="srcs">
                         {correction.primarySources.map((source) => (
                           <li key={source.url + source.label}>
@@ -115,7 +116,7 @@ export default async function GuideUpdatesPage({ searchParams }: { searchParams:
           </div>
         ) : (
           <div className="card">
-            <p>No corrections are listed yet.</p>
+            <p>No Pub corrections are verified yet. If a page in an IRS training pub looks wrong, report it below.</p>
           </div>
         )}
 
@@ -136,20 +137,26 @@ export default async function GuideUpdatesPage({ searchParams }: { searchParams:
             <div className="grid grid-2">
               <div className="field">
                 <label className="label" htmlFor="report-publication">
-                  Publication
+                  Which Pub?
                 </label>
-                <input className="input" id="report-publication" name="publication" type="text" autoComplete="off" maxLength={120} required />
+                <input className="input" id="report-publication" name="publication" type="text" autoComplete="off" maxLength={120} required aria-describedby="report-publication-hint" />
+                <p className="hint" id="report-publication-hint">
+                  For example, Pub 4012.
+                </p>
               </div>
               <div className="field">
                 <label className="label" htmlFor="report-page">
-                  Page
+                  Page or tab
                 </label>
-                <input className="input" id="report-page" name="page" type="text" autoComplete="off" maxLength={40} />
+                <input className="input" id="report-page" name="page" type="text" autoComplete="off" maxLength={40} aria-describedby="report-page-hint" />
+                <p className="hint" id="report-page-hint">
+                  For example, C-3.
+                </p>
               </div>
             </div>
             <div className="field">
               <label className="label" htmlFor="report-what-is-wrong">
-                What is wrong
+                What does the Pub get wrong?
               </label>
               <textarea className="input" id="report-what-is-wrong" name="whatIsWrong" maxLength={1500} required aria-describedby="report-what-is-wrong-hint" />
               <p className="hint" id="report-what-is-wrong-hint">
@@ -158,7 +165,7 @@ export default async function GuideUpdatesPage({ searchParams }: { searchParams:
             </div>
             <div className="field">
               <label className="label" htmlFor="report-source-link">
-                Source link
+                IRS source (optional)
               </label>
               <input
                 className="input"

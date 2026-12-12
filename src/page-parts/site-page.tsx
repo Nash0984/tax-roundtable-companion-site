@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { formatCalendarDate } from "@/dates/format-dates";
-import { FOOTER_NOTICE, ROUNDTABLE_DISCUSSION_URL, SITE_NAME, SITE_TAGLINE, VOLUNTEER_RESOURCE_NOTICE } from "@/site-settings/site-settings";
+import { FOOTER_NOTICE, ROUNDTABLE_DISCUSSION_URL, SECTION_NAMES, SITE_NAME, SITE_TAGLINE, VOLUNTEER_RESOURCE_NOTICE } from "@/site-settings/site-settings";
 import { Icon } from "./icons";
 import { ExternalLink } from "./inline-text";
 
@@ -8,9 +8,9 @@ export type SiteSection = "home" | "guides" | "errata" | "files" | "admin" | "no
 
 const NAVIGATION: { section: SiteSection; label: string; href: string }[] = [
   { section: "home", label: "Home", href: "/" },
-  { section: "guides", label: "Topic guides", href: "/guides/" },
-  { section: "errata", label: "Guide updates", href: "/errata/" },
-  { section: "files", label: "Files & links", href: "/files/" },
+  { section: "guides", label: SECTION_NAMES.guides, href: "/guides/" },
+  { section: "errata", label: SECTION_NAMES.corrections, href: "/errata/" },
+  { section: "files", label: SECTION_NAMES.files, href: "/files/" },
 ];
 
 /** Every page: skip link, the gray volunteer resource bar, header, main content and footer. */
@@ -71,7 +71,7 @@ export function SitePage({ section, contentAsOf, children }: { section: SiteSect
             {contentAsOf ? <p>Content as of {formatCalendarDate(contentAsOf)}</p> : null}
           </div>
           <div>
-            <ExternalLink href={ROUNDTABLE_DISCUSSION_URL}>Ask on Groups.io</ExternalLink>
+            <ExternalLink href={ROUNDTABLE_DISCUSSION_URL}>Ask other volunteers on Groups.io</ExternalLink>
           </div>
         </div>
       </footer>

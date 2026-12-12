@@ -5,10 +5,10 @@ import { Breadcrumbs, SitePage } from "@/page-parts/site-page";
 import { readPageQuery, type PageSearchParams } from "@/page-requests/read-page-query";
 import { countLabel, guideMatchesFilters, readGuideFilters } from "@/search/site-search";
 import { loadPublicSiteContent } from "@/site-content/load-site-content";
-import { CURRENT_TAX_YEAR, ROUNDTABLE_DISCUSSION_URL, STARTER_SETS, TAX_YEAR_CHOICES } from "@/site-settings/site-settings";
+import { CURRENT_TAX_YEAR, ROUNDTABLE_DISCUSSION_URL, SECTION_NAMES, STARTER_SET_LABELS, STARTER_SETS, TAX_YEAR_CHOICES } from "@/site-settings/site-settings";
 import { TOPIC_AREAS, TOPIC_AREA_IDS } from "@/topic-areas/topic-areas";
 
-export const metadata: Metadata = { title: "Topic guides" };
+export const metadata: Metadata = { title: SECTION_NAMES.guides };
 
 export default async function TopicGuidesPage({ searchParams }: { searchParams: PageSearchParams }) {
   const [content, query] = await Promise.all([loadPublicSiteContent(), readPageQuery(searchParams)]);
@@ -25,12 +25,12 @@ export default async function TopicGuidesPage({ searchParams }: { searchParams: 
   return (
     <SitePage section="guides" contentAsOf={content.contentAsOf}>
       <div className="wrap page" data-guide-browser="" data-default-year={CURRENT_TAX_YEAR}>
-        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Topic guides" }]} />
-        <h1>Topic guides</h1>
-        <p className="lead">How-to pages written from IRS sources. Each one answers one question and says what it means at your site.</p>
+        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: SECTION_NAMES.guides }]} />
+        <h1>{SECTION_NAMES.guides}</h1>
+        <p className="lead">Each guide answers one question you would ask at the desk. It links to the IRS source and says what to do at your site.</p>
         <div className="browse">
           <form className="card filter-card js-guide-filters" method="get" action="/guides/">
-            <h2 className="sr-only">Filter guides</h2>
+            <h2 className="sr-only">Narrow the guides</h2>
             <div className="filters">
               <div>
                 <label className="label" htmlFor="filter-year">
@@ -47,10 +47,10 @@ export default async function TopicGuidesPage({ searchParams }: { searchParams: 
               </div>
               <div>
                 <label className="label" htmlFor="filter-topic">
-                  Topic area
+                  Topic
                 </label>
                 <select className="input" id="filter-topic" name="topic" defaultValue={filters.topic}>
-                  <option value="">All topic areas</option>
+                  <option value="">All topics</option>
                   {TOPIC_AREAS.map((topic) => (
                     <option value={topic.id} key={topic.id}>
                       {topic.name}
@@ -60,10 +60,10 @@ export default async function TopicGuidesPage({ searchParams }: { searchParams: 
               </div>
               <div>
                 <label className="label" htmlFor="filter-reference">
-                  Form or publication
+                  Form or Pub
                 </label>
                 <select className="input" id="filter-reference" name="reference" defaultValue={filters.reference}>
-                  <option value="">All forms and publications</option>
+                  <option value="">All forms and Pubs</option>
                   {references.map((reference) => (
                     <option value={reference} key={reference}>
                       {reference}
@@ -73,7 +73,7 @@ export default async function TopicGuidesPage({ searchParams }: { searchParams: 
               </div>
             </div>
             <p className="label" id="starter-sets-label">
-              Starter sets
+              Start from your situation
             </p>
             <ul className="chips" aria-labelledby="starter-sets-label">
               {STARTER_SETS.map((starterSet) => {
@@ -81,7 +81,7 @@ export default async function TopicGuidesPage({ searchParams }: { searchParams: 
                 return (
                   <li key={starterSet}>
                     <button className="chip" type="submit" name="starter" value={pressed ? "" : starterSet} data-starter-set={starterSet} aria-pressed={pressed}>
-                      {starterSet}
+                      {STARTER_SET_LABELS[starterSet]}
                     </button>
                   </li>
                 );
@@ -89,11 +89,11 @@ export default async function TopicGuidesPage({ searchParams }: { searchParams: 
             </ul>
             <div className="btn-row hide-with-script">
               <button className="btn" type="submit">
-                Apply filters
+                Show matching guides
               </button>
             </div>
             <a className="linkbtn" href="/guides/" data-clear-filters="">
-              Clear all filters
+              Clear filters
             </a>
           </form>
           <div className="results">
@@ -116,19 +116,19 @@ export default async function TopicGuidesPage({ searchParams }: { searchParams: 
               );
             })}
             <div className="card no-results-box" data-guide-empty="" hidden={shown.length > 0}>
-              <h2>No guides match these filters</h2>
+              <h2>No guides match yet</h2>
               <p data-empty-reason="starter" hidden={emptyReason !== "starter"}>
-                No guides are in the State tax law starter set yet.
+                No guides answer a state return question yet. Ask other volunteers on Groups.io.
               </p>
               <p data-empty-reason="topic" hidden={emptyReason !== "topic"}>
                 There are no <span data-empty-topic-name="">{topicName}</span> guides for these filters yet. Check{" "}
-                <a href="/errata/">guide updates</a> or <ExternalLink href={ROUNDTABLE_DISCUSSION_URL}>ask on Groups.io</ExternalLink>.
+                <a href="/errata/">Pub corrections</a> or <ExternalLink href={ROUNDTABLE_DISCUSSION_URL}>ask other volunteers on Groups.io</ExternalLink>.
               </p>
               <p data-empty-reason="other" hidden={emptyReason !== "other"}>
-                Try another tax year, topic area or form.
+                Try another tax year, topic or form.
               </p>
               <a className="btn btn-outline" href="/guides/">
-                Clear all filters
+                Clear filters
               </a>
             </div>
           </div>

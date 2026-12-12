@@ -85,7 +85,7 @@ describe.skipIf(!hasDemoCopy)("the demo copy in out/", () => {
 
     const none = openPage("search/index.html", "?q=xyz").document;
     expect((none.querySelector('[data-search-state="none"]') as HTMLElement).hidden).toBe(false);
-    expect(none.querySelector("[data-search-state=none] h1")?.textContent).toBe("No guides match ‘xyz’ for 2026 returns.");
+    expect(none.querySelector("[data-search-state=none] h1")?.textContent).toBe("Nothing found for ‘xyz’ in 2026 returns.");
   });
 
   it("refuses a search that looks like an SSN and does not show it back", () => {
@@ -111,7 +111,7 @@ describe.skipIf(!hasDemoCopy)("the demo copy in out/", () => {
 
   it("filters files by tag", () => {
     const document = openPage("files/index.html", "?tag=Evergreen").document;
-    expect(document.querySelector("#file-count")?.textContent).toBe("2 files tagged Evergreen.");
+    expect(document.querySelector("#file-count")?.textContent).toBe("2 items: Works every year.");
   });
 
   it("passes automated accessibility checks (axe-core, WCAG 2.2 A and AA rules)", async () => {

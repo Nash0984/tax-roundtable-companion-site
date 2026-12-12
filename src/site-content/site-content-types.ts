@@ -2,7 +2,7 @@ import type { TopicAreaId } from "@/topic-areas/topic-areas";
 
 // Text fields in guides and corrections may use two small marks:
 //   `Pub 4012`          shows a form or publication number in a monospace font.
-//   [Guide updates](/errata/)  makes a link. Links starting with http open in a new tab.
+//   [Pub corrections](/errata/)  makes a link. Links starting with http open in a new tab.
 // Nothing else is treated as markup, so stored text can never inject HTML.
 
 export type GuideStatus = "published" | "draft";
