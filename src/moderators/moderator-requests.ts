@@ -24,10 +24,10 @@ export function comesFromThisSite(request: Request): boolean {
 }
 
 export async function requireModerator(request: Request): Promise<Moderator | NextResponse> {
-  if (!comesFromThisSite(request)) return new NextResponse("This request did not come from this site.", { status: 403 });
+  if (!comesFromThisSite(request)) return new NextResponse("That request did not come from this site. Reload the page and try again.", { status: 403 });
   const sessionCookie = (await cookies()).get(MODERATOR_SESSION_COOKIE)?.value;
   const check = await checkModeratorSession(sessionCookie);
-  if (check.kind !== "signed-in") return new NextResponse("Sign in as a moderator first.", { status: 401 });
+  if (check.kind !== "signed-in") return new NextResponse("Your sign-in has ended. Sign in again.", { status: 401 });
   return check.moderator;
 }
 
