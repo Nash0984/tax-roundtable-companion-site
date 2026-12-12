@@ -1,16 +1,19 @@
 import type { ReactNode } from "react";
 import { formatCalendarDate } from "@/dates/format-dates";
 import { FOOTER_NOTICE, ROUNDTABLE_DISCUSSION_URL, SECTION_NAMES, SITE_NAME, SITE_TAGLINE, VOLUNTEER_RESOURCE_NOTICE } from "@/site-settings/site-settings";
+import { isStaticExportBuild } from "@/site-content/load-site-content";
 import { Icon } from "./icons";
 import { ExternalLink } from "./inline-text";
 
-export type SiteSection = "home" | "guides" | "errata" | "files" | "admin" | "none";
+export type SiteSection = "home" | "guides" | "errata" | "files" | "assistant" | "admin" | "none";
 
 const NAVIGATION: { section: SiteSection; label: string; href: string }[] = [
   { section: "home", label: "Home", href: "/" },
   { section: "guides", label: SECTION_NAMES.guides, href: "/guides/" },
   { section: "errata", label: SECTION_NAMES.corrections, href: "/errata/" },
   { section: "files", label: SECTION_NAMES.files, href: "/files/" },
+  // The chat needs a server, so the demo copy leaves it out.
+  ...(isStaticExportBuild() ? [] : [{ section: "assistant" as const, label: SECTION_NAMES.assistant, href: "/assistant/" }]),
 ];
 
 /** Every page: skip link, the gray volunteer resource bar, header, main content and footer. */
