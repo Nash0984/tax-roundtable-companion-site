@@ -10,8 +10,8 @@ const button = document.querySelector<HTMLButtonElement>(".js-google-sign-in");
 const result = document.querySelector<HTMLElement>(".js-sign-in-result");
 
 const MESSAGES: Record<string, string> = {
-  "not-on-allowlist": "This Google account is not on the moderator list. Ask the site owner to add it.",
-  "sign-in-too-old": "That sign-in took too long. Try again.",
+  "not-on-allowlist": "This Google account is not on the moderator list. Ask the site owner to add it, then sign in again.",
+  "sign-in-too-old": "That sign-in took too long. Sign in again.",
   "invalid-token": "Google sign-in did not work. Try again.",
   refused: "Google sign-in did not work. Try again.",
 };
@@ -28,7 +28,7 @@ function say(message: string) {
 if (button && result) {
   const settings = JSON.parse(button.dataset.firebaseSettings ?? "{}") as { apiKey?: string; authDomain?: string; projectId?: string };
   if (!settings.apiKey || !settings.authDomain) {
-    say("Sign-in is not set up yet. The site owner needs to add the Firebase web settings.");
+    say("Sign-in is not set up yet. The site owner needs to finish the sign-in setup.");
   } else {
     const auth = getAuth(initializeApp(settings));
     button.disabled = false;
