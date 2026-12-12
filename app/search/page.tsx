@@ -40,7 +40,9 @@ export default async function SearchPage({ searchParams }: { searchParams: PageS
   const guideHits = content.guides.filter((guide) => guideMatches(guide.slug)).length;
   const correctionHits = searchText ? content.corrections.filter((correction) => textMatchesQuery(correctionText(correction.id), searchText)).length : 0;
   const fileHits = searchText ? content.files.filter((file) => textMatchesQuery(fileText(file.title, file.tag, file.note), searchText)).length : 0;
-  const state = !searchText ? "empty" : guideHits + correctionHits + fileHits > 0 ? "results" : "none";
+  let state: "empty" | "results" | "none" = "none";
+  if (!searchText) state = "empty";
+  else if (guideHits + correctionHits + fileHits > 0) state = "results";
   const yearsLabel = year === "all" ? `${CURRENT_TAX_YEAR} or ${CURRENT_TAX_YEAR - 1} returns` : `${CURRENT_TAX_YEAR} returns`;
 
   return (

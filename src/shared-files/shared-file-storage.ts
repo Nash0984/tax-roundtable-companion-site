@@ -4,19 +4,21 @@ import { FieldValue } from "firebase-admin/firestore";
 import { requireEnvironmentValue } from "@/google-cloud/google-api-clients";
 import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
 import type { SharedFileTag } from "@/site-content/site-content-types";
+import { makeSlug } from "@/text/make-slug";
 
 // Shared files live in a private Cloud Storage bucket. The bucket is never public:
 // the site streams a file only when its Firestore record says it is published and clear.
 
 let storage: Storage | undefined;
-const bucket = () => (storage ??= new Storage()).bucket(requireEnvironmentValue("SHARED_FILES_BUCKET"));
+function bucket() {
+  storage ??= new Storage();
+  return storage.bucket(requireEnvironmentValue("SHARED_FILES_BUCKET"));
+}
+
+const FILE_EXTENSIONS: Record<string, string> = { "application/pdf": "pdf", "text/csv": "csv", "text/markdown": "md" };
 
 export function slugForFile(title: string): string {
-  const slug = title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
+  const slug = makeSlug(title, 60);
   return `${slug || "file"}-${randomUUID().slice(0, 8)}`;
 }
 
@@ -29,7 +31,7 @@ export async function saveScannedFile(input: {
   scanSummary: string;
 }): Promise<string> {
   const id = slugForFile(input.title);
-  const extension = input.contentType === "application/pdf" ? "pdf" : input.contentType === "text/csv" ? "csv" : input.contentType === "text/markdown" ? "md" : "txt";
+  const extension = FILE_EXTENSIONS[input.contentType] ?? "txt";
   const storagePath = `shared-files/${id}.${extension}`;
   await bucket().file(storagePath).save(Buffer.from(input.bytes), { contentType: input.contentType, resumable: false });
   await getDatabase().collection(COLLECTIONS.files).doc(id).set({

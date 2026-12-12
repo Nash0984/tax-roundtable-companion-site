@@ -9,7 +9,7 @@ interface Replacement {
 
 const REPLACEMENTS: readonly Replacement[] = [
   // Email addresses.
-  { pattern: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, placeholder: "[email]" },
+  { pattern: /[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}[A-Za-z]{2,24}/g, placeholder: "[email]" },
   // SSN, ITIN (3-2-4 digits, with dashes, spaces or dots).
   { pattern: /(?<!\d)\d{3}[-. ]\d{2}[-. ]\d{4}(?!\d)/g, placeholder: "[taxpayer id]" },
   // EIN (2-7 digits).
@@ -19,7 +19,7 @@ const REPLACEMENTS: readonly Replacement[] = [
   { pattern: /(?<!\d)(?:19|20)\d{2}-\d{1,2}-\d{1,2}(?!\d)/g, placeholder: "[date]" },
   // Dates written with a month name next to a birth word, such as "born March 3, 1961".
   {
-    pattern: /\b(?:dob|d\.o\.b\.|date of birth|born(?: on)?)\b[:\s]*(?:[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\.?\s+\d{4})/gi,
+    pattern: /\b(?:dob|d\.o\.b\.|date of birth|born(?: on)?)\b[:\s]{0,5}(?:[a-z]{3,9}\.?\s{1,3}\d{1,2},?\s{1,3}\d{4}|\d{1,2}\s{1,3}[a-z]{3,9}\.?\s{1,3}\d{4})/gi,
     placeholder: "[date of birth]",
   },
   // U.S. phone numbers: (215) 555-0100, 215-555-0100, 215.555.0100, +1 215 555 0100.
@@ -27,7 +27,7 @@ const REPLACEMENTS: readonly Replacement[] = [
   // Bank routing and account numbers: any run of 8 to 17 digits.
   { pattern: /(?<!\d)\d{8,17}(?!\d)/g, placeholder: "[number]" },
   // Account or routing numbers written after a label, even when short.
-  { pattern: /\b(?:account|acct|routing|aba)\b\s*(?:number|no\.?|#)?\s*[:#]?\s*\d[\d -]{3,}\d/gi, placeholder: "[bank number]" },
+  { pattern: /\b(?:account|acct|routing|aba)\b(?:\s{0,3}(?:number|no\.?|#|:))*\s{0,3}\d(?:[ -]{0,3}\d){4,40}/gi, placeholder: "[bank number]" },
 ];
 
 export function scrubPersonalDetails(text: string): string {

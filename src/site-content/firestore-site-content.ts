@@ -62,7 +62,7 @@ export async function loadFirestorePublicSiteContent(): Promise<PublicSiteConten
 
   const reviewDates = guides.map((guide) => guide.lastReviewedOn).filter(Boolean);
   const syncDate = correctionsSync.lastSuccessAt?.slice(0, 10);
-  const contentAsOf = [...reviewDates, syncDate ?? ""].sort().at(-1) || new Date().toISOString().slice(0, 10);
+  const contentAsOf = [...reviewDates, syncDate ?? ""].sort((a, b) => a.localeCompare(b)).at(-1) || new Date().toISOString().slice(0, 10);
 
   return { isSample: false, contentAsOf, guides, corrections, correctionsSync, files, links };
 }

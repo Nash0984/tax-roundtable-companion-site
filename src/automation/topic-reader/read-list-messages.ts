@@ -1,5 +1,6 @@
 import type { gmail_v1 } from "@googleapis/gmail";
 import { getGmailClient } from "@/google-cloud/google-api-clients";
+import { removeHtmlElements } from "@/text/remove-html-elements";
 
 // Reads new Roundtable list messages from Gmail, one at a time, as text in memory.
 // Nothing here writes a message anywhere. The caller counts each message's topic and lets
@@ -30,10 +31,9 @@ function findBodyText(part: gmail_v1.Schema$MessagePart | undefined): { plain: s
 }
 
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+  return removeHtmlElements(html, ["script", "style"])
     .replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<[^<>]*>/g, " ")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")

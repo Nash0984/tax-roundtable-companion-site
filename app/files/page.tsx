@@ -13,7 +13,9 @@ export const metadata: Metadata = { title: "Files & links" };
 const FILE_TAGS: SharedFileTag[] = ["Evergreen", "Prior tax year", "Coordinator example"];
 
 function describeDownload(file: SharedFile): string {
-  const kind = file.contentType === "application/pdf" ? "PDF" : file.contentType.startsWith("text/") ? "text file" : "file";
+  let kind = "file";
+  if (file.contentType === "application/pdf") kind = "PDF";
+  else if (file.contentType.startsWith("text/")) kind = "text file";
   const size = file.sizeBytes >= 1_000_000 ? `${(file.sizeBytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(file.sizeBytes / 1000))} KB`;
   return `${kind}, ${size}`;
 }

@@ -17,7 +17,7 @@ export function looksLikeTaxpayerIdNumber(text: string): boolean {
 export const TAXPAYER_ID_SEARCH_MESSAGE = "This looks like an SSN, ITIN or EIN. Remove it before you search.";
 export const TAXPAYER_ID_FORM_MESSAGE = "This looks like an SSN, ITIN or EIN. Remove it before you send this form.";
 
-const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+const EMAIL_PATTERN = /[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}[A-Za-z]{2,24}/;
 const PHONE_PATTERN = /(?:\(\d{3}\)\s?|(?<!\d)\d{3}[-. ])\d{3}[-. ]\d{4}(?!\d)/;
 
 /** For text members type into a form: SSN, ITIN, EIN, email address or phone number. */

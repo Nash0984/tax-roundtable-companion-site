@@ -30,7 +30,8 @@ function showAlert(container: Element, tone: "ok" | "warn", message: string) {
 function replaceAddressQuery(params: URLSearchParams) {
   const query = params.toString();
   try {
-    history.replaceState(null, "", `${location.pathname}${query ? `?${query}` : ""}${location.hash}`);
+    const search = query ? "?" + query : "";
+    history.replaceState(null, "", location.pathname + search + location.hash);
   } catch {
     // Some browsers do not allow this for pages opened straight from disk. Filtering still works.
   }
@@ -134,7 +135,8 @@ function setUpGuideFilters() {
     if (emptyBox) {
       emptyBox.hidden = shown > 0;
       const topicName = filters.topic ? (topicSelect.selectedOptions[0]?.textContent ?? "") : "";
-      const reason = filters.starterSet === "State tax law" ? "starter" : topicName ? "topic" : "other";
+      let reason = topicName ? "topic" : "other";
+      if (filters.starterSet === "State tax law") reason = "starter";
       for (const paragraph of all<HTMLElement>("[data-empty-reason]", emptyBox)) paragraph.hidden = paragraph.dataset.emptyReason !== reason;
       const nameSlot = one<HTMLElement>("[data-empty-topic-name]", emptyBox);
       if (nameSlot) nameSlot.textContent = topicName;
@@ -183,7 +185,7 @@ function setUpFileFilter() {
       file.hidden = Boolean(tag) && file.dataset.fileTag !== tag;
       if (!file.hidden) shown += 1;
     }
-    if (countLine) countLine.textContent = `${countLabel(shown, "file", "files")}${tag ? ` tagged ${tag}` : ""}.`;
+    if (countLine) countLine.textContent = countLabel(shown, "file", "files") + (tag ? " tagged " + tag : "") + ".";
   };
   for (const radio of radios) {
     radio.addEventListener("change", () => {

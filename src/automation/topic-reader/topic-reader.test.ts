@@ -3,7 +3,7 @@ import { readTopicChoice, guessTopicFromKeywords } from "./choose-topic-area";
 import { countTopicsInNewMessages, type TopicReaderSteps } from "./count-topics-in-new-messages";
 import { findTextPatterns } from "./find-text-patterns";
 import { CorrectionFlagger } from "./flag-possible-correction";
-import { keepNewWordsOnly, messageToText } from "./read-list-messages";
+import { htmlToText, keepNewWordsOnly, messageToText } from "./read-list-messages";
 import type { TopicSignal } from "./record-topic-signal";
 
 const MESSAGE =
@@ -118,3 +118,11 @@ describe("flagging corrections", () => {
     ]);
   });
 });
+
+describe("turning list message HTML into text", () => {
+  it("drops script and style blocks, even an unclosed one", () => {
+    expect(htmlToText("<p>Keep</p><SCRIPT>drop()</SCRIPT><style>p{}</style><p>this</p>").replace(/\s+/g, " ").trim()).toBe("Keep this");
+    expect(htmlToText("<p>Keep</p><script>never closed").trim()).toBe("Keep");
+  });
+});
+

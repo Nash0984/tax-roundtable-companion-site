@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from "react";
 // `code` for form numbers, and [label](link) for links. Everything else is plain text,
 // and React escapes it, so stored text can never add HTML to a page.
 
-const MARK_PATTERN = /`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)/g;
+const MARK_PATTERN = /`([^`]+)`|\[([^[\]]+)\]\(([^()\s]+)\)/g;
 
 export function isSafeLink(url: string): boolean {
   return /^https:\/\//i.test(url) || (url.startsWith("/") && !url.startsWith("//"));
@@ -28,7 +28,10 @@ export function InlineText({ text }: { text: string }) {
   for (const match of text.matchAll(MARK_PATTERN)) {
     const start = match.index ?? 0;
     if (start > lastIndex) parts.push(text.slice(lastIndex, start));
-    const [, code, label, url] = match;
+    // A group that did not take part in the match is undefined at run time.
+    const code: string | undefined = match[1];
+    const label: string | undefined = match[2];
+    const url: string | undefined = match[3];
     if (code !== undefined) {
       parts.push(
         <span className="mono" key={start}>

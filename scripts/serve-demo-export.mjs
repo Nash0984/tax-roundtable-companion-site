@@ -16,8 +16,17 @@ createServer((request, response) => {
     response.writeHead(302, { Location: subPath }).end();
     return;
   }
-  let file = path.join(outDir, decodeURIComponent(url.pathname.slice(subPath.length)));
-  if (!file.startsWith(outDir)) return void response.writeHead(403).end();
+  let requested;
+  try {
+    requested = decodeURIComponent(url.pathname.slice(subPath.length));
+  } catch {
+    return void response.writeHead(400).end();
+  }
+  let file = path.resolve(outDir, `.${path.sep}${requested}`);
+  // Only files inside out/ are served. path.relative catches "..", and also a sibling folder
+  // such as out-old/ that a plain startsWith(outDir) check would let through.
+  const inside = path.relative(outDir, file);
+  if (inside.startsWith("..") || path.isAbsolute(inside)) return void response.writeHead(403).end();
   if (existsSync(file) && statSync(file).isDirectory()) file = path.join(file, "index.html");
   if (!existsSync(file)) file = path.join(outDir, "404.html");
   response.writeHead(file.endsWith("404.html") && !url.pathname.endsWith("404.html") ? 404 : 200, {

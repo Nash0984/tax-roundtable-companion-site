@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
+import { removeHtmlElements } from "@/text/remove-html-elements";
 
 // The IRS source watcher job. It checks each IRS page that guides cite, stores a content
 // fingerprint in "sourceChecks", and flags every guide that cites a changed source for review.
@@ -19,10 +20,8 @@ export const ALWAYS_WATCHED_SOURCES = [
 export function fingerprintContent(bytes: Uint8Array, contentType: string): string {
   const hash = createHash("sha256");
   if (contentType.includes("html")) {
-    const text = new TextDecoder()
-      .decode(bytes)
-      .replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
+    const text = removeHtmlElements(new TextDecoder().decode(bytes), ["script", "style", "noscript"])
+      .replace(/<[^<>]*>/g, " ")
       .replace(/\s+/g, " ")
       .trim();
     hash.update(text);

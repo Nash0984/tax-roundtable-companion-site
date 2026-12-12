@@ -7,7 +7,7 @@ import { COLLECTIONS, getDatabase } from "../src/google-cloud/firestore-database
 
 async function main() {
   const email = (process.argv[2] ?? "").trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Give the moderator's Google account email address.");
+  if (!/^[^@\s]{1,64}@[^@\s.]+(?:\.[^@\s.]+)+$/.test(email)) throw new Error("Give the moderator's Google account email address.");
   await getDatabase().collection(COLLECTIONS.members).doc(email).set({ active: true, role: "moderator", addedAt: FieldValue.serverTimestamp() }, { merge: true });
   console.log("Added to the moderator allowlist.");
 }
