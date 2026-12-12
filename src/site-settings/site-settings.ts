@@ -1,0 +1,16 @@
+// Settings that change once a year or less. Update CURRENT_TAX_YEAR each fall,
+// when volunteers start preparing the next year's returns.
+
+export const SITE_NAME = "Free Tax Prep Roundtable";
+export const SITE_TAGLINE = "For VITA and TCE volunteers";
+export const ROUNDTABLE_DISCUSSION_URL = "https://taxroundtable.groups.io/g/main";
+
+export const CURRENT_TAX_YEAR = 2026;
+export const TAX_YEAR_CHOICES = [CURRENT_TAX_YEAR, CURRENT_TAX_YEAR - 1] as const;
+
+export const STARTER_SETS = ["New coordinator starter", "Virtual prep and portals", "Cert exam and guide updates", "State tax law"] as const;
+
+export const VOLUNTEER_RESOURCE_NOTICE =
+  "A volunteer resource for VITA (Volunteer Income Tax Assistance), TCE (Tax Counseling for the Elderly) and LITC (Low Income Taxpayer Clinic) programs. This is not an official IRS website.";
+
+export const FOOTER_NOTICE = "Written for VITA, TCE and LITC volunteers. This is not an official IRS website.";
