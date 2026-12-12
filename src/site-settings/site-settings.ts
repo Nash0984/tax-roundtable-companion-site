@@ -12,7 +12,7 @@ export const STARTER_SETS = ["New coordinator starter", "Virtual prep and portal
 
 // Names of the three working sections, named for the job a volunteer is doing there.
 // The address paths (/guides/, /errata/, /files/) stay the same, so saved links keep working.
-export const SECTION_NAMES = { guides: "How-to guides", corrections: "Pub corrections", files: "Forms & desk aids" } as const;
+export const SECTION_NAMES = { guides: "How-to guides", corrections: "Pub corrections", files: "Forms & desk aids", assistant: "Ask the guides" } as const;
 
 // What readers see on each starter set button. The values in STARTER_SETS are stored in
 // guide records and in addresses, so only these labels change.

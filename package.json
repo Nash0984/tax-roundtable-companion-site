@@ -26,17 +26,20 @@
     "moderators:add": "tsx scripts/add-moderator.ts"
   },
   "dependencies": {
+    "@ai-sdk/react": "4.0.201",
     "@google-cloud/storage": "9.0.0",
     "@googleapis/gmail": "22.2.0",
     "@googleapis/sheets": "18.3.0",
     "@uswds/uswds": "3.14.0",
+    "ai": "7.1.5",
     "firebase": "13.5.0",
     "firebase-admin": "14.6.0",
     "next": "16.5.1",
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "unpdf": "3.0.0"
+    "unpdf": "3.0.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",

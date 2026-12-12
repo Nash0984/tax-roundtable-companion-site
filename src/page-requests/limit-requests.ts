@@ -65,3 +65,6 @@ export const correctionReportLimiter = new RequestLimiter({ perAddress: 5, overa
 
 /** "Was this guide helpful?": one answer per guide, but a reader may go through many guides. */
 export const helpfulAnswerLimiter = new RequestLimiter({ perAddress: 30, overall: 600, windowMs: TEN_MINUTES });
+
+/** The chat: a person may ask many follow-ups in a sitting, and a model answer costs money. */
+export const assistantLimiter = new RequestLimiter({ perAddress: 30, overall: 400, windowMs: TEN_MINUTES });
