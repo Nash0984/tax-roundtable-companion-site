@@ -1,0 +1,77 @@
+rules_version = '2';
+
+// Who can read what in Cloud Firestore.
+// The site's server and jobs use the Firebase Admin SDK, which these rules do not limit.
+// These rules cover anyone who reaches Firestore directly from a browser with the public
+// Firebase web settings: they can read only what the public site already shows, and they
+// can never write. Moderators can read the admin-only records after Google sign-in.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // A moderator is a signed-in Google account with a verified email whose lowercase
+    // address is an active entry in the members allowlist.
+    function isModerator() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/members/$(request.auth.token.email.lower()))
+        && get(/databases/$(database)/documents/members/$(request.auth.token.email.lower())).data.active == true;
+    }
+
+    // Topic guides: public once published. Drafts are for moderators only.
+    match /guides/{guideId} {
+      allow read: if resource.data.status == "published" || isModerator();
+      allow write: if false;
+    }
+
+    // Corrections copied from the Errata_Master sheet: public only when chosen for the site.
+    match /errata/{correctionId} {
+      allow read: if resource.data.showOnSite == true || isModerator();
+      allow write: if false;
+    }
+
+    // Files and links: public once published. A file must also have passed the PII scan.
+    match /files/{fileId} {
+      allow read: if (resource.data.published == true
+                      && (resource.data.kind != "file" || resource.data.piiScan == "clear"))
+                  || isModerator();
+      allow write: if false;
+    }
+
+    // When the corrections list last synced. Public, so the site can say when it may be out of date.
+    match /siteStatus/{statusId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Admin-only records: topic counts, guide ideas, source checks and job state.
+    match /topicSignals/{signalId} {
+      allow read: if isModerator();
+      allow write: if false;
+    }
+    match /guideSuggestions/{suggestionId} {
+      allow read: if isModerator();
+      allow write: if false;
+    }
+    match /sourceChecks/{checkId} {
+      allow read: if isModerator();
+      allow write: if false;
+    }
+    match /automationState/{stateId} {
+      allow read: if isModerator();
+      allow write: if false;
+    }
+
+    // The moderator allowlist. Moderators can read it; only the site owner edits it,
+    // in the Firebase console or with the Admin SDK.
+    match /members/{email} {
+      allow read: if isModerator();
+      allow write: if false;
+    }
+
+    // Anything not listed above is closed.
+    match /{everythingElse=**} {
+      allow read, write: if false;
+    }
+  }
+}
