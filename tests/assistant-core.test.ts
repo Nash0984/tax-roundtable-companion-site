@@ -83,3 +83,12 @@ describe("answer check", () => {
     expect(check.passed).toBe(true);
   });
 });
+
+describe("written answer gate", () => {
+  it("reports no cited passage for an answer with no citation, so the written path rejects it", () => {
+    const found = searchPassages(passages, "gross income limit qualifying relative", TOP_RESULTS).map((result) => result.passage);
+    const check = checkAnswer("The limit depends on the year.", found);
+    expect(check.passed).toBe(true);
+    expect(check.citedPassages).toEqual([]);
+  });
+});

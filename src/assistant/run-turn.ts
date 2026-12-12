@@ -124,9 +124,11 @@ async function showWrittenAnswer(input: TurnInput, model: string, questions: str
   step(writer, "search", { label: "Searched the approved sources", state: "done", detail: `${shown.length} passages` });
   step(writer, "write", { label: "Wrote an answer from them", state: "done" });
   const check = checkAnswer(result.text, shown, questions);
-  step(writer, "check", { label: "Checked every figure and quotation", state: check.passed ? "done" : "failed", detail: check.passed ? `${check.checkedFigures.length} figures matched` : "Did not pass" });
+  // The prompt requires a citation after every fact, so an answer that cites nothing fails.
+  const passed = check.passed && check.citedPassages.length > 0;
+  step(writer, "check", { label: "Checked every figure and quotation", state: passed ? "done" : "failed", detail: passed ? `${check.checkedFigures.length} figures matched` : "Did not pass" });
 
-  if (!check.passed || shown.length === 0) return showQuotedAnswer(writer, fallback, "check-failed", questions);
+  if (!passed || shown.length === 0) return showQuotedAnswer(writer, fallback, "check-failed", questions);
   showSources(writer, shown);
   await streamAnswerText(writer, result.text);
   verdict(writer, { status: "verified", mode: "written", checkedFigures: check.checkedFigures, citations: check.citedPassages.length, message: "Written from approved sources. Every citation and figure was checked." });

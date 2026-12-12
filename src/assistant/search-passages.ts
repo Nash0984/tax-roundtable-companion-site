@@ -53,14 +53,14 @@ export function searchPassages(passages: Passage[], question: string, limit: num
     return { passage, counts: countTerms(tokens), length: tokens.length };
   });
   const averageLength = documents.reduce((total, document) => total + document.length, 0) / documents.length || 1;
-  const documentFrequency = (term: string) => documents.filter((document) => document.counts.has(term)).length;
+  const documentFrequency = new Map(queryTerms.map((term) => [term, documents.filter((document) => document.counts.has(term)).length]));
 
   return documents
     .map(({ passage, counts, length }) => {
       const score = queryTerms.reduce((total, term) => {
         const frequency = counts.get(term) ?? 0;
         if (frequency === 0) return total;
-        const matching = documentFrequency(term);
+        const matching = documentFrequency.get(term) ?? 0;
         const rarity = Math.log(1 + (documents.length - matching + HALF) / (matching + HALF));
         const lengthEffect = BM25_K1 * (1 - BM25_B + (BM25_B * length) / averageLength);
         return total + (rarity * frequency * (BM25_K1 + 1)) / (frequency + lengthEffect);
