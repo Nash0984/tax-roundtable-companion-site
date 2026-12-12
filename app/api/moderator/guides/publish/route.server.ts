@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const slug = readFormText(form, "slug", 120);
   const action = readFormText(form, "action", 20);
-  if (!slug || (action !== "publish" && action !== "unpublish")) return backToModeratorDesk(request, "action-failed");
+  if (!slug || (action !== "publish" && action !== "unpublish")) return backToModeratorDesk("action-failed");
   const result = await setGuidePublished(slug, action === "publish").catch(() => "action-failed" as const);
-  return backToModeratorDesk(request, result);
+  return backToModeratorDesk(result);
 }

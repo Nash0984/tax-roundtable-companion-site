@@ -31,18 +31,17 @@ export async function requireModerator(request: Request): Promise<Moderator | Ne
 }
 
 /**
- * An address on this site. Behind Cloud Run's front end, the address the server sees can
- * differ from the public one, so SITE_ORIGIN (the public address) is used when it is set.
+ * Sends the browser to a page on this site. The Location header holds only the path, so the
+ * browser stays on the address it used, and a forged Host header cannot send it elsewhere.
  */
-export function siteAddress(path: string, request: Request): URL {
-  return new URL(path, process.env.SITE_ORIGIN || request.url);
+export function redirectToSitePage(path: string): NextResponse {
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) throw new Error("Redirects must stay on this site.");
+  return new NextResponse(null, { status: 303, headers: { Location: path } });
 }
 
 /** Sends the moderator back to the desk with one of the fixed result messages. */
-export function backToModeratorDesk(request: Request, result: string): NextResponse {
-  const url = siteAddress("/admin/", request);
-  url.searchParams.set("result", result);
-  return NextResponse.redirect(url, 303);
+export function backToModeratorDesk(result: string): NextResponse {
+  return redirectToSitePage(`/admin/?result=${encodeURIComponent(result)}`);
 }
 
 export function readFormText(form: FormData, name: string, maxLength = 200): string {

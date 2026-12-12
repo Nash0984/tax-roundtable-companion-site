@@ -7,5 +7,5 @@ export async function POST(request: Request) {
   if (moderator instanceof NextResponse) return moderator;
   const fileId = readFormText(await request.formData(), "fileId", 120);
   const done = fileId ? await publishSharedFile(fileId).catch(() => false) : false;
-  return backToModeratorDesk(request, done ? "file-published" : "action-failed");
+  return backToModeratorDesk(done ? "file-published" : "action-failed");
 }
