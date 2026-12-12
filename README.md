@@ -104,6 +104,8 @@ To set up Neon:
 2. Create the table: `DATABASE_URL_UNPOOLED=... npm run db:migrate`.
 3. Add moderators and upload guides with the same commands as below, with `DATABASE_URL` set in place of `GOOGLE_CLOUD_PROJECT`.
 
+**Hosting outside Google Cloud (Railway or another host).** The server has no built-in Google identity there. Create a service account in your Google Cloud project with the "Firebase Authentication Admin" role, make a JSON key, and put the whole key on one line in `FIREBASE_SERVICE_ACCOUNT_JSON` (a secret). Moderator sign-in uses Google Identity Platform, the paid upgrade of Firebase Authentication, so every app can use the same provider with its own project.
+
 Still on Google when the database is Neon: moderator sign-in (Firebase Authentication), shared-file storage (Cloud Storage), the Errata_Master sheet and the Gmail feed.
 
 ## Going live: setup checklist
