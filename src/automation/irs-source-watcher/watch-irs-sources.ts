@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
+import { removeHtmlElements } from "@/text/remove-html-elements";
 
 // The IRS source watcher job. It checks each IRS page that guides cite, stores a content
 // fingerprint in "sourceChecks", and flags every guide that cites a changed source for review.
@@ -19,7 +20,7 @@ export const ALWAYS_WATCHED_SOURCES = [
 export function fingerprintContent(bytes: Uint8Array, contentType: string): string {
   const hash = createHash("sha256");
   if (contentType.includes("html")) {
-    const text = removeElements(new TextDecoder().decode(bytes), ["script", "style", "noscript"])
+    const text = removeHtmlElements(new TextDecoder().decode(bytes), ["script", "style", "noscript"])
       .replace(/<[^<>]*>/g, " ")
       .replace(/\s+/g, " ")
       .trim();
@@ -91,30 +92,4 @@ export async function watchIrsSources(fetchImpl: typeof fetch = fetch, now = new
     }
   }
   return summary;
-}
-
-/**
- * Removes whole elements such as <script>...</script>, contents included.
- * Uses plain text search, so long or broken HTML cannot make it slow.
- */
-function removeElements(html: string, tagNames: readonly string[]): string {
-  const lower = html.toLowerCase();
-  let kept = "";
-  let position = 0;
-  while (position < html.length) {
-    let nextStart = -1;
-    let nextTag = "";
-    for (const tag of tagNames) {
-      const found = lower.indexOf(`<${tag}`, position);
-      if (found !== -1 && (nextStart === -1 || found < nextStart)) {
-        nextStart = found;
-        nextTag = tag;
-      }
-    }
-    if (nextStart === -1) break;
-    const closing = lower.indexOf(`</${nextTag}>`, nextStart);
-    kept += html.slice(position, nextStart) + " ";
-    position = closing === -1 ? html.length : closing + nextTag.length + 3;
-  }
-  return kept + html.slice(position);
 }

@@ -27,7 +27,7 @@ const REPLACEMENTS: readonly Replacement[] = [
   // Bank routing and account numbers: any run of 8 to 17 digits.
   { pattern: /(?<!\d)\d{8,17}(?!\d)/g, placeholder: "[number]" },
   // Account or routing numbers written after a label, even when short.
-  { pattern: /\b(?:account|acct|routing|aba)\b(?:[ \t]{0,3}(?:number|no\.?|#|:))*[ \t]{0,3}\d(?:[ -]?\d){4,40}/gi, placeholder: "[bank number]" },
+  { pattern: /\b(?:account|acct|routing|aba)\b(?:\s{0,3}(?:number|no\.?|#|:))*\s{0,3}\d(?:[ -]{0,3}\d){4,40}/gi, placeholder: "[bank number]" },
 ];
 
 export function scrubPersonalDetails(text: string): string {

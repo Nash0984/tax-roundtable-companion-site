@@ -4,6 +4,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { requireEnvironmentValue } from "@/google-cloud/google-api-clients";
 import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
 import type { SharedFileTag } from "@/site-content/site-content-types";
+import { makeSlug } from "@/text/make-slug";
 
 // Shared files live in a private Cloud Storage bucket. The bucket is never public:
 // the site streams a file only when its Firestore record says it is published and clear.
@@ -17,17 +18,8 @@ function bucket() {
 const FILE_EXTENSIONS: Record<string, string> = { "application/pdf": "pdf", "text/csv": "csv", "text/markdown": "md" };
 
 export function slugForFile(title: string): string {
-  const slug = trimHyphens(trimHyphens(title.toLowerCase().replace(/[^a-z0-9]+/g, "-")).slice(0, 60));
+  const slug = makeSlug(title, 60);
   return `${slug || "file"}-${randomUUID().slice(0, 8)}`;
-}
-
-/** Removes hyphens from both ends, without a regular expression that can backtrack. */
-function trimHyphens(text: string): string {
-  let start = 0;
-  let end = text.length;
-  while (start < end && text[start] === "-") start += 1;
-  while (end > start && text[end - 1] === "-") end -= 1;
-  return text.slice(start, end);
 }
 
 export async function saveScannedFile(input: {

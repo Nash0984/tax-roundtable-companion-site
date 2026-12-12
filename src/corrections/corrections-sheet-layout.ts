@@ -1,5 +1,6 @@
 import { readCorrectionStatus } from "@/site-content/read-stored-records";
 import type { Correction, CorrectionSource } from "@/site-content/site-content-types";
+import { makeSlug } from "@/text/make-slug";
 
 // The corrections list lives in a Google Sheet tab named Errata_Master.
 // Moderators edit it by hand. Row 1 holds these headers, in this order.
@@ -28,17 +29,8 @@ export const VERIFIED_ON_COLUMN_LETTER = "J";
 
 /** Makes an id that is safe as a Firestore document id. */
 export function makeCorrectionId(publication: string, page: string): string {
-  const slug = trimHyphens(trimHyphens(`${publication} ${page}`.toLowerCase().replace(/[^a-z0-9]+/g, "-")).slice(0, 80));
+  const slug = makeSlug(`${publication} ${page}`, 80);
   return `correction-${slug || "untitled"}`;
-}
-
-/** Removes hyphens from both ends, without a regular expression that can backtrack. */
-function trimHyphens(text: string): string {
-  let start = 0;
-  let end = text.length;
-  while (start < end && text[start] === "-") start += 1;
-  while (end > start && text[end - 1] === "-") end -= 1;
-  return text.slice(start, end);
 }
 
 /**

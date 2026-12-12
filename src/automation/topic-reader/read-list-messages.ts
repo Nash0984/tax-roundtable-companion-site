@@ -1,5 +1,6 @@
 import type { gmail_v1 } from "@googleapis/gmail";
 import { getGmailClient } from "@/google-cloud/google-api-clients";
+import { removeHtmlElements } from "@/text/remove-html-elements";
 
 // Reads new Roundtable list messages from Gmail, one at a time, as text in memory.
 // Nothing here writes a message anywhere. The caller counts each message's topic and lets
@@ -30,7 +31,7 @@ function findBodyText(part: gmail_v1.Schema$MessagePart | undefined): { plain: s
 }
 
 export function htmlToText(html: string): string {
-  return removeElements(html, ["script", "style"])
+  return removeHtmlElements(html, ["script", "style"])
     .replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, "\n")
     .replace(/<[^<>]*>/g, " ")
     .replace(/&nbsp;/g, " ")
@@ -84,30 +85,4 @@ export async function* readListMessagesSince(afterMs: number, maximum = 500): As
     const full = await gmail.users.messages.get({ userId: "me", id, format: "full" });
     yield { receivedAtMs, text: messageToText(full.data) };
   }
-}
-
-/**
- * Removes whole elements such as <script>...</script>, contents included.
- * Uses plain text search, so long or broken HTML cannot make it slow.
- */
-function removeElements(html: string, tagNames: readonly string[]): string {
-  const lower = html.toLowerCase();
-  let kept = "";
-  let position = 0;
-  while (position < html.length) {
-    let nextStart = -1;
-    let nextTag = "";
-    for (const tag of tagNames) {
-      const found = lower.indexOf(`<${tag}`, position);
-      if (found !== -1 && (nextStart === -1 || found < nextStart)) {
-        nextStart = found;
-        nextTag = tag;
-      }
-    }
-    if (nextStart === -1) break;
-    const closing = lower.indexOf(`</${nextTag}>`, nextStart);
-    kept += html.slice(position, nextStart) + " ";
-    position = closing === -1 ? html.length : closing + nextTag.length + 3;
-  }
-  return kept + html.slice(position);
 }

@@ -27,10 +27,8 @@ describe("scrubbing list messages", () => {
 
 describe("privacy patterns on long or unusual text", () => {
   it("still finds labeled bank numbers and a short email address", () => {
-    const scrubbed = scrubPersonalDetails("acct no. 1234 5678 and a@b.co, account: 98765");
-    expect(scrubbed).not.toContain("1234 5678");
-    expect(scrubbed).not.toContain("a@b.co");
-    expect(scrubbed).not.toContain("98765");
+    const scrubbed = scrubPersonalDetails("acct no. 1234 5678 and a@b.co, account: 98765, acct # 1234 - 5678, Account number:\n123456");
+    for (const detail of ["1234 5678", "a@b.co", "98765", "1234 - 5678", "123456"]) expect(scrubbed).not.toContain(detail);
   });
 
   it("finishes quickly on long text that almost matches", () => {
