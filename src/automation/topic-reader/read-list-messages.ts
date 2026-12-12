@@ -30,10 +30,9 @@ function findBodyText(part: gmail_v1.Schema$MessagePart | undefined): { plain: s
 }
 
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+  return removeElements(html, ["script", "style"])
     .replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<[^<>]*>/g, " ")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
@@ -85,4 +84,30 @@ export async function* readListMessagesSince(afterMs: number, maximum = 500): As
     const full = await gmail.users.messages.get({ userId: "me", id, format: "full" });
     yield { receivedAtMs, text: messageToText(full.data) };
   }
+}
+
+/**
+ * Removes whole elements such as <script>...</script>, contents included.
+ * Uses plain text search, so long or broken HTML cannot make it slow.
+ */
+function removeElements(html: string, tagNames: readonly string[]): string {
+  const lower = html.toLowerCase();
+  let kept = "";
+  let position = 0;
+  while (position < html.length) {
+    let nextStart = -1;
+    let nextTag = "";
+    for (const tag of tagNames) {
+      const found = lower.indexOf(`<${tag}`, position);
+      if (found !== -1 && (nextStart === -1 || found < nextStart)) {
+        nextStart = found;
+        nextTag = tag;
+      }
+    }
+    if (nextStart === -1) break;
+    const closing = lower.indexOf(`</${nextTag}>`, nextStart);
+    kept += html.slice(position, nextStart) + " ";
+    position = closing === -1 ? html.length : closing + nextTag.length + 3;
+  }
+  return kept + html.slice(position);
 }

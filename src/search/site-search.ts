@@ -2,10 +2,9 @@
 // The server and the browser both use this file, so results are the same either way.
 // It has no imports, so it can be bundled into the small browser script.
 
-export type TaxYearChoice = string; // "2026", "2025" or "all"
 
 export interface GuideFilters {
-  year: TaxYearChoice;
+  year: string; // "2026", "2025" or "all"
   topic: string; // a topic area id, or "" for all
   reference: string; // a form or publication, or "" for all
   starterSet: string; // a starter set name, or "" for none

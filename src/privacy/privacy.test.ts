@@ -24,3 +24,21 @@ describe("scrubbing list messages", () => {
     expect(scrubbed).toContain("Pub 4012 page C-3 shows $5,200 for 2026.");
   });
 });
+
+describe("privacy patterns on long or unusual text", () => {
+  it("still finds labeled bank numbers and a short email address", () => {
+    const scrubbed = scrubPersonalDetails("acct no. 1234 5678 and a@b.co, account: 98765");
+    expect(scrubbed).not.toContain("1234 5678");
+    expect(scrubbed).not.toContain("a@b.co");
+    expect(scrubbed).not.toContain("98765");
+  });
+
+  it("finishes quickly on long text that almost matches", () => {
+    const longText = `${"a".repeat(50_000)}@ ${"1 ".repeat(20_000)} account ${" ".repeat(20_000)}x`;
+    const started = performance.now();
+    scrubPersonalDetails(longText);
+    looksLikeTaxpayerIdNumber(longText);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+});
+

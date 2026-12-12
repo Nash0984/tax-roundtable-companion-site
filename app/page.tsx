@@ -66,7 +66,7 @@ export default async function HomePage() {
                   <a href={`/guides/?topic=${topic.id}&year=all`}>{topic.name}</a>
                 </h3>
                 <p>{topic.description}</p>
-                <p className="count">{guideCount === 0 ? "No guides yet" : `${guideCount} published ${guideCount === 1 ? "guide" : "guides"}`}</p>
+                <p className="count">{describeGuideCount(guideCount)}</p>
               </div>
             );
           })}
@@ -127,4 +127,9 @@ export default async function HomePage() {
       </div>
     </SitePage>
   );
+}
+
+function describeGuideCount(count: number): string {
+  if (count === 0) return "No guides yet";
+  return `${count} published ${count === 1 ? "guide" : "guides"}`;
 }

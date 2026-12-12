@@ -19,7 +19,8 @@ export default async function TopicGuidesPage({ searchParams }: { searchParams: 
   const filters = readGuideFilters(query, { years, topics: TOPIC_AREA_IDS, references, starterSets: STARTER_SETS }, String(CURRENT_TAX_YEAR));
   const shown = content.guides.filter((guide) => guideMatchesFilters(guide, filters));
   const topicName = TOPIC_AREAS.find((topic) => topic.id === filters.topic)?.name ?? "";
-  const emptyReason = filters.starterSet === "State tax law" ? "starter" : topicName ? "topic" : "other";
+  let emptyReason = topicName ? "topic" : "other";
+  if (filters.starterSet === "State tax law") emptyReason = "starter";
 
   return (
     <SitePage section="guides" contentAsOf={content.contentAsOf}>

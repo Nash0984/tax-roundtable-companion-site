@@ -28,12 +28,17 @@ export const VERIFIED_ON_COLUMN_LETTER = "J";
 
 /** Makes an id that is safe as a Firestore document id. */
 export function makeCorrectionId(publication: string, page: string): string {
-  const slug = `${publication} ${page}`
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
+  const slug = trimHyphens(trimHyphens(`${publication} ${page}`.toLowerCase().replace(/[^a-z0-9]+/g, "-")).slice(0, 80));
   return `correction-${slug || "untitled"}`;
+}
+
+/** Removes hyphens from both ends, without a regular expression that can backtrack. */
+function trimHyphens(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === "-") start += 1;
+  while (end > start && text[end - 1] === "-") end -= 1;
+  return text.slice(start, end);
 }
 
 /**

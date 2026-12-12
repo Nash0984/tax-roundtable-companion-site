@@ -9,6 +9,8 @@ import { usesSampleContent } from "@/site-content/load-site-content";
 
 // "Report a correction" on /errata/. Adds a hidden "Reported" row to Errata_Master.
 // Works with JavaScript (JSON answer) and without it (redirect back to the page).
+const REPORT_STATUS = { sent: 200, "not-sent": 503, "personal-details": 400, "missing-details": 400 } as const;
+
 export async function POST(request: Request) {
   if (!comesFromThisSite(request)) return new NextResponse(null, { status: 403 });
   if (usesSampleContent()) return new NextResponse("This copy of the site uses sample content and saves nothing.", { status: 409 });
@@ -18,7 +20,7 @@ export async function POST(request: Request) {
 
   const respond = (result: "sent" | "personal-details" | "missing-details" | "not-sent") =>
     wantsJson
-      ? NextResponse.json({ result }, { status: result === "sent" ? 200 : result === "not-sent" ? 503 : 400 })
+      ? NextResponse.json({ result }, { status: REPORT_STATUS[result] })
       : NextResponse.redirect(siteAddress(`/errata/?report=${result}#report-correction`, request), 303);
 
   // A filled-in hidden "website" box means a robot sent the form. Say thanks and drop it.

@@ -48,7 +48,7 @@ describe.skipIf(!hasDemoCopy)("the demo copy in out/", () => {
   });
 
   it("never shows a person's name or email address", () => {
-    for (const page of pages) expect(readFileSync(page, "utf8"), page).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/);
+    for (const page of pages) expect(readFileSync(page, "utf8"), page).not.toMatch(/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}\.[A-Za-z]{2,24}/);
   });
 
   it("says on every page that it is not an official IRS website", () => {

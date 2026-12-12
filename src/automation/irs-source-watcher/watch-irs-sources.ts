@@ -19,10 +19,8 @@ export const ALWAYS_WATCHED_SOURCES = [
 export function fingerprintContent(bytes: Uint8Array, contentType: string): string {
   const hash = createHash("sha256");
   if (contentType.includes("html")) {
-    const text = new TextDecoder()
-      .decode(bytes)
-      .replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
+    const text = removeElements(new TextDecoder().decode(bytes), ["script", "style", "noscript"])
+      .replace(/<[^<>]*>/g, " ")
       .replace(/\s+/g, " ")
       .trim();
     hash.update(text);
@@ -93,4 +91,30 @@ export async function watchIrsSources(fetchImpl: typeof fetch = fetch, now = new
     }
   }
   return summary;
+}
+
+/**
+ * Removes whole elements such as <script>...</script>, contents included.
+ * Uses plain text search, so long or broken HTML cannot make it slow.
+ */
+function removeElements(html: string, tagNames: readonly string[]): string {
+  const lower = html.toLowerCase();
+  let kept = "";
+  let position = 0;
+  while (position < html.length) {
+    let nextStart = -1;
+    let nextTag = "";
+    for (const tag of tagNames) {
+      const found = lower.indexOf(`<${tag}`, position);
+      if (found !== -1 && (nextStart === -1 || found < nextStart)) {
+        nextStart = found;
+        nextTag = tag;
+      }
+    }
+    if (nextStart === -1) break;
+    const closing = lower.indexOf(`</${nextTag}>`, nextStart);
+    kept += html.slice(position, nextStart) + " ";
+    position = closing === -1 ? html.length : closing + nextTag.length + 3;
+  }
+  return kept + html.slice(position);
 }

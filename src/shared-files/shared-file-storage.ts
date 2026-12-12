@@ -9,15 +9,25 @@ import type { SharedFileTag } from "@/site-content/site-content-types";
 // the site streams a file only when its Firestore record says it is published and clear.
 
 let storage: Storage | undefined;
-const bucket = () => (storage ??= new Storage()).bucket(requireEnvironmentValue("SHARED_FILES_BUCKET"));
+function bucket() {
+  storage ??= new Storage();
+  return storage.bucket(requireEnvironmentValue("SHARED_FILES_BUCKET"));
+}
+
+const FILE_EXTENSIONS: Record<string, string> = { "application/pdf": "pdf", "text/csv": "csv", "text/markdown": "md" };
 
 export function slugForFile(title: string): string {
-  const slug = title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
+  const slug = trimHyphens(trimHyphens(title.toLowerCase().replace(/[^a-z0-9]+/g, "-")).slice(0, 60));
   return `${slug || "file"}-${randomUUID().slice(0, 8)}`;
+}
+
+/** Removes hyphens from both ends, without a regular expression that can backtrack. */
+function trimHyphens(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === "-") start += 1;
+  while (end > start && text[end - 1] === "-") end -= 1;
+  return text.slice(start, end);
 }
 
 export async function saveScannedFile(input: {
@@ -29,7 +39,7 @@ export async function saveScannedFile(input: {
   scanSummary: string;
 }): Promise<string> {
   const id = slugForFile(input.title);
-  const extension = input.contentType === "application/pdf" ? "pdf" : input.contentType === "text/csv" ? "csv" : input.contentType === "text/markdown" ? "md" : "txt";
+  const extension = FILE_EXTENSIONS[input.contentType] ?? "txt";
   const storagePath = `shared-files/${id}.${extension}`;
   await bucket().file(storagePath).save(Buffer.from(input.bytes), { contentType: input.contentType, resumable: false });
   await getDatabase().collection(COLLECTIONS.files).doc(id).set({
