@@ -44,11 +44,11 @@ export function ModeratorDesk({ desk, readOnly, result }: { desk: ModeratorDeskC
   const signals = TOPIC_AREAS.map((topic) => desk.topicSignals.find((row) => row.topicArea === topic.id) ?? { topicArea: topic.id, messages: 0, formsAndPublicationsNamed: 0, possibleGuideErrors: 0 });
 
   const todo = [
-    { count: desk.corrections.filter((correction) => correction.status !== "Verified").length, one: "Pub correction to check", many: "Pub corrections to check", href: "#desk-corrections" },
-    { count: desk.drafts.length, one: "draft guide to publish", many: "draft guides to publish", href: "#desk-drafts" },
-    { count: desk.suggestions.length, one: "guide idea from the list", many: "guide ideas from the list", href: "#desk-drafts" },
-    { count: desk.guidesNeedingReview.length, one: "guide to review", many: "guides to review", href: "#desk-review" },
-    { count: desk.unpublishedFiles.length, one: "saved file to publish", many: "saved files to publish", href: "#desk-upload" },
+    { id: "corrections", count: desk.corrections.filter((correction) => correction.status !== "Verified").length, one: "Pub correction to check", many: "Pub corrections to check", href: "#desk-corrections" },
+    { id: "drafts", count: desk.drafts.length, one: "draft guide to publish", many: "draft guides to publish", href: "#desk-drafts" },
+    { id: "suggestions", count: desk.suggestions.length, one: "guide idea from the list", many: "guide ideas from the list", href: "#desk-drafts" },
+    { id: "review", count: desk.guidesNeedingReview.length, one: "guide to review", many: "guides to review", href: "#desk-review" },
+    { id: "files", count: desk.unpublishedFiles.length, one: "saved file to publish", many: "saved files to publish", href: "#desk-upload" },
   ].filter((item) => item.count > 0);
   return (
     <div className="wrap page">
@@ -81,7 +81,7 @@ export function ModeratorDesk({ desk, readOnly, result }: { desk: ModeratorDeskC
         ) : (
           <ul className="plain">
             {todo.map((item) => (
-              <li key={item.href}>
+              <li key={item.id}>
                 <a href={item.href}>
                   {item.count} {item.count === 1 ? item.one : item.many}
                 </a>
