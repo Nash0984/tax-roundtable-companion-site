@@ -66,7 +66,7 @@ export function plainText(text: string): string {
 
 export function ExternalLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener" className={className}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
       {children} <span className="newtab">(opens in new tab)</span>
     </a>
   );
