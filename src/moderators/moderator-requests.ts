@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { forgetCachedPublicContent } from "@/site-content/load-site-content";
 import { MODERATOR_SESSION_COOKIE, checkModeratorSession, type Moderator } from "./moderator-session";
 
 // Shared checks for every moderator action (the POST routes under /api/moderator/).
@@ -39,8 +40,12 @@ export function redirectToSitePage(path: string): NextResponse {
   return new NextResponse(null, { status: 303, headers: { Location: path } });
 }
 
-/** Sends the moderator back to the desk with one of the fixed result messages. */
+/**
+ * Sends the moderator back to the desk with one of the fixed result messages. Every moderator
+ * action ends here, so the public pages also read fresh content on their next view.
+ */
 export function backToModeratorDesk(result: string): NextResponse {
+  forgetCachedPublicContent();
   return redirectToSitePage(`/admin/?result=${encodeURIComponent(result)}`);
 }
 

@@ -7,12 +7,12 @@
 // are kept. Moderators can publish drafts later from /admin.
 
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { COLLECTIONS, getDatabase } from "../src/google-cloud/firestore-database";
 import { readGuide } from "../src/site-content/read-stored-records";
 
 async function main() {
-  const file = process.argv[2];
-  if (!file) throw new Error("Name the JSON file with the guides, for example content/sample-site-content.json.");
+  const file = guidesFileInContentFolder(process.argv[2] ?? "");
   const records = (JSON.parse(readFileSync(file, "utf8")) as { guides?: Record<string, unknown>[] }).guides ?? [];
   const database = getDatabase();
   let uploaded = 0;
@@ -32,6 +32,18 @@ async function main() {
     uploaded += 1;
   }
   console.log(`Uploaded ${uploaded} guides.`);
+}
+
+/** The guides file must be a .json file inside this repository's content/ folder. */
+function guidesFileInContentFolder(name: string): string {
+  if (!name) throw new Error("Name the JSON file with the guides, for example content/sample-site-content.json.");
+  const contentFolder = path.resolve("content");
+  const file = path.resolve(name);
+  const inside = path.relative(contentFolder, file);
+  if (!inside || inside.startsWith("..") || path.isAbsolute(inside) || path.extname(file) !== ".json") {
+    throw new Error("The guides file must be a .json file in the content folder, for example content/sample-site-content.json.");
+  }
+  return file;
 }
 
 main().catch((error: unknown) => {

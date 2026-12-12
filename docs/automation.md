@@ -51,7 +51,7 @@ Moderators keep the corrections list in a Google Sheet tab named `Errata_Master`
 - **Primary sources** holds one source per line, written as `Label | https://link`.
 - **Related guide** is a guide's address name, such as `qualifying-relative-gross-income-test`.
 
-The sync copies the rows that belong on the site into the `errata` collection and removes rows that no longer belong. It runs every 15 minutes and from "Sync now" on `/admin`. The "Mark source checked" and "Mark verified" buttons on `/admin` write the status into the sheet, then sync.
+The sync copies the rows that belong on the site into the `errata` collection and removes rows that no longer belong. It runs every 15 minutes and from "Sync now" on `/admin`. When the rows for the site have not changed since the last sync, it writes only its time stamp. The public pages reuse what they read for up to 15 minutes, so a synced change shows within about 30 minutes; a moderator action on `/admin` usually shows on the next page view. The "Mark source checked" and "Mark verified" buttons on `/admin` write the status into the sheet, then sync.
 
 If the sheet cannot be read, the site keeps the last saved copy. The Guide updates page then says the list may be out of date and gives the time of the saved copy.
 

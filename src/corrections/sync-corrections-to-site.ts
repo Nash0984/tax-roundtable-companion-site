@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
 import type { Correction } from "@/site-content/site-content-types";
 import { belongsOnPublicSite } from "./corrections-sheet-layout";
@@ -32,6 +33,14 @@ export async function syncCorrectionsToSite(
   }
 
   const publicRows = rows.filter(belongsOnPublicSite);
+  // The sync runs every 15 minutes. When the rows for the site have not changed since the
+  // last sync, it writes nothing but the time stamp, so it stays inside Firestore's free
+  // daily reads and writes however long the sheet grows.
+  const publicRowsHash = fingerprintRows(publicRows);
+  if ((await statusDocument.get()).get("publicRowsHash") === publicRowsHash) {
+    await statusDocument.set({ lastAttemptAt: attemptAt, lastSuccessAt: attemptAt, lastAttemptSucceeded: true }, { merge: true });
+    return { succeeded: true, shownOnSite: publicRows.length, rowsInSheet: rows.length };
+  }
   const publicIds = new Set(publicRows.map((row) => row.id));
   const errata = database.collection(COLLECTIONS.errata);
   const existing = await errata.select().get();
@@ -41,7 +50,13 @@ export async function syncCorrectionsToSite(
   for (const row of publicRows) void writer.set(errata.doc(row.id), { ...row, showOnSite: true });
   for (const document of existing.docs) if (!publicIds.has(document.id)) void writer.delete(document.ref);
   await writer.close();
-  await statusDocument.set({ lastAttemptAt: attemptAt, lastSuccessAt: attemptAt, lastAttemptSucceeded: true });
+  await statusDocument.set({ lastAttemptAt: attemptAt, lastSuccessAt: attemptAt, lastAttemptSucceeded: true, publicRowsHash });
 
   return { succeeded: true, shownOnSite: publicRows.length, rowsInSheet: rows.length };
+}
+
+/** One fingerprint for all the rows that belong on the site, in a fixed order. */
+export function fingerprintRows(rows: Correction[]): string {
+  const ordered = [...rows].sort((a, b) => a.id.localeCompare(b.id));
+  return createHash("sha256").update(JSON.stringify(ordered)).digest("hex");
 }

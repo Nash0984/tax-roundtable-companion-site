@@ -347,6 +347,8 @@ function setUpCorrectionReports() {
         showAlert(result, "warn", "This looks like an SSN, ITIN, EIN, email address or phone number. Remove it and send the form again.");
       } else if (body.result === "missing-details") {
         showAlert(result, "warn", "Enter the publication and what is wrong.");
+      } else if (body.result === "too-many") {
+        showAlert(result, "warn", "Several reports came from you in a short time. Try again in a few minutes.");
       } else {
         showAlert(result, "warn", "Your correction was not sent. Try again later.");
       }

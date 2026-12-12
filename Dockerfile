@@ -7,7 +7,8 @@
 FROM node:24-slim AS dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+# --ignore-scripts: no package runs its own install script. The build and tests pass without them.
+RUN npm ci --ignore-scripts
 
 FROM node:24-slim AS build
 WORKDIR /app
@@ -20,7 +21,7 @@ RUN npm run build
 FROM node:24-slim AS production-dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev --ignore-scripts
 
 FROM node:24-slim AS runner
 WORKDIR /app

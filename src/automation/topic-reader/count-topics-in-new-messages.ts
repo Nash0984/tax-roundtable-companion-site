@@ -59,6 +59,8 @@ export async function countTopicsInNewMessages(steps: TopicReaderSteps, now: () 
       summary.messagesWithoutTopic += 1;
     }
     newestMs = Math.max(newestMs, message.receivedAtMs);
+    // Saved after every message, so a run that stops partway never counts a message twice.
+    await steps.saveLastCountedAt(newestMs, summary);
     // The message text goes out of scope here. Nothing above stored it.
   }
 
