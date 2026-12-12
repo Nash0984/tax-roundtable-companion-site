@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
+import { COLLECTIONS, getDatabase } from "@/storage/database";
 import type { Correction } from "@/site-content/site-content-types";
 import { belongsOnPublicSite } from "./corrections-sheet-layout";
 import { readAllCorrectionRows } from "./corrections-sheet-store";

@@ -1,5 +1,5 @@
 import { correctionsSheetUrl, readAllCorrectionRows } from "@/corrections/corrections-sheet-store";
-import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
+import { COLLECTIONS, getDatabase } from "@/storage/database";
 import { monthInSiteTimeZone } from "@/dates/format-dates";
 import { readCorrection, readGuide, readGuideSuggestion, readSharedFile, readSiteLink, readTopicSignal } from "./read-stored-records";
 import type {
@@ -15,7 +15,7 @@ import type {
   UnpublishedFile,
 } from "./site-content-types";
 
-// Reads the live site's content from Cloud Firestore with the Admin SDK.
+// Reads the live site content from the database (Neon or Cloud Firestore).
 // Public pages only ask for public records: published guides, corrections chosen for the
 // site, and published files that passed the PII scan. firestore.rules says the same.
 
@@ -34,7 +34,7 @@ async function readGuidesWithStatus(status: "published" | "draft"): Promise<Guid
   return snapshot.docs.map((document) => readGuide(document.data(), document.id)).filter((guide): guide is Guide => guide !== null);
 }
 
-export async function loadFirestorePublicSiteContent(): Promise<PublicSiteContent> {
+export async function loadStoredPublicSiteContent(): Promise<PublicSiteContent> {
   const database = getDatabase();
   const [guides, errataSnapshot, filesSnapshot, correctionsSync] = await Promise.all([
     readGuidesWithStatus("published"),
@@ -67,7 +67,7 @@ export async function loadFirestorePublicSiteContent(): Promise<PublicSiteConten
   return { isSample: false, contentAsOf, guides, corrections, correctionsSync, files, links };
 }
 
-export async function loadFirestoreModeratorDeskContent(moderatorEmail: string): Promise<ModeratorDeskContent> {
+export async function loadStoredModeratorDeskContent(moderatorEmail: string): Promise<ModeratorDeskContent> {
   const database = getDatabase();
   const month = monthInSiteTimeZone();
   const [published, drafts, suggestionsSnapshot, signalsSnapshot, unpublishedSnapshot, correctionsSync, corrections] = await Promise.all([

@@ -1,5 +1,5 @@
 import { nextOctoberReviewDate, todayInSiteTimeZone } from "@/dates/format-dates";
-import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
+import { COLLECTIONS, getDatabase } from "@/storage/database";
 import { readGuide } from "@/site-content/read-stored-records";
 import type { Guide } from "@/site-content/site-content-types";
 

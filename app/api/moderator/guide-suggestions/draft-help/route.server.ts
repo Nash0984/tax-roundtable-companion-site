@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
+import { COLLECTIONS, getDatabase } from "@/storage/database";
 import { backToModeratorDesk, readFormText, requireModerator } from "@/moderators/moderator-requests";
 import { readGuideSuggestion } from "@/site-content/read-stored-records";
 import { draftGuideOutline } from "@/workers-ai/draft-guide-outline";

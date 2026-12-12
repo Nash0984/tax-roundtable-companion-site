@@ -8,7 +8,7 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { COLLECTIONS, getDatabase } from "../src/google-cloud/firestore-database";
+import { COLLECTIONS, getDatabase } from "../src/storage/database";
 import { readGuide } from "../src/site-content/read-stored-records";
 
 async function main() {

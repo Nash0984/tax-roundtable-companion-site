@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { monthInSiteTimeZone, todayInSiteTimeZone } from "@/dates/format-dates";
-import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
+import { COLLECTIONS, getDatabase } from "@/storage/database";
 import { scrubPersonalDetails } from "@/privacy/scrub-personal-details";
 import type { TopicAreaId } from "@/topic-areas/topic-areas";
 import { chooseTopicArea, type TopicChoice } from "./choose-topic-area";

@@ -1,5 +1,6 @@
 import { getAuth } from "firebase-admin/auth";
-import { COLLECTIONS, getDatabase, getFirebaseAdminApp } from "@/google-cloud/firestore-database";
+import { getFirebaseAdminApp } from "@/google-cloud/firestore-database";
+import { COLLECTIONS, getDatabase } from "@/storage/database";
 
 // Moderators sign in with Google through Firebase Authentication. The browser trades its
 // short-lived ID token for a session cookie (Firebase's documented session cookie flow).

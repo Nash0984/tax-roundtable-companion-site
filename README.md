@@ -27,7 +27,7 @@ A gray bar on every page says the site is a volunteer resource, not an official 
 | Website | Next.js (App Router, TypeScript), built as a Node server (`output: "standalone"`) |
 | Look | U.S. Web Design System (USWDS 3) as the base, plus the approved design |
 | Hosting | Google Cloud Run (the website and the jobs share one Docker image) |
-| Database | Cloud Firestore |
+| Database | Postgres on Neon (when `DATABASE_URL` is set) or Cloud Firestore |
 | Shared files | Cloud Storage (a private bucket) |
 | Corrections list | Google Sheets (the `Errata_Master` tab) |
 | List messages | Gmail API (read-only) |
@@ -93,6 +93,18 @@ npm test
 The tests cover the privacy checks, the scrubber, search and filters, the sheet layout, member reports, the PII scan, the topic reader (including that no message text is stored), the source watcher, review dates, the Firestore rules, and the demo copy. The demo copy tests also run axe-core accessibility checks on every page. A test browser without layout cannot measure color contrast, so check contrast in a real browser.
 
 **Testing the Firestore rules.** The Firestore emulator needs Java and a separate emulator download, which this setup does not fetch. `tests/firestore-rules.test.ts` checks the rules file's intent instead. To test the rules against the emulator, install the Firebase CLI, run `firebase emulators:start --only firestore`, and use `@firebase/rules-unit-testing`.
+
+## Database: Neon (Postgres) or Firestore
+
+The site stores guides, corrections, counts, shared-file records and the moderator list as documents. `src/storage/` holds them in one Postgres table (`documents`, in `db/migrations/`) on Neon. When `DATABASE_URL` is set, the site and its jobs use Neon. When it is empty, they use Cloud Firestore, as before.
+
+To set up Neon:
+
+1. Create a Neon project (the free plan is enough). Copy the pooled address into `DATABASE_URL` and the direct address into `DATABASE_URL_UNPOOLED`.
+2. Create the table: `DATABASE_URL_UNPOOLED=... npm run db:migrate`.
+3. Add moderators and upload guides with the same commands as below, with `DATABASE_URL` set in place of `GOOGLE_CLOUD_PROJECT`.
+
+Still on Google when the database is Neon: moderator sign-in (Firebase Authentication), shared-file storage (Cloud Storage), the Errata_Master sheet and the Gmail feed.
 
 ## Going live: setup checklist
 

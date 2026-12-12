@@ -1,5 +1,5 @@
 import { todayInSiteTimeZone } from "@/dates/format-dates";
-import { COLLECTIONS, getDatabase } from "@/google-cloud/firestore-database";
+import { COLLECTIONS, getDatabase } from "@/storage/database";
 
 // The review check job. Each published guide has a next review date, set for October, when
 // the IRS releases the new Pub 4012. Once that date arrives, the guide is marked review due:
