@@ -1,0 +1,51 @@
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { MODERATOR_SESSION_COOKIE, checkModeratorSession, type Moderator } from "./moderator-session";
+
+// Shared checks for every moderator action (the POST routes under /api/moderator/).
+
+/**
+ * Refuses requests sent from another website. Browsers always send an Origin header on POST;
+ * it must match this site's own address. Together with the SameSite=Strict session cookie,
+ * this blocks cross-site request forgery.
+ */
+export function comesFromThisSite(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  const allowed = process.env.SITE_ORIGIN;
+  if (allowed) return origin === allowed;
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+export async function requireModerator(request: Request): Promise<Moderator | NextResponse> {
+  if (!comesFromThisSite(request)) return new NextResponse("This request did not come from this site.", { status: 403 });
+  const sessionCookie = (await cookies()).get(MODERATOR_SESSION_COOKIE)?.value;
+  const check = await checkModeratorSession(sessionCookie);
+  if (check.kind !== "signed-in") return new NextResponse("Sign in as a moderator first.", { status: 401 });
+  return check.moderator;
+}
+
+/**
+ * An address on this site. Behind Cloud Run's front end, the address the server sees can
+ * differ from the public one, so SITE_ORIGIN (the public address) is used when it is set.
+ */
+export function siteAddress(path: string, request: Request): URL {
+  return new URL(path, process.env.SITE_ORIGIN || request.url);
+}
+
+/** Sends the moderator back to the desk with one of the fixed result messages. */
+export function backToModeratorDesk(request: Request, result: string): NextResponse {
+  const url = siteAddress("/admin/", request);
+  url.searchParams.set("result", result);
+  return NextResponse.redirect(url, 303);
+}
+
+export function readFormText(form: FormData, name: string, maxLength = 200): string {
+  const value = form.get(name);
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+}
