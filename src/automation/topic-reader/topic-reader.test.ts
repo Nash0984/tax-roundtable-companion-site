@@ -103,6 +103,39 @@ describe("the topic reader job", () => {
   });
 });
 
+describe("the topic reader under volume", () => {
+  it("saves its place after each message, so a stop partway never counts one twice", async () => {
+    const counted: number[] = [];
+    let savedAt = 0;
+    let failedOnce = false;
+    const times = Array.from({ length: 300 }, (_, index) => Date.UTC(2026, 11, 1) + index * 60_000);
+    const steps: TopicReaderSteps = {
+      async *readMessagesSince(afterMs) {
+        for (const time of times) if (time > afterMs) yield { receivedAtMs: time, text: "Form 8962 question" };
+      },
+      chooseTopic: async () => ({ topicArea: "tax-law-and-forms", subTags: [], reportsPublicationError: false, chosenBy: "keywords" }),
+      recordSignal: async () => {
+        if (counted.length === 150 && !failedOnce) {
+          failedOnce = true;
+          throw new Error("Firestore is down");
+        }
+        counted.push(1);
+        return counted.length;
+      },
+      suggestGuide: async () => false,
+      flagCorrection: async () => false,
+      readLastCountedAt: async () => savedAt,
+      saveLastCountedAt: async (ms) => {
+        savedAt = ms;
+      },
+    };
+    await expect(countTopicsInNewMessages(steps)).rejects.toThrow("Firestore is down");
+    expect(savedAt).toBe(times[149]);
+    await countTopicsInNewMessages(steps);
+    expect(counted.length).toBe(300);
+  });
+});
+
 describe("flagging corrections", () => {
   it("adds one row per publication and page, with no message words", async () => {
     const appended: unknown[] = [];

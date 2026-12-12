@@ -15,6 +15,7 @@ const REPORT_RESULTS: Record<string, { tone: "ok" | "warn"; text: string }> = {
   "personal-details": { tone: "warn", text: "This looks like an SSN, ITIN, EIN, email address or phone number. Remove it and send the form again." },
   "missing-details": { tone: "warn", text: "Enter the publication and what is wrong." },
   "not-sent": { tone: "warn", text: "Your correction was not sent. Try again later." },
+  "too-many": { tone: "warn", text: "Several reports came from you in a short time. Try again in a few minutes." },
 };
 
 export default async function GuideUpdatesPage({ searchParams }: { searchParams: PageSearchParams }) {

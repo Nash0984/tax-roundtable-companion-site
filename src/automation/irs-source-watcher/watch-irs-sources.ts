@@ -33,8 +33,9 @@ export function fingerprintContent(bytes: Uint8Array, contentType: string): stri
 
 /**
  * Guides cite government pages, so the watcher only opens https addresses on a .gov site,
- * with no port or user name. This keeps a mistyped or planted source from making the job
- * call an internal or unrelated address.
+ * or on a jurisdiction's own state.XX.us site (some revenue departments, such as
+ * revenue.state.mn.us, still use one), with no port or user name. This keeps a mistyped or
+ * planted source from making the job call an internal or unrelated address.
  */
 export function isWatchableSource(address: string): boolean {
   let url: URL;
@@ -43,7 +44,14 @@ export function isWatchableSource(address: string): boolean {
   } catch {
     return false;
   }
-  return url.protocol === "https:" && !url.port && !url.username && !url.password && url.hostname.endsWith(".gov");
+  return url.protocol === "https:" && !url.port && !url.username && !url.password && isGovernmentHost(url.hostname);
+}
+
+function isGovernmentHost(hostname: string): boolean {
+  if (hostname.endsWith(".gov")) return true;
+  // name.state.XX.us, where XX is a two-letter postal code.
+  const labels = hostname.split(".");
+  return labels.length >= 4 && labels.at(-1) === "us" && labels.at(-3) === "state" && /^[a-z]{2}$/.test(labels.at(-2) ?? "");
 }
 
 const MAX_REDIRECTS = 5;

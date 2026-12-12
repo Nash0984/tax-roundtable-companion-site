@@ -21,11 +21,11 @@ describe("source fingerprints", () => {
 });
 
 describe("which source addresses the watcher opens", () => {
-  it.each(["https://www.irs.gov/pub/irs-pdf/p4012.pdf", "https://www.govinfo.gov/app/details/USCODE", "https://revenue.pa.gov/"])("opens %s", (address) => {
+  it.each(["https://www.irs.gov/pub/irs-pdf/p4012.pdf", "https://www.govinfo.gov/app/details/USCODE", "https://revenue.pa.gov/", "https://www.revenue.state.mn.us/individual-income-tax"])("opens %s", (address) => {
     expect(isWatchableSource(address)).toBe(true);
   });
 
-  it.each(["http://www.irs.gov/", "https://169.254.169.254/latest", "https://irs.gov.example.com/", "https://www.irs.gov:8443/", "https://user@www.irs.gov/", "not a link"])("refuses %s", (address) => {
+  it.each(["http://www.irs.gov/", "https://169.254.169.254/latest", "https://irs.gov.example.com/", "https://www.irs.gov:8443/", "https://user@www.irs.gov/", "https://state.mn.us.example.com/", "https://www.example.us/", "not a link"])("refuses %s", (address) => {
     expect(isWatchableSource(address)).toBe(false);
   });
 
@@ -40,3 +40,16 @@ describe("which source addresses the watcher opens", () => {
     await expect(fetchGovernmentPage("https://www.irs.gov/away", fakeFetch)).rejects.toThrow("not a watched government page");
   });
 });
+
+describe("checking pages that are slow or failing", () => {
+  it("gives up on a page that redirects in a loop", async () => {
+    const loop = (async () => new Response(null, { status: 302, headers: { location: "https://www.irs.gov/loop" } })) as typeof fetch;
+    await expect(fetchGovernmentPage("https://www.irs.gov/loop", loop)).rejects.toThrow("Too many redirects");
+  });
+
+  it("passes a failed page back as it is, for the job to record", async () => {
+    const down = (async () => new Response("down", { status: 503 })) as typeof fetch;
+    expect((await fetchGovernmentPage("https://www.irs.gov/", down)).status).toBe(503);
+  });
+});
+
