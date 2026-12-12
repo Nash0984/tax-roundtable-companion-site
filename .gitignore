@@ -27,3 +27,6 @@ service-account*.json
 npm-debug.log*
 .DS_Store
 *.tsbuildinfo
+
+# Local link to the Vercel project
+.vercel
