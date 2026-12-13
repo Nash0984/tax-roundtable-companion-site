@@ -1,27 +1,166 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link } from "wouter";
-import { CONTENT, date, plain } from "@/lib/sample-content";
+import { formatDate, plain, useSiteData, type LiveGuide, type SiteBootstrapData } from "@/lib/site-data";
 
 export function SiteShell({ children, section = "none" }: { children: ReactNode; section?: string }) {
   const [open, setOpen] = useState(false);
-  const nav = [{ label: "Home", href: "/", id: "home" }, { label: "How-to guides", href: "/guides/", id: "guides" }, { label: "Pub corrections", href: "/errata/", id: "errata" }, { label: "Forms & desk aids", href: "/files/", id: "files" }, { label: "Ask the guides", href: "/assistant/", id: "assistant" }];
-  return <>
-    <a className="usa-skipnav" href="#main-content">Skip to main content</a>
-    <div className="peer-bar"><div className="wrap"><p>Volunteer resource for VITA and TCE programs. This sample site is not an official IRS website. Content is bundled and read-only.</p></div></div>
-    <header className="site-header"><div className="wrap hdr-row">
-      <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true">FT</span><span className="brand-text"><span className="brand-title">Free Tax Prep Roundtable</span><span className="brand-sub">For VITA and TCE volunteers</span></span></Link>
-      <button className="menu-btn" data-testid="button-menu" type="button" aria-expanded={open} aria-controls="site-nav" onClick={() => setOpen(!open)}><span aria-hidden="true">{open ? "×" : "≡"}</span><span>{open ? "Close" : "Menu"}</span></button>
-      <nav className={`nav${open ? "" : " closed"}`} id="site-nav" aria-label="Main"><ul>{nav.map((item) => <li key={item.href}><Link data-testid={`link-nav-${item.id}`} href={item.href} aria-current={section === item.id ? "page" : undefined} onClick={() => setOpen(false)}>{item.label}</Link></li>)}</ul></nav>
-    </div></header>
-    <main id="main-content" tabIndex={-1}>{children}</main>
-    <footer className="site-footer"><div className="wrap ft"><div><p className="ft-disc">Written for VITA and TCE volunteers. Not an official IRS website.</p><p>Sample content as of {date(CONTENT.contentAsOf)}. No form submissions or changes are saved.</p></div><div><a href="https://taxroundtable.groups.io/g/main" target="_blank" rel="noreferrer">Ask other volunteers on Groups.io</a></div></div></footer>
-  </>;
+  const { data } = useSiteData();
+  const settings = data?.settings ?? {};
+  const siteTitle = settings.site_title || "Free Tax Prep Roundtable";
+  const siteTagline = settings.site_tagline || "For VITA and TCE volunteers";
+  const peerBarText =
+    settings.peer_bar_text ||
+    "Volunteer resource for VITA and TCE programs. Not an official IRS website.";
+  const footerDisclaimer =
+    settings.footer_disclaimer ||
+    "Written for VITA and TCE volunteers. Not an official IRS website.";
+  const groupsIoUrl = safeHttpsHref(settings.groups_io_url || "");
+  const groupsIoLabel = settings.groups_io_label || "Ask other volunteers on Groups.io";
+  const contentAsOf = data?.contentAsOf ?? "";
+
+  const nav = [
+    { label: "Home", href: "/", id: "home" },
+    { label: "How-to guides", href: "/guides/", id: "guides" },
+    { label: "Pub corrections", href: "/errata/", id: "errata" },
+    { label: "Forms & desk aids", href: "/files/", id: "files" },
+    { label: "Ask the guides", href: "/assistant/", id: "assistant" },
+  ];
+
+  return (
+    <>
+      <a className="usa-skipnav" href="#main-content">
+        Skip to main content
+      </a>
+      <div className="peer-bar">
+        <div className="wrap">
+          <p>{peerBarText}</p>
+        </div>
+      </div>
+      <header className="site-header">
+        <div className="wrap hdr-row">
+          <Link className="brand" href="/">
+            <span className="brand-mark" aria-hidden="true">
+              FT
+            </span>
+            <span className="brand-text">
+              <span className="brand-title">{siteTitle}</span>
+              <span className="brand-sub">{siteTagline}</span>
+            </span>
+          </Link>
+          <button
+            className="menu-btn"
+            data-testid="button-menu"
+            type="button"
+            aria-expanded={open}
+            aria-controls="site-nav"
+            onClick={() => setOpen(!open)}
+          >
+            <span aria-hidden="true">{open ? "×" : "≡"}</span>
+            <span>{open ? "Close" : "Menu"}</span>
+          </button>
+          <nav className={`nav${open ? "" : " closed"}`} id="site-nav" aria-label="Main">
+            <ul>
+              {nav.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    data-testid={`link-nav-${item.id}`}
+                    href={item.href}
+                    aria-current={section === item.id ? "page" : undefined}
+                    onClick={() => setOpen(false)}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </header>
+      <main id="main-content" tabIndex={-1}>
+        {children}
+      </main>
+      <footer className="site-footer">
+        <div className="wrap ft">
+          <div>
+            <p className="ft-disc">{footerDisclaimer}</p>
+            {contentAsOf && <p>Live reference data as of {formatDate(contentAsOf)}.</p>}
+          </div>
+          {groupsIoUrl && (
+            <div>
+              <a href={groupsIoUrl} target="_blank" rel="noopener noreferrer">
+                {groupsIoLabel}
+              </a>
+            </div>
+          )}
+        </div>
+      </footer>
+    </>
+  );
 }
+
+export function SiteDataGate({
+  section = "none",
+  children,
+}: {
+  section?: string;
+  children: (data: SiteBootstrapData) => ReactNode;
+}) {
+  const { data, isLoading, error, refetch } = useSiteData();
+
+  if (isLoading) {
+    return (
+      <SiteShell section={section}>
+        <div className="wrap page">
+          <div className="card" role="status" aria-live="polite" data-testid="status-site-loading">
+            <p>Loading live reference data…</p>
+          </div>
+        </div>
+      </SiteShell>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <SiteShell section={section}>
+        <div className="wrap page">
+          <div className="alert alert-warn" role="alert" data-testid="status-site-error">
+            <strong>Live database unavailable.</strong>{" "}
+            {error?.message || "Could not load site content from Neon."}
+          </div>
+          <p className="stack-gap">
+            <button type="button" className="btn btn-outline" onClick={refetch}>
+              Retry
+            </button>
+          </p>
+        </div>
+      </SiteShell>
+    );
+  }
+
+  return <>{children(data)}</>;
+}
+
 export function Breadcrumbs({ trail }: { trail: { label: string; href?: string }[] }) {
-  return <nav aria-label="Breadcrumbs"><ol className="crumbs">{trail.map((item) => <li key={item.label}>{item.href ? <Link href={item.href}>{item.label}</Link> : <span aria-current="page">{item.label}</span>}</li>)}</ol></nav>;
+  return (
+    <nav aria-label="Breadcrumbs">
+      <ol className="crumbs">
+        {trail.map((item) => (
+          <li key={item.label}>
+            {item.href ? (
+              <Link href={item.href}>{item.label}</Link>
+            ) : (
+              <span aria-current="page">{item.label}</span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
 }
-function safeHttpsHref(href: string): string {
+
+export function safeHttpsHref(href: string): string {
+  if (!href) return "";
   try {
     const parsed = new URL(href);
     return parsed.protocol === "https:" ? parsed.href : "";
@@ -32,33 +171,210 @@ function safeHttpsHref(href: string): string {
 
 export function InlineText({ text }: { text: string }) {
   const chunks = text.split(/(`[^`]+`|\[[^\]]+\]\([^)]+\))/g).filter(Boolean);
-  return <>{chunks.map((chunk, index) => {
-    const link = chunk.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-    if (link) {
-      const target = link[2].trim();
-      const external = safeHttpsHref(target);
-      if (external) return <a key={`${index}-${target}`} href={external} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
-      if (target.startsWith("/") && !target.startsWith("//")) return <Link key={`${index}-${target}`} href={target}>{link[1]}</Link>;
-      return link[1];
-    }
-    return chunk.startsWith("`") ? <code className="mono" key={`${index}-${chunk}`}>{chunk.slice(1, -1)}</code> : chunk;
-  })}</>;
+  return (
+    <>
+      {chunks.map((chunk, index) => {
+        const link = chunk.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+        if (link) {
+          const target = link[2].trim();
+          const external = safeHttpsHref(target);
+          if (external)
+            return (
+              <a
+                key={`${index}-${target}`}
+                href={external}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {link[1]}
+              </a>
+            );
+          if (target.startsWith("/") && !target.startsWith("//"))
+            return (
+              <Link key={`${index}-${target}`} href={target}>
+                {link[1]}
+              </Link>
+            );
+          return link[1];
+        }
+        return chunk.startsWith("`") ? (
+          <code className="mono" key={`${index}-${chunk}`}>
+            {chunk.slice(1, -1)}
+          </code>
+        ) : (
+          chunk
+        );
+      })}
+    </>
+  );
 }
+
 export function External({ href, children }: { href: string; children: ReactNode }) {
-  return <a href={href} target="_blank" rel="noreferrer">{children} <span className="sr-only">(opens in a new tab)</span></a>;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children} <span className="sr-only">(opens in a new tab)</span>
+    </a>
+  );
 }
+
 export function Badge({ children, tone = "" }: { children: ReactNode; tone?: string }) {
   return <span className={`badge ${tone}`}>{children}</span>;
 }
+
 export function Status({ status }: { status: string }) {
-  return <Badge tone={status === "Verified" ? "b-green" : status === "Source checked" ? "b-blue" : "b-gold"}>{status}</Badge>;
+  return (
+    <Badge
+      tone={
+        status === "Verified"
+          ? "b-green"
+          : status === "Source checked"
+            ? "b-blue"
+            : "b-gold"
+      }
+    >
+      {status}
+    </Badge>
+  );
 }
-export function GuideCard({ guide }: { guide: (typeof CONTENT.guides)[number] }) {
-  return <li><article className="card gcard"><h3><Link data-testid={`link-guide-${guide.slug}`} href={`/guides/${guide.slug}/`}>{guide.title}</Link></h3><p>{guide.summary}</p><p className="refs">{guide.references.map((ref) => <span className="ref" key={ref}>{ref}</span>)}</p><p className="small muted">Tax year {guide.taxYear} returns · Last reviewed {date(guide.lastReviewedOn)}</p></article></li>;
+
+export function GuideCard({ guide }: { guide: LiveGuide }) {
+  return (
+    <li>
+      <article className="card gcard">
+        <h3>
+          <Link data-testid={`link-guide-${guide.slug}`} href={`/guides/${guide.slug}/`}>
+            {guide.title}
+          </Link>
+        </h3>
+        <p>{guide.summary}</p>
+        <p className="refs">
+          {guide.references.map((ref) => (
+            <span className="ref" key={ref}>
+              {ref}
+            </span>
+          ))}
+        </p>
+        <p className="small muted">
+          Tax year {guide.taxYear} returns · Last reviewed {formatDate(guide.lastReviewedOn)}
+        </p>
+      </article>
+    </li>
+  );
 }
-export function GuideContent({ guide }: { guide: (typeof CONTENT.guides)[number] }) {
-  type Block = { kind: "paragraph"; text: string } | { kind: "steps"; items: string[] } | { kind: "table"; caption: string; columns: string[]; rows: string[][] };
-  return <><div className="summary"><dl><div className="row short"><dt>Short answer</dt><dd><InlineText text={guide.shortAnswer}/></dd></div><div className="row"><dt>Scope</dt><dd><InlineText text={guide.scope}/></dd></div><div className="row"><dt>IRS source</dt><dd><InlineText text={guide.sourceLine}/></dd></div><div className="row"><dt>What this means at your site</dt><dd><InlineText text={guide.atYourSite}/></dd></div></dl>{guide.options?.length ? <><h2 className="opts-h">{guide.optionsHeading || "Options"}</h2><div className="opts">{guide.options.map((option) => <section className="opt" key={option.title}><h3><InlineText text={option.title}/></h3><dl><dt>Best for</dt><dd>{plain(option.bestFor)}</dd><dt>What to do</dt><dd>{plain(option.whatToDo)}</dd><dt>Downside</dt><dd>{plain(option.downside)}</dd></dl></section>)}</div></> : null}</div>
-    {guide.sections.map((section, index) => <section key={section.heading} aria-labelledby={`guide-section-${index}`}><h2 id={`guide-section-${index}`}>{section.heading}</h2>{(section.blocks as Block[]).map((block, i) => block.kind === "paragraph" ? <p key={`${section.heading}-p-${i}`}><InlineText text={block.text}/></p> : block.kind === "steps" ? <ol className="steps" key={`${section.heading}-s-${i}`}>{block.items.map((item, itemIdx) => <li key={`${section.heading}-s-${i}-${itemIdx}`}><InlineText text={item}/></li>)}</ol> : <table className="limits" key={`${section.heading}-t-${i}`}><caption className="sr-only">{block.caption}</caption><thead><tr>{block.columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead><tbody>{block.rows.map((row, rowIndex) => <tr key={`${section.heading}-t-${i}-r-${rowIndex}`}>{row.map((cell, cellIndex) => <td key={`${rowIndex}-${cellIndex}`}><InlineText text={cell}/></td>)}</tr>)}</tbody></table>)}</section>)}
-    <h2>Primary sources</h2><ul className="sources">{guide.sources.map((source) => <li key={source.label + source.url}><External href={source.url}>{source.label}</External><span className="why"><InlineText text={source.why}/></span></li>)}</ul></>;
+
+export function GuideContent({ guide }: { guide: LiveGuide }) {
+  type Block =
+    | { kind: "paragraph"; text: string }
+    | { kind: "steps"; items: string[] }
+    | { kind: "table"; caption: string; columns: string[]; rows: string[][] };
+
+  return (
+    <>
+      <div className="summary">
+        <dl>
+          <div className="row short">
+            <dt>Short answer</dt>
+            <dd>
+              <InlineText text={guide.shortAnswer} />
+            </dd>
+          </div>
+          <div className="row">
+            <dt>Scope</dt>
+            <dd>
+              <InlineText text={guide.scope} />
+            </dd>
+          </div>
+          <div className="row">
+            <dt>IRS source</dt>
+            <dd>
+              <InlineText text={guide.sourceLine} />
+            </dd>
+          </div>
+          <div className="row">
+            <dt>What this means at your site</dt>
+            <dd>
+              <InlineText text={guide.atYourSite} />
+            </dd>
+          </div>
+        </dl>
+        {guide.options?.length ? (
+          <>
+            <h2 className="opts-h">{guide.optionsHeading || "Options"}</h2>
+            <div className="opts">
+              {guide.options.map((option) => (
+                <section className="opt" key={option.title}>
+                  <h3>
+                    <InlineText text={option.title} />
+                  </h3>
+                  <dl>
+                    <dt>Best for</dt>
+                    <dd>{plain(option.bestFor)}</dd>
+                    <dt>What to do</dt>
+                    <dd>{plain(option.whatToDo)}</dd>
+                    <dt>Downside</dt>
+                    <dd>{plain(option.downside)}</dd>
+                  </dl>
+                </section>
+              ))}
+            </div>
+          </>
+        ) : null}
+      </div>
+      {guide.sections.map((section, index) => (
+        <section key={section.heading} aria-labelledby={`guide-section-${index}`}>
+          <h2 id={`guide-section-${index}`}>{section.heading}</h2>
+          {(section.blocks as Block[]).map((block, i) =>
+            block.kind === "paragraph" ? (
+              <p key={`${section.heading}-p-${i}`}>
+                <InlineText text={block.text} />
+              </p>
+            ) : block.kind === "steps" ? (
+              <ol className="steps" key={`${section.heading}-s-${i}`}>
+                {block.items.map((item, itemIdx) => (
+                  <li key={`${section.heading}-s-${i}-${itemIdx}`}>
+                    <InlineText text={item} />
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <table className="limits" key={`${section.heading}-t-${i}`}>
+                <caption className="sr-only">{block.caption}</caption>
+                <thead>
+                  <tr>
+                    {block.columns.map((column) => (
+                      <th scope="col" key={column}>
+                        {column}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, rowIndex) => (
+                    <tr key={`${section.heading}-t-${i}-r-${rowIndex}`}>
+                      {row.map((cell, cellIndex) => (
+                        <td key={`${rowIndex}-${cellIndex}`}>
+                          <InlineText text={cell} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ),
+          )}
+        </section>
+      ))}
+      <h2>Primary sources</h2>
+      <ul className="sources">
+        {guide.sources.map((source) => (
+          <li key={source.label + source.url}>
+            <External href={source.url}>{source.label}</External>
+            <span className="why">
+              <InlineText text={source.why} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }

@@ -1,22 +1,173 @@
 import { Link } from "wouter";
 import { Badge, Breadcrumbs, SiteShell, Status } from "@/components/content-ui";
-import { CONTENT, date, PUBLISHED, plain } from "@/lib/sample-content";
+import { formatDate, plain, useModeratorData } from "@/lib/site-data";
 
 export function AdminPage() {
-  const drafts = CONTENT.guides.filter((guide) => guide.status === "draft" && Boolean(guide.summary || guide.shortAnswer || guide.sources.length || guide.sections.length));
-  return <SiteShell><div className="wrap page"><div className="head-row"><h1>Moderator desk</h1><Badge tone="b-gray">Read-only sample</Badge></div>
-    <div className="alert alert-info" data-testid="status-admin-sample-data">No message data or counts are included in this read-only sample.</div>
-    <div className="alert alert-warn"><strong>This is a read-only sample.</strong> No moderation actions, edits, uploads, or account sign-in are enabled.</div>
-    <section className="card panel stack-gap"><h2>Sample records</h2><ul className="plain"><li><a href="#desk-corrections">{CONTENT.corrections.filter((item) => item.status === "Source checked").length} source-checked correction examples; none are marked Verified</a></li><li><a href="#desk-drafts">{drafts.length} complete sample draft guides</a></li></ul></section>
-    <div className="grid grid-2"><section className="card panel" id="desk-corrections"><h2>Check Pub corrections</h2><p className="muted">These correction rows are sample content, not real reports. Refresh and status controls are unavailable.</p><ul className="alist">{CONTENT.corrections.map((item) => <li key={item.id}><p><span className="mono">{item.publication}</span> {item.page}: {plain(item.whatIsWrong)}</p><Status status={item.status}/><p className="small muted">Sample correction content · not a real report</p><div className="acts"><button className="btn btn-outline" disabled>I checked the IRS source</button><button className="btn" disabled>Mark verified</button></div></li>)}</ul></section>
-    <section className="card panel" id="desk-drafts"><h2>Write and publish guides</h2><h3>Drafts</h3>{drafts.length ? <ul className="alist">{drafts.map((guide) => <li key={guide.slug}>{guide.title}<div className="acts"><button className="btn" disabled>Publish guide</button></div></li>)}</ul> : <p>No complete sample drafts are included.</p>}<p>No writing or publishing actions are available.</p></section></div>
-     <section className="card panel stack-gap"><h2>Guide review dates</h2>{PUBLISHED.map((guide) => <p key={guide.slug}><Link href={`/guides/${guide.slug}/`}>{guide.title}</Link> · {guide.reviewDue ? "Review due" : guide.nextReviewOn ? `Next review ${date(guide.nextReviewOn)}` : "Review schedule not set in this sample"}</p>)}</section>
-    <section className="card panel stack-gap"><h2>Reader feedback</h2><p data-testid="status-admin-reader-feedback">Reader feedback is not recorded in this preview.</p></section>
-    <section className="card panel stack-gap"><h2>Add a desk aid or file</h2><p data-testid="status-admin-upload-unavailable">Uploading is unavailable in sample mode. No file is accepted or stored.</p></section>
-    <p className="stack-gap"><Link href="/admin/sign-in/">Moderator sign-in information</Link></p>
-  </div></SiteShell>;
+  const { data, isLoading, error, refetch } = useModeratorData();
+
+  if (isLoading) {
+    return (
+      <SiteShell>
+        <div className="wrap page">
+          <div className="card" role="status" aria-live="polite">
+            <p>Loading moderator desk from Neon…</p>
+          </div>
+        </div>
+      </SiteShell>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <SiteShell>
+        <div className="wrap page">
+          <div className="alert alert-warn" role="alert">
+            <strong>Could not load moderator desk.</strong>{" "}
+            {error?.message || "Neon database is unavailable."}
+          </div>
+          <p className="stack-gap">
+            <button type="button" className="btn btn-outline" onClick={() => void refetch()}>
+              Retry
+            </button>
+          </p>
+        </div>
+      </SiteShell>
+    );
+  }
+
+  const completeDrafts = data.drafts.filter((guide) =>
+    Boolean(guide.summary || guide.shortAnswer || guide.sources.length || guide.sections.length),
+  );
+  const reportedCount = data.corrections.filter((item) => item.status === "Reported").length;
+  const sourceCheckedCount = data.corrections.filter(
+    (item) => item.status === "Source checked",
+  ).length;
+
+  return (
+    <SiteShell>
+      <div className="wrap page">
+        <div className="head-row">
+          <h1>Moderator desk</h1>
+          <Badge tone="b-blue">Live Neon view · Read-only</Badge>
+        </div>
+        <div className="alert alert-info" data-testid="status-admin-sample-data">
+          Showing live records from Neon. Moderator write actions require authentication, which is
+          not enabled yet.
+        </div>
+        <section className="card panel stack-gap">
+          <h2>Queue summary</h2>
+          <ul className="plain">
+            <li>
+              <a href="#desk-corrections">
+                {reportedCount} reported and {sourceCheckedCount} source-checked Pub corrections
+              </a>
+            </li>
+            <li>
+              <a href="#desk-drafts">
+                {completeDrafts.length} draft {completeDrafts.length === 1 ? "guide" : "guides"} in
+                Neon
+              </a>
+            </li>
+            <li>
+              {data.guidesNeedingReview.length} published{" "}
+              {data.guidesNeedingReview.length === 1 ? "guide" : "guides"} due for review
+            </li>
+          </ul>
+        </section>
+        <div className="grid grid-2">
+          <section className="card panel" id="desk-corrections">
+            <h2>Check Pub corrections</h2>
+            <p className="muted">
+              Includes member-submitted reports waiting for source review. Status changes will be
+              enabled once moderator sign-in is configured.
+            </p>
+            <ul className="alist">
+              {data.corrections.map((item) => (
+                <li key={item.id}>
+                  <p>
+                    <span className="mono">{item.publication}</span> {item.page}:{" "}
+                    {plain(item.whatIsWrong)}
+                  </p>
+                  <Status status={item.status} />
+                  <p className="small muted">
+                    {item.showOnSite ? "Shown on public site" : "Hidden until verified"} · Reported
+                    by {item.reportedBy || "Moderator"}
+                    {item.reportedOn ? ` on ${formatDate(item.reportedOn)}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="card panel" id="desk-drafts">
+            <h2>Draft guides</h2>
+            {completeDrafts.length ? (
+              <ul className="alist">
+                {completeDrafts.map((guide) => (
+                  <li key={guide.slug}>
+                    <strong>{guide.title}</strong>
+                    <p className="small muted">Tax year {guide.taxYear} returns</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No draft guides are currently stored.</p>
+            )}
+          </section>
+        </div>
+        <section className="card panel stack-gap">
+          <h2>Guide review dates</h2>
+          {data.publishedGuides.map((guide) => (
+            <p key={guide.slug}>
+              <Link href={`/guides/${guide.slug}/`}>{guide.title}</Link> ·{" "}
+              {guide.reviewDue
+                ? "Review due"
+                : guide.nextReviewOn
+                  ? `Next review ${formatDate(guide.nextReviewOn)}`
+                  : "No review date set"}
+            </p>
+          ))}
+        </section>
+        <section className="card panel stack-gap">
+          <h2>Reader feedback</h2>
+          <div data-testid="status-admin-reader-feedback">
+            {data.publishedGuides.map((guide) => (
+              <p key={guide.slug}>
+                <strong>{guide.title}</strong>: {guide.helpful.yes} yes / {guide.helpful.no} no
+              </p>
+            ))}
+          </div>
+        </section>
+        <section className="card panel stack-gap">
+          <h2>Sync sources</h2>
+          <ul className="plain">
+            {data.syncState.map((sync) => (
+              <li key={sync.sourceKey}>
+                <span className="mono">{sync.sourceKey}</span> ({sync.sourceType}) —{" "}
+                {sync.lastStatus}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <p className="stack-gap">
+          <Link href="/admin/sign-in/">Moderator sign-in information</Link>
+        </p>
+      </div>
+    </SiteShell>
+  );
 }
 
 export function SignInPage() {
-  return <SiteShell><div className="wrap page signin-box"><Breadcrumbs trail={[{label:"Home",href:"/"},{label:"Moderator sign-in"}]}/><h1>Moderator sign-in</h1><div className="alert alert-info">This copy uses bundled sample content, so authentication is not enabled and there are no accounts to sign in to.</div><p>Review the <Link href="/admin/">read-only sample of the moderator desk</Link>. No sign-in form or user account is available in this sample.</p></div></SiteShell>;
+  return (
+    <SiteShell>
+      <div className="wrap page signin-box">
+        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Moderator sign-in" }]} />
+        <h1>Moderator sign-in</h1>
+        <div className="alert alert-info">
+          Moderator authentication is not configured yet. The{" "}
+          <Link href="/admin/">moderator desk</Link> currently displays a read-only view of live
+          Neon records.
+        </div>
+      </div>
+    </SiteShell>
+  );
 }
