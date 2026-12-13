@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./neon": "./src/neon.ts",
     "./schema": "./src/schema/index.ts"
   },
   "scripts": {
