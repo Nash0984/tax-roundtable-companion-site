@@ -1,0 +1,20 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+version: 1
+site:
+  title: Free Tax Prep Roundtable
+  structure:
+    - type: space
+      key: space-overview
+      title: Overview
+      path: overview
+      default: true
+      content:
+        directory: .
+    - type: space
+      key: space-automation
+      title: Automation
+      path: automation
+      content:
+        directory: ./.migration-backup/docs
+openapi:
+  tax-roundtable-api: ./lib/api-spec/openapi.yaml
