@@ -11,10 +11,12 @@
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
+    "@types/mdast": "^4.0.4",
     "@types/node": "catalog:",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "js-yaml": "4.3.2",
+    "mdast-util-from-markdown": "^2.1.0",
     "tsx": "catalog:"
   }
 }

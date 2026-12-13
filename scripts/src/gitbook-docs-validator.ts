@@ -3,12 +3,20 @@ import path from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import yaml from "js-yaml";
+import { fromMarkdown } from "mdast-util-from-markdown";
+import type { Nodes as MdastNode, Root as MdastRoot } from "mdast";
 
 export const OFFICIAL_GITBOOK_SCHEMA_URL =
   "https://api.gitbook.com/gitbook-docs.yaml";
 
 export interface ValidationIssue {
-  category: "schema" | "filesystem" | "structure" | "openapi";
+  category:
+    | "schema"
+    | "filesystem"
+    | "structure"
+    | "openapi"
+    | "summary"
+    | "links";
   path: string;
   message: string;
 }
@@ -24,6 +32,9 @@ export interface ValidationResult {
     spaces: number;
     externalLinks: number;
     openapiSpecs: number;
+    summaryFiles: number;
+    markdownPages: number;
+    relativeLinks: number;
   };
 }
 
@@ -171,6 +182,290 @@ function resolveContentDirectory(
   return path.resolve(configDir, rawDirectory);
 }
 
+const MARKDOWN_EXTENSION_RE = /\.(?:md|markdown)$/i;
+const URI_SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g;
+const HTML_LINK_ATTR_RE =
+  /\b(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi;
+
+interface ExtractedMarkdownLink {
+  url: string;
+  line: number;
+}
+
+function toPosixRelativePath(baseDir: string, targetPath: string): string {
+  const rel = path.relative(baseDir, targetPath);
+  return rel ? rel.split(path.sep).join("/") : path.basename(targetPath);
+}
+
+function isMarkdownFile(filePath: string): boolean {
+  return MARKDOWN_EXTENSION_RE.test(filePath);
+}
+
+function isExternalOrNonFileUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  return (
+    trimmed.length === 0 ||
+    trimmed.startsWith("#") ||
+    trimmed.startsWith("//") ||
+    URI_SCHEME_RE.test(trimmed)
+  );
+}
+
+function stripQueryAndFragment(rawUrl: string): string {
+  const withoutHash = rawUrl.split("#", 1)[0] ?? "";
+  return withoutHash.split("?", 1)[0] ?? "";
+}
+
+function decodeLinkPath(rawPath: string): string {
+  try {
+    return decodeURIComponent(rawPath);
+  } catch {
+    return rawPath;
+  }
+}
+
+export function extractMarkdownLinks(markdown: string): ExtractedMarkdownLink[] {
+  const tree: MdastRoot = fromMarkdown(markdown);
+  const links: ExtractedMarkdownLink[] = [];
+
+  const visit = (node: MdastNode) => {
+    if (
+      node.type === "link" ||
+      node.type === "image" ||
+      node.type === "definition"
+    ) {
+      if (typeof node.url === "string") {
+        links.push({
+          url: node.url.trim(),
+          line: node.position?.start?.line ?? 1,
+        });
+      }
+    } else if (node.type === "html" && typeof node.value === "string") {
+      const baseLine = node.position?.start?.line ?? 1;
+      const sanitized = node.value.replace(HTML_COMMENT_RE, (match) =>
+        match.replace(/[^\n]/g, " "),
+      );
+      HTML_LINK_ATTR_RE.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = HTML_LINK_ATTR_RE.exec(sanitized)) !== null) {
+        const rawValue = (match[1] ?? match[2] ?? match[3] ?? "").trim();
+        if (rawValue.length > 0) {
+          const lineOffset =
+            sanitized.slice(0, match.index).split("\n").length - 1;
+          links.push({
+            url: rawValue,
+            line: baseLine + lineOffset,
+          });
+        }
+      }
+    }
+
+    if ("children" in node && Array.isArray(node.children)) {
+      for (const child of node.children) {
+        visit(child);
+      }
+    }
+  };
+
+  visit(tree);
+  return links;
+}
+
+function collectMarkdownFiles(dirPath: string): string[] {
+  const files: string[] = [];
+  const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+  entries.sort((a, b) => a.name.localeCompare(b.name));
+
+  for (const entry of entries) {
+    if (entry.name === ".git" || entry.name === "node_modules") {
+      continue;
+    }
+    const fullPath = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...collectMarkdownFiles(fullPath));
+    } else if (entry.isFile() && isMarkdownFile(entry.name)) {
+      files.push(fullPath);
+    }
+  }
+
+  return files;
+}
+
+function validateSpaceSummary(options: {
+  spaceDir: string;
+  repoRoot: string;
+  issues: ValidationIssue[];
+  summary: ValidationResult["summary"];
+}): void {
+  const { spaceDir, repoRoot, issues, summary } = options;
+  const summaryPath = path.join(spaceDir, "SUMMARY.md");
+  if (!fs.existsSync(summaryPath)) {
+    return;
+  }
+
+  const stat = fs.statSync(summaryPath);
+  const relSummaryPath = toPosixRelativePath(repoRoot, summaryPath);
+  if (!stat.isFile()) {
+    issues.push({
+      category: "summary",
+      path: relSummaryPath,
+      message: "SUMMARY.md exists in space directory but is not a regular file",
+    });
+    return;
+  }
+
+  summary.summaryFiles += 1;
+  const rawSummary = fs.readFileSync(summaryPath, "utf8");
+  const links = extractMarkdownLinks(rawSummary);
+
+  for (const link of links) {
+    const trimmedUrl = link.url.trim();
+    if (
+      trimmedUrl.length === 0 ||
+      trimmedUrl.startsWith("//") ||
+      URI_SCHEME_RE.test(trimmedUrl)
+    ) {
+      continue;
+    }
+
+    const issuePath = `${relSummaryPath}:${link.line}`;
+    const rawPathPart = stripQueryAndFragment(trimmedUrl);
+    if (rawPathPart.length === 0) {
+      issues.push({
+        category: "summary",
+        path: issuePath,
+        message: `SUMMARY.md entry "${trimmedUrl}" does not reference a Markdown file`,
+      });
+      continue;
+    }
+
+    const decodedPath = decodeLinkPath(rawPathPart);
+    const resolvedTarget = decodedPath.startsWith("/")
+      ? path.resolve(spaceDir, decodedPath.slice(1))
+      : path.resolve(spaceDir, decodedPath);
+
+    if (!isWithinDirectory(spaceDir, resolvedTarget)) {
+      issues.push({
+        category: "summary",
+        path: issuePath,
+        message: `SUMMARY.md entry "${trimmedUrl}" resolves outside space directory "${toPosixRelativePath(repoRoot, spaceDir)}"`,
+      });
+      continue;
+    }
+
+    if (!fs.existsSync(resolvedTarget)) {
+      issues.push({
+        category: "summary",
+        path: issuePath,
+        message: `SUMMARY.md entry "${trimmedUrl}" does not exist on disk (resolved to ${toPosixRelativePath(repoRoot, resolvedTarget)})`,
+      });
+      continue;
+    }
+
+    const targetStat = fs.statSync(resolvedTarget);
+    if (!targetStat.isFile()) {
+      issues.push({
+        category: "summary",
+        path: issuePath,
+        message: `SUMMARY.md entry "${trimmedUrl}" exists but is not a regular file`,
+      });
+      continue;
+    }
+
+    if (!isMarkdownFile(resolvedTarget)) {
+      issues.push({
+        category: "summary",
+        path: issuePath,
+        message: `SUMMARY.md entry "${trimmedUrl}" must point to a Markdown file (.md or .markdown)`,
+      });
+    }
+  }
+}
+
+function validateSpaceMarkdownLinks(options: {
+  spaceDir: string;
+  repoRoot: string;
+  issues: ValidationIssue[];
+  summary: ValidationResult["summary"];
+}): void {
+  const { spaceDir, repoRoot, issues, summary } = options;
+  const summaryPath = path.join(spaceDir, "SUMMARY.md");
+  const markdownFiles = collectMarkdownFiles(spaceDir);
+
+  for (const pagePath of markdownFiles) {
+    if (pagePath === summaryPath) {
+      continue;
+    }
+
+    summary.markdownPages += 1;
+    const relPagePath = toPosixRelativePath(repoRoot, pagePath);
+    const pageDir = path.dirname(pagePath);
+    const rawPage = fs.readFileSync(pagePath, "utf8");
+    const links = extractMarkdownLinks(rawPage);
+
+    for (const link of links) {
+      if (isExternalOrNonFileUrl(link.url)) {
+        continue;
+      }
+
+      const rawPathPart = stripQueryAndFragment(link.url);
+      if (rawPathPart.length === 0) {
+        continue;
+      }
+
+      summary.relativeLinks += 1;
+      const issuePath = `${relPagePath}:${link.line}`;
+      const decodedPath = decodeLinkPath(rawPathPart);
+
+      let resolvedTarget: string;
+      if (decodedPath.startsWith("/")) {
+        const spaceCandidate = path.resolve(spaceDir, decodedPath.slice(1));
+        const repoCandidate = path.resolve(repoRoot, decodedPath.slice(1));
+        resolvedTarget = fs.existsSync(spaceCandidate)
+          ? spaceCandidate
+          : repoCandidate;
+      } else {
+        resolvedTarget = path.resolve(pageDir, decodedPath);
+      }
+
+      if (!isWithinDirectory(repoRoot, resolvedTarget)) {
+        issues.push({
+          category: "links",
+          path: issuePath,
+          message: `Relative link "${link.url}" resolves outside the repository root`,
+        });
+        continue;
+      }
+
+      if (!fs.existsSync(resolvedTarget)) {
+        issues.push({
+          category: "links",
+          path: issuePath,
+          message: `Broken relative link "${link.url}" (target not found at ${toPosixRelativePath(repoRoot, resolvedTarget)})`,
+        });
+        continue;
+      }
+
+      const targetStat = fs.statSync(resolvedTarget);
+      if (targetStat.isDirectory()) {
+        const readmeUpper = path.join(resolvedTarget, "README.md");
+        const readmeLower = path.join(resolvedTarget, "readme.md");
+        const hasReadme =
+          (fs.existsSync(readmeUpper) && fs.statSync(readmeUpper).isFile()) ||
+          (fs.existsSync(readmeLower) && fs.statSync(readmeLower).isFile());
+        if (!hasReadme) {
+          issues.push({
+            category: "links",
+            path: issuePath,
+            message: `Relative link "${link.url}" points to directory "${toPosixRelativePath(repoRoot, resolvedTarget)}" without a README.md`,
+          });
+        }
+      }
+    }
+  }
+}
+
 export function validateGitBookDocsObject(options: {
   config: unknown;
   configPath: string;
@@ -188,6 +483,9 @@ export function validateGitBookDocsObject(options: {
     spaces: 0,
     externalLinks: 0,
     openapiSpecs: 0,
+    summaryFiles: 0,
+    markdownPages: 0,
+    relativeLinks: 0,
   };
 
   // 1. Draft 2020-12 JSON Schema validation
@@ -230,6 +528,7 @@ export function validateGitBookDocsObject(options: {
     string,
     { language: string | undefined; location: string }
   >();
+  const validContentDirectories = new Set<string>();
 
   const topLevelSpaces: Array<{ node: SpaceNode; location: string }> = [];
   const allSections: Array<{ node: SectionNode; location: string }> = [];
@@ -296,6 +595,8 @@ export function validateGitBookDocsObject(options: {
           path: `${location}.content.directory`,
           message: `content.directory "${dir}" exists but is not a directory`,
         });
+      } else {
+        validContentDirectories.add(resolvedDir);
       }
     }
 
@@ -605,6 +906,22 @@ export function validateGitBookDocsObject(options: {
     }
   }
 
+  // 4. Space SUMMARY.md and relative Markdown link checks
+  for (const spaceDir of validContentDirectories) {
+    validateSpaceSummary({
+      spaceDir,
+      repoRoot: resolvedRepoRoot,
+      issues,
+      summary,
+    });
+    validateSpaceMarkdownLinks({
+      spaceDir,
+      repoRoot: resolvedRepoRoot,
+      issues,
+      summary,
+    });
+  }
+
   return {
     valid: issues.length === 0,
     configPath,
@@ -644,6 +961,9 @@ export async function validateGitBookDocsFile(options: {
         spaces: 0,
         externalLinks: 0,
         openapiSpecs: 0,
+        summaryFiles: 0,
+        markdownPages: 0,
+        relativeLinks: 0,
       },
     };
   }
@@ -671,6 +991,9 @@ export async function validateGitBookDocsFile(options: {
         spaces: 0,
         externalLinks: 0,
         openapiSpecs: 0,
+        summaryFiles: 0,
+        markdownPages: 0,
+        relativeLinks: 0,
       },
     };
   }

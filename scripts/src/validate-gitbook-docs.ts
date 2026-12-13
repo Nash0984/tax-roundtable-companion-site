@@ -58,14 +58,22 @@ async function main() {
     });
 
     if (result.valid) {
-      const { sections, sectionGroups, spaces, externalLinks, openapiSpecs } =
-        result.summary;
+      const {
+        sections,
+        sectionGroups,
+        spaces,
+        externalLinks,
+        openapiSpecs,
+        summaryFiles,
+        markdownPages,
+        relativeLinks,
+      } = result.summary;
       console.log(
         `GitBook config valid: ${path.relative(repoRoot, result.configPath) || result.configPath}`,
       );
       console.log(`  Schema: ${result.schemaSource}`);
       console.log(
-        `  Verified: ${sections} section(s), ${sectionGroups} section group(s), ${spaces} space(s), ${externalLinks} external link(s), ${openapiSpecs} OpenAPI spec(s)`,
+        `  Verified: ${sections} section(s), ${sectionGroups} section group(s), ${spaces} space(s), ${externalLinks} external link(s), ${openapiSpecs} OpenAPI spec(s), ${summaryFiles} SUMMARY.md file(s), ${markdownPages} Markdown page(s), ${relativeLinks} relative link(s)`,
       );
       process.exit(0);
     }
