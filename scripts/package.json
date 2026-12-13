@@ -5,10 +5,16 @@
   "type": "module",
   "scripts": {
     "hello": "tsx ./src/hello.ts",
+    "validate:gitbook": "tsx ./src/validate-gitbook-docs.ts",
+    "test": "tsx --test src/gitbook-docs-validator.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
     "@types/node": "catalog:",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "js-yaml": "4.3.2",
     "tsx": "catalog:"
   }
 }
