@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Free Tax Prep Roundtable"
+description = "A reference site for VITA and TCE volunteers, with IRS-based how-to guides, publication corrections, forms and desk aids, and a guide-search experience. The Replit preview uses the imported project’s included sample content and does not modify its GitHub or Vercel deployment."
+version = "1.0.0"
+id = "artifacts/tax-roundtable"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20756
+
+[services.development]
+run = "pnpm --filter @workspace/tax-roundtable run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/tax-roundtable", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/tax-roundtable/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20756"
+BASE_PATH = "/"
