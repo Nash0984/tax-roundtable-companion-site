@@ -22,6 +22,14 @@ type StoredRecord = Record<string, unknown>;
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const count = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0);
+const httpsUrl = (value: unknown): string => {
+  try {
+    const url = new URL(text(value));
+    return url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
+};
 const textList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 const recordList = (value: unknown): StoredRecord[] =>
   Array.isArray(value) ? value.filter((item): item is StoredRecord => typeof item === "object" && item !== null) : [];
@@ -49,7 +57,7 @@ function readSection(record: StoredRecord): GuideSection {
   };
 }
 
-const readSource = (record: StoredRecord): GuideSource => ({ label: text(record.label), url: text(record.url), why: text(record.why) });
+const readSource = (record: StoredRecord): GuideSource => ({ label: text(record.label), url: httpsUrl(record.url), why: text(record.why) });
 const readOption = (record: StoredRecord): GuideOption => ({
   title: text(record.title),
   bestFor: text(record.bestFor),
@@ -110,13 +118,13 @@ export function readCorrection(record: StoredRecord, fallbackId = ""): Correctio
     status: readCorrectionStatus(record.status),
     showOnSite: record.showOnSite === true,
     verifiedOn: text(record.verifiedOn),
-    primarySources: recordList(record.primarySources).map((source): CorrectionSource => ({ label: text(source.label), url: text(source.url) })),
+    primarySources: recordList(record.primarySources).map((source): CorrectionSource => ({ label: text(source.label), url: httpsUrl(source.url) })),
     reportedBy: text(record.reportedBy),
     reportedOn: text(record.reportedOn),
   };
 }
 
-const FILE_TAGS: readonly SharedFileTag[] = ["Evergreen", "Prior tax year", "Coordinator example"];
+const FILE_TAGS: readonly SharedFileTag[] = ["Current tax year", "Evergreen", "Prior tax year", "Coordinator example"];
 
 export function readFileTag(value: unknown): SharedFileTag {
   return FILE_TAGS.find((tag) => tag === value) ?? "Evergreen";
@@ -131,6 +139,7 @@ export function readSharedFile(record: StoredRecord, fallbackId = ""): SharedFil
     tag: readFileTag(record.tag),
     note: text(record.note),
     hasDownload: record.hasDownload === true || Boolean(text(record.storagePath)),
+    externalUrl: httpsUrl(record.externalUrl) || undefined,
     contentType: text(record.contentType),
     sizeBytes: count(record.sizeBytes),
   };
@@ -139,13 +148,11 @@ export function readSharedFile(record: StoredRecord, fallbackId = ""): SharedFil
 export function readSiteLink(record: StoredRecord, fallbackId = ""): SiteLink | null {
   const id = text(record.id) || fallbackId;
   if (!id) return null;
-  const url = text(record.url);
   return {
     id,
     title: text(record.title),
     kind: record.kind === "tool" ? "tool" : "starter-link",
-    // Only web links are allowed. Anything else (for example "javascript:") is dropped.
-    url: /^https:\/\//i.test(url) ? url : "",
+    url: httpsUrl(record.url),
     description: text(record.description),
   };
 }

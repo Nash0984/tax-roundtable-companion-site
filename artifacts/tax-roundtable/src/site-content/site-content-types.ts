@@ -89,7 +89,7 @@ export interface CorrectionsSyncStatus {
   lastAttemptSucceeded: boolean;
 }
 
-export type SharedFileTag = "Evergreen" | "Prior tax year" | "Coordinator example";
+export type SharedFileTag = "Current tax year" | "Evergreen" | "Prior tax year" | "Coordinator example";
 
 export interface SharedFile {
   id: string;
@@ -97,6 +97,7 @@ export interface SharedFile {
   tag: SharedFileTag;
   note: string;
   hasDownload: boolean;
+  externalUrl?: string;
   contentType: string;
   sizeBytes: number;
 }

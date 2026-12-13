@@ -1,6 +1,6 @@
 {
-  "about": "Sample content for the demo copy of the site (SITE_DATA_SOURCE=sample). The two published guides are real, written from IRS sources. Counts on the moderator desk are sample counts, not real data.",
-  "contentAsOf": "2026-12-11",
+  "about": "Bundled read-only sample content. Published guide facts and the example Pub 4012 entries were checked against the linked primary sources on 2026-12-13. No live message counts, submissions, or Vercel data are included.",
+  "contentAsOf": "2026-12-13",
   "guides": [
     {
       "slug": "qualifying-relative-gross-income-test",
@@ -8,11 +8,11 @@
       "topicArea": "tax-law-and-forms",
       "taxYear": 2026,
       "status": "published",
-      "summary": "For 2026 returns the gross income limit is $5,300. Pub 4012 page C-3 still shows last year's figure.",
+      "summary": "For 2026 returns, a qualifying relative's gross income must be under $5,300. Pub. 4012 conflicts with itself: its 2026 changes section says $5,300, while Tab C, page C-3 says $5,200.",
       "shortAnswer": "For 2026 returns, a qualifying relative's gross income must be under $5,300.",
-      "scope": "In scope for VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) sites.",
+      "scope": "Federal 2026 returns. This guide covers only the gross-income test; the person must meet all other qualifying-relative requirements, and the return must fit your site's preparation scope.",
       "sourceLine": "`IRC 152(d)(1)(B)` (IRC means Internal Revenue Code); `Rev. Proc. 2025-32` sec. 4.23",
-      "atYourSite": "`Pub 4012` page `C-3` still shows last year's limit. See [Pub corrections](/errata/).",
+      "atYourSite": "`Pub 4012` is internally inconsistent: its 2026 Important Changes section says $5,300, while Tab C, page C-3 still says $5,200. `Rev. Proc. 2025-32` section 4.23 sets $5,300 for 2026 returns. Use $5,300 and flag the publication discrepancy through your site's quality process.",
       "sections": [
         {
           "heading": "The rule",
@@ -41,15 +41,15 @@
         }
       ],
       "sources": [
-        { "label": "Rev. Proc. 2025-32", "url": "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf", "why": "Sec. 4.23 sets the $5,300 limit for 2026 returns." },
-        { "label": "Rev. Proc. 2024-40", "url": "https://www.irs.gov/pub/irs-drop/rp-24-40.pdf", "why": "Sec. 2.24 sets the $5,200 limit for 2025 returns." },
-        { "label": "Pub 4491 (Rev. 10-2026)", "url": "https://www.irs.gov/pub/irs-pdf/p4491.pdf", "why": "VITA/TCE training guide, dependents lesson." }
+        { "label": "Pub. 4012 (Rev. 10-2026)", "url": "https://www.irs.gov/pub/irs-pdf/p4012.pdf", "why": "The 2026 Important Changes section and Tab C, page C-3 show conflicting qualifying-relative amounts." },
+        { "label": "Rev. Proc. 2025-32", "url": "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf", "why": "Section 4.23 sets the $5,300 limit for 2026 returns." },
+        { "label": "Rev. Proc. 2024-40", "url": "https://www.irs.gov/pub/irs-drop/rp-24-40.pdf", "why": "Section 2.24 sets the $5,200 limit for 2025 returns." }
       ],
       "references": ["IRC 152", "Rev. Proc. 2025-32", "Pub 4012", "Pub 4491"],
       "starterSets": ["New coordinator starter", "Cert exam and guide updates"],
       "keywords": ["dependent", "dependents", "gross income", "5300", "5,300", "5200", "5,200", "152(d)", "c-3", "qualifying relative"],
-      "lastReviewedOn": "2026-12-11",
-      "nextReviewOn": "2027-10-01",
+      "lastReviewedOn": "2026-12-13",
+      "nextReviewOn": "",
       "reviewDue": false,
       "sourceChangedUrls": [],
       "helpful": { "yes": 0, "no": 0 }
@@ -60,32 +60,26 @@
       "topicArea": "tax-law-and-forms",
       "taxYear": 2026,
       "status": "published",
-      "summary": "Early childhood educators who work at least 900 hours in a school year can deduct up to $350 for 2026 returns.",
-      "shortAnswer": "For 2026 returns, early childhood educators who work at least 900 hours in a school year can deduct up to $350.",
-      "scope": "In scope for VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) sites.",
-      "sourceLine": "Public Law 119-111 (signed Sept. 18, 2026); `Rev. Proc. 2025-32` sec. 4.12",
-      "atYourSite": "IRS `Topic 458` and `Pub 4491` do not yet mention early childhood educators.",
-      "optionsHeading": "Two ways sites handle this",
+      "summary": "For 2026 returns, eligible early-childhood educators must meet the 900-hour test and work at a qualifying facility. The Schedule 1 adjustment is capped at $350; qualifying expenses may also be eligible on Schedule A.",
+      "shortAnswer": "For 2026 returns, the educator must meet the role, 900-hour, and facility tests. Up to $350 of qualifying expenses may be claimed as a Schedule 1 adjustment; qualifying expenses may also be itemized on Schedule A, without deducting the same cost twice.",
+      "scope": "Federal 2026 return rules only. This guide does not decide whether a particular return is within a volunteer site's preparation scope.",
+      "sourceLine": "Public Law 119-111; `IRS Pub. 529` (Rev. Dec. 2026); `Rev. Proc. 2025-32` sec. 4.12",
+      "atYourSite": "`Pub. 4491` (Rev. 10-2026) notes that eligible educator expenses expanded but does not give the early-childhood eligibility details. Use current `Pub. 529` for those details and follow your site's current review procedures.",
+      "optionsHeading": "If site materials do not explain the rule",
       "options": [
         {
-          "title": "Option A: Deduct on `Schedule 1`",
-          "bestFor": "Eligible educators who take the standard deduction.",
-          "whatToDo": "Enter up to $350.",
-          "downside": "Only expenses paid in 2026 count."
-        },
-        {
-          "title": "Option B: Wait for updated IRS guidance",
-          "bestFor": "Sites not sure the educator meets the 900 hour test.",
-          "whatToDo": "Ask the client for records of their hours.",
-          "downside": "The client may need to amend later."
+          "title": "Check with the site reviewer",
+          "bestFor": "The site's current training materials do not explain the early-childhood criteria.",
+          "whatToDo": "Use Pub. 529 for the federal rule and ask the site coordinator or quality reviewer how to apply current site procedures.",
+          "downside": "This does not establish that an individual return is within the site's preparation scope."
         }
       ],
       "sections": [
         {
           "heading": "The rule",
           "blocks": [
-            { "kind": "paragraph", "text": "For 2026 returns, early childhood educators can deduct up to $350 of classroom expenses. This covers a teacher, instructor, counselor, principal or aide. They must work at least 900 hours in a school year. The school or child care facility must serve more than 2 children under age 6." },
-            { "kind": "paragraph", "text": "The deduction is not limited to pre-K or Head Start. Confirm your site's scope before you prepare the return." }
+            { "kind": "paragraph", "text": "An eligible educator is an early-childhood or kindergarten-through-grade-12 teacher, instructor, counselor, interscholastic sports administrator or coach, principal, or aide who works at least 900 hours during a school year. For early-childhood education, the school or child-care facility must serve more than two children under age six who do not live there. It must operate at public expense or receive a fee, payment, or grant for its services; it may operate for profit." },
+            { "kind": "paragraph", "text": "For 2026 returns, the adjustment to income on Schedule 1 is limited to $350. Qualifying educator expenses may also be claimed as an itemized deduction on Schedule A instead of or in addition to the adjustment, but the same expense cannot be deducted twice. The $350 adjustment limit does not cap the qualifying Schedule A deduction." }
           ]
         },
         {
@@ -94,172 +88,89 @@
             {
               "kind": "steps",
               "items": [
-                "Confirm the client's job is one of the five listed roles.",
-                "Ask for records that show at least 900 hours in the school year.",
-                "Enter up to $350 of classroom expenses paid in 2026 on `Schedule 1`."
+                "Confirm the educator's role and at least 900 hours worked during the school year.",
+                "For early-childhood education, confirm the facility serves more than two children under six who do not live there and meets the public-expense or fee, payment, or grant test.",
+                "Separate qualifying expenses for the Schedule 1 adjustment from those claimed on Schedule A; never deduct the same expense twice."
               ]
             }
           ]
         }
       ],
       "sources": [
-        { "label": "Public Law 119-111, enrolled bill text", "url": "https://www.govinfo.gov/content/pkg/BILLS-119hr5334enr/xml/BILLS-119hr5334enr.xml", "why": "Adds early childhood educators to the deduction." },
-        { "label": "Rev. Proc. 2025-32", "url": "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf", "why": "Sec. 4.12 sets the $350 limit for 2026 returns." },
-        { "label": "IRS Topic 458, Educator expense deduction", "url": "https://www.irs.gov/taxtopics/tc458", "why": "Not yet updated for early childhood educators." }
+        { "label": "IRS Pub. 529 (Rev. Dec. 2026)", "url": "https://www.irs.gov/pub/irs-pdf/p529.pdf", "why": "Current roles, 900-hour test, early-childhood facility requirements, and Schedule A treatment." },
+        { "label": "Rev. Proc. 2025-32", "url": "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf", "why": "Section 4.12 sets the $350 Schedule 1 adjustment limit for 2026 returns." },
+        { "label": "Public Law 119-111", "url": "https://www.govinfo.gov/content/pkg/PLAW-119publ111/html/PLAW-119publ111.htm", "why": "Primary legislation that expanded the eligible educator definition." },
+        { "label": "IRS Pub. 4491 (Rev. 10-2026)", "url": "https://www.irs.gov/pub/irs-pdf/p4491.pdf", "why": "VITA/TCE training guide; its overview notes the educator-expense expansion." },
+        { "label": "IRS Topic 458", "url": "https://www.irs.gov/taxtopics/tc458", "why": "Related IRS topic page; it does not provide the new early-childhood eligibility details." }
       ],
-      "references": ["Schedule 1", "Rev. Proc. 2025-32", "Pub 4491", "Topic 458"],
+      "references": ["Schedule 1", "Schedule A", "Pub. 529", "Rev. Proc. 2025-32", "Pub. 4491"],
       "starterSets": ["Cert exam and guide updates"],
       "keywords": ["educator", "teacher", "classroom", "350", "head start", "pre-k", "early childhood", "900 hours", "public law 119-111", "tc458"],
-      "lastReviewedOn": "2026-12-11",
-      "nextReviewOn": "2027-10-01",
+      "lastReviewedOn": "2026-12-13",
+      "nextReviewOn": "",
       "reviewDue": false,
       "sourceChangedUrls": [],
-      "helpful": { "yes": 0, "no": 0 }
-    },
-    {
-      "slug": "missing-w-2-or-1099-g",
-      "title": "Missing W-2 or 1099-G: what volunteers can do",
-      "topicArea": "tax-law-and-forms",
-      "taxYear": 2026,
-      "status": "draft",
-      "summary": "", "shortAnswer": "", "scope": "", "sourceLine": "", "atYourSite": "",
-      "sections": [], "sources": [],
-      "references": ["Form W-2", "Form 1099-G", "Form 4852"],
-      "starterSets": [],
-      "keywords": ["missing w-2", "1099-g", "unemployment", "substitute", "4852", "wage"],
-      "lastReviewedOn": "", "nextReviewOn": "", "reviewDue": false, "sourceChangedUrls": [],
-      "helpful": { "yes": 0, "no": 0 }
-    },
-    {
-      "slug": "form-13614-c-intake-common-gaps",
-      "title": "Form 13614-C intake: common gaps",
-      "topicArea": "site-ops-events-and-admin",
-      "taxYear": 2026,
-      "status": "draft",
-      "summary": "", "shortAnswer": "", "scope": "", "sourceLine": "", "atYourSite": "",
-      "sections": [], "sources": [],
-      "references": ["Form 13614-C"],
-      "starterSets": ["New coordinator starter"],
-      "keywords": ["intake", "interview", "quality review", "13614-c"],
-      "lastReviewedOn": "", "nextReviewOn": "", "reviewDue": false, "sourceChangedUrls": [],
-      "helpful": { "yes": 0, "no": 0 }
-    },
-    {
-      "slug": "ip-pin-and-id-me-sign-in",
-      "title": "IP PIN and ID.me: helping clients sign in",
-      "topicArea": "notices-transcripts-and-litc",
-      "taxYear": 2026,
-      "status": "draft",
-      "summary": "", "shortAnswer": "", "scope": "", "sourceLine": "", "atYourSite": "",
-      "sections": [], "sources": [],
-      "references": ["IP PIN"],
-      "starterSets": ["Virtual prep and portals"],
-      "keywords": ["identity protection pin", "id.me", "sign in", "ind-181-01", "online account"],
-      "lastReviewedOn": "", "nextReviewOn": "", "reviewDue": false, "sourceChangedUrls": [],
-      "helpful": { "yes": 0, "no": 0 }
-    },
-    {
-      "slug": "when-a-return-is-out-of-scope",
-      "title": "When a return is out of scope",
-      "topicArea": "virtual-diy-and-scope",
-      "taxYear": 2026,
-      "status": "draft",
-      "summary": "", "shortAnswer": "", "scope": "", "sourceLine": "", "atYourSite": "",
-      "sections": [], "sources": [],
-      "references": ["Pub 4012", "Pub 5683"],
-      "starterSets": ["New coordinator starter", "Virtual prep and portals"],
-      "keywords": ["out of scope", "referral", "scope chart", "certification level"],
-      "lastReviewedOn": "", "nextReviewOn": "", "reviewDue": false, "sourceChangedUrls": [],
       "helpful": { "yes": 0, "no": 0 }
     }
   ],
   "corrections": [
     {
-      "id": "correction-pub-4491-p-ix",
-      "publication": "Pub 4491 (Rev. 10-2026)",
-      "page": "p. ix",
-      "alsoAffects": "and IRS Topic 458",
-      "whatIsWrong": "Not yet updated for early childhood educators under Public Law 119-111.",
-      "whatToDoInstead": "Use the educator expenses topic guide.",
-      "relatedGuideSlug": "educator-expenses-early-childhood-educators",
-      "status": "Reported",
-      "showOnSite": true,
-      "verifiedOn": "",
-      "primarySources": [
-        { "label": "Public Law 119-111, enrolled bill text", "url": "https://www.govinfo.gov/content/pkg/BILLS-119hr5334enr/xml/BILLS-119hr5334enr.xml" },
-        { "label": "Rev. Proc. 2025-32", "url": "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf" },
-        { "label": "IRS Topic 458", "url": "https://www.irs.gov/taxtopics/tc458" }
-      ],
-      "reportedBy": "Moderator",
-      "reportedOn": "2026-12-11"
-    },
-    {
       "id": "correction-pub-4012-p-b-25",
       "publication": "Pub 4012",
       "page": "p. B-25",
       "alsoAffects": "",
-      "whatIsWrong": "The numbered callouts on the lower Personal Information screen do not match the picture. Box 12 appears twice, and callouts 13 to 17 are shifted.",
-      "whatToDoInstead": "Follow the field labels on the TaxSlayer screen.",
+      "whatIsWrong": "Pub. 4012 p. B-24 uses callout 12 for the spouse's SSN. Page B-25 repeats callout 12 on the military-address checkbox, while the instructions at left are numbered 13 through 17 and the screenshot markers run only from 12 through 16.",
+      "whatToDoInstead": "Use the written instructions for the field meanings and note that the screenshot markers on p. B-25 are shifted by one.",
       "relatedGuideSlug": "",
-      "status": "Reported",
+      "status": "Source checked",
       "showOnSite": true,
       "verifiedOn": "",
       "primarySources": [
-        { "label": "No IRS correction yet. Watch Quality and tax alerts for IRS volunteer programs", "url": "https://www.irs.gov/individuals/quality-and-tax-alerts-for-irs-volunteer-programs" }
+        { "label": "Pub. 4012 (Rev. 10-2026)", "url": "https://www.irs.gov/pub/irs-pdf/p4012.pdf" }
       ],
-      "reportedBy": "Moderator",
-      "reportedOn": "2026-12-11"
+      "reportedBy": "Sample content",
+      "reportedOn": ""
     },
     {
       "id": "correction-pub-4012-p-c-3",
       "publication": "Pub 4012",
       "page": "p. C-3",
       "alsoAffects": "",
-      "whatIsWrong": "Still shows last year's gross income limit for a qualifying relative.",
-      "whatToDoInstead": "Use $5,300 for 2026 returns.",
+      "whatIsWrong": "The 2026 Important Changes section says $5,300, but Tab C, page C-3 still says $5,200.",
+      "whatToDoInstead": "Use under $5,300 for 2026 returns under Rev. Proc. 2025-32 section 4.23. The $5,200 amount applies to 2025 returns.",
       "relatedGuideSlug": "qualifying-relative-gross-income-test",
-      "status": "Reported",
+      "status": "Source checked",
       "showOnSite": true,
       "verifiedOn": "",
       "primarySources": [
+        { "label": "Pub. 4012 (Rev. 10-2026)", "url": "https://www.irs.gov/pub/irs-pdf/p4012.pdf" },
         { "label": "Rev. Proc. 2025-32", "url": "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf" }
       ],
-      "reportedBy": "Moderator",
-      "reportedOn": "2026-12-11"
+      "reportedBy": "Sample content",
+      "reportedOn": ""
     }
   ],
   "correctionsSync": {
-    "lastSuccessAt": "2026-12-12T01:00:00.000Z",
-    "lastAttemptAt": "2026-12-12T01:00:00.000Z",
-    "lastAttemptSucceeded": true
+    "lastSuccessAt": null,
+    "lastAttemptAt": null,
+    "lastAttemptSucceeded": false
   },
   "files": [
-    { "id": "trauma-informed-client-interaction-notes", "title": "Trauma-informed client interaction notes", "tag": "Evergreen", "note": "", "hasDownload": false, "contentType": "", "sizeBytes": 0 },
-    { "id": "pub-5378-link-and-learn-guide", "title": "Pub 5378 Link & Learn guide", "tag": "Prior tax year", "note": "Rev. Nov 2024", "hasDownload": false, "contentType": "", "sizeBytes": 0 },
-    { "id": "pub-4012-2024-scope-desk-aid", "title": "Pub 4012 2024 scope desk aid", "tag": "Prior tax year", "note": "Tax year 2024", "hasDownload": false, "contentType": "", "sizeBytes": 0 },
-    { "id": "supplemental-intake-form-example", "title": "Supplemental intake form example", "tag": "Coordinator example", "note": "", "hasDownload": false, "contentType": "", "sizeBytes": 0 },
-    { "id": "pro-desktop-support-guide", "title": "Pro Desktop support guide", "tag": "Prior tax year", "note": "FY25", "hasDownload": false, "contentType": "", "sizeBytes": 0 },
-    { "id": "volunteer-tax-alert-vta-2025-01", "title": "Volunteer tax alert VTA-2025-01", "tag": "Prior tax year", "note": "FY25", "hasDownload": false, "contentType": "", "sizeBytes": 0 },
-    { "id": "vita-funding-toolkit", "title": "VITA funding toolkit", "tag": "Evergreen", "note": "", "hasDownload": false, "contentType": "", "sizeBytes": 0 }
+    { "id": "pub-4012-2026", "title": "Pub. 4012 — VITA/TCE Volunteer Resource Guide", "tag": "Current tax year", "note": "Rev. 10-2026 · 2026 returns", "hasDownload": false, "externalUrl": "https://www.irs.gov/pub/irs-pdf/p4012.pdf", "contentType": "application/pdf", "sizeBytes": 0 },
+    { "id": "pub-4491-2026", "title": "Pub. 4491 — VITA/TCE Volunteer Training Guide", "tag": "Current tax year", "note": "Rev. 10-2026", "hasDownload": false, "externalUrl": "https://www.irs.gov/pub/irs-pdf/p4491.pdf", "contentType": "application/pdf", "sizeBytes": 0 },
+    { "id": "pub-529-2026", "title": "Pub. 529 — Miscellaneous Deductions", "tag": "Current tax year", "note": "Rev. Dec. 2026 · 2026 returns", "hasDownload": false, "externalUrl": "https://www.irs.gov/pub/irs-pdf/p529.pdf", "contentType": "application/pdf", "sizeBytes": 0 },
+    { "id": "pub-5683-2026", "title": "Pub. 5683 — VITA/TCE Handbook for Partners and Site Coordinators", "tag": "Current tax year", "note": "Rev. 10-2026", "hasDownload": false, "externalUrl": "https://www.irs.gov/pub/irs-pdf/p5683.pdf", "contentType": "application/pdf", "sizeBytes": 0 },
+    { "id": "pub-5378-2026", "title": "Pub. 5378 — Link & Learn Taxes: Certification Tests, Getting Started", "tag": "Current tax year", "note": "Rev. 11-2026", "hasDownload": false, "externalUrl": "https://www.irs.gov/pub/irs-pdf/p5378.pdf", "contentType": "application/pdf", "sizeBytes": 0 }
   ],
   "links": [
-    { "id": "pub-5683-vita-tce-scope", "title": "`Pub 5683` VITA/TCE scope", "kind": "starter-link", "url": "", "description": "" },
-    { "id": "dear-iris-practice-lab", "title": "Dear Iris / Practice Lab", "kind": "starter-link", "url": "", "description": "" },
-    { "id": "vitaquality-org", "title": "vitaquality.org", "kind": "starter-link", "url": "", "description": "" },
-    { "id": "vitaresources-net", "title": "vitaresources.net", "kind": "starter-link", "url": "", "description": "" },
-    { "id": "taxslayer-pro-support", "title": "TaxSlayer Pro Support", "kind": "starter-link", "url": "", "description": "" },
-    { "id": "household-credits-and-benefits-screener", "title": "Quick household tax credits and benefits screener", "kind": "tool", "url": "", "description": "" },
-    { "id": "credits-and-benefits-by-immigration-status", "title": "Tax credits and benefits by immigration status lookup", "kind": "tool", "url": "", "description": "" }
+    { "id": "pub-5683-vita-tce-scope", "title": "Pub. 5683 — VITA/TCE partner and site coordinator handbook", "kind": "starter-link", "url": "https://www.irs.gov/pub/irs-pdf/p5683.pdf", "description": "Official IRS publication, revised October 2026." },
+    { "id": "taxslayer-practice-lab", "title": "TaxSlayer VITA/TCE Practice Lab", "kind": "starter-link", "url": "https://vita.taxslayerpro.com/IRSTraining", "description": "Official practice environment for VITA/TCE volunteers. This read-only Replit preview is not connected to it." },
+    { "id": "irs-volunteer-alerts", "title": "IRS Quality and tax alerts for volunteer programs", "kind": "starter-link", "url": "https://www.irs.gov/individuals/quality-and-tax-alerts-for-irs-volunteer-programs", "description": "Official IRS page for current and prior volunteer alerts; it currently lists VTA 2027-01." },
+    { "id": "irs-vita-tce-grants", "title": "IRS VITA and TCE grants", "kind": "starter-link", "url": "https://www.irs.gov/individuals/irs-vita-and-tce-grants", "description": "Official IRS grant program information." },
+    { "id": "taxslayer-support", "title": "TaxSlayer VITA/TCE Springboard", "kind": "starter-link", "url": "https://vita.taxslayerpro.com/", "description": "Official support portal and knowledge base. The publicly linked Pro Desktop guide I verified is from 2024; confirm the current edition in the portal." },
+    { "id": "vitaquality-resources", "title": "Society for Free Tax Assistance", "kind": "starter-link", "url": "https://www.vitaquality.org/", "description": "Independent volunteer tax-preparation resource hub; not an IRS site." },
+    { "id": "vitaresources-community", "title": "VITA Resources", "kind": "starter-link", "url": "https://vitaresources.net/", "description": "Independent community resource site for VITA/TCE volunteers; not an IRS site." }
   ],
-  "topicSignalsMonth": "2026-12",
-  "topicSignals": [
-    { "topicArea": "tax-law-and-forms", "month": "2026-12", "messages": 14, "formsAndPublicationsNamed": 9, "possibleGuideErrors": 2 },
-    { "topicArea": "training-cert-and-errata", "month": "2026-12", "messages": 8, "formsAndPublicationsNamed": 6, "possibleGuideErrors": 3 },
-    { "topicArea": "software-and-efile", "month": "2026-12", "messages": 11, "formsAndPublicationsNamed": 4, "possibleGuideErrors": 1 },
-    { "topicArea": "notices-transcripts-and-litc", "month": "2026-12", "messages": 6, "formsAndPublicationsNamed": 5, "possibleGuideErrors": 0 },
-    { "topicArea": "itin-caa-and-immigrant-support", "month": "2026-12", "messages": 4, "formsAndPublicationsNamed": 3, "possibleGuideErrors": 0 },
-    { "topicArea": "virtual-diy-and-scope", "month": "2026-12", "messages": 5, "formsAndPublicationsNamed": 2, "possibleGuideErrors": 0 },
-    { "topicArea": "grants-compliance-and-spec", "month": "2026-12", "messages": 3, "formsAndPublicationsNamed": 2, "possibleGuideErrors": 0 },
-    { "topicArea": "site-ops-events-and-admin", "month": "2026-12", "messages": 7, "formsAndPublicationsNamed": 1, "possibleGuideErrors": 0 }
-  ]
+  "topicSignalsMonth": "",
+  "topicSignals": []
 }

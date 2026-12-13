@@ -1,0 +1,49 @@
+import type { ReactNode } from "react";
+import { useState } from "react";
+import { Link } from "wouter";
+import { CONTENT, date, plain } from "@/lib/sample-content";
+
+export function SiteShell({ children, section = "none" }: { children: ReactNode; section?: string }) {
+  const [open, setOpen] = useState(false);
+  const nav = [{ label: "Home", href: "/", id: "home" }, { label: "How-to guides", href: "/guides/", id: "guides" }, { label: "Pub corrections", href: "/errata/", id: "errata" }, { label: "Forms & desk aids", href: "/files/", id: "files" }, { label: "Ask the guides", href: "/assistant/", id: "assistant" }];
+  return <>
+    <a className="usa-skipnav" href="#main-content">Skip to main content</a>
+    <div className="peer-bar"><div className="wrap"><p>Volunteer resource for VITA and TCE programs. This sample site is not an official IRS website. Content is bundled and read-only.</p></div></div>
+    <header className="site-header"><div className="wrap hdr-row">
+      <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true">FT</span><span className="brand-text"><span className="brand-title">Free Tax Prep Roundtable</span><span className="brand-sub">For VITA and TCE volunteers</span></span></Link>
+      <button className="menu-btn" data-testid="button-menu" type="button" aria-expanded={open} aria-controls="site-nav" onClick={() => setOpen(!open)}><span aria-hidden="true">{open ? "×" : "≡"}</span><span>{open ? "Close" : "Menu"}</span></button>
+      <nav className={`nav${open ? "" : " closed"}`} id="site-nav" aria-label="Main"><ul>{nav.map((item) => <li key={item.href}><Link data-testid={`link-nav-${item.id}`} href={item.href} aria-current={section === item.id ? "page" : undefined} onClick={() => setOpen(false)}>{item.label}</Link></li>)}</ul></nav>
+    </div></header>
+    <main id="main-content" tabIndex={-1}>{children}</main>
+    <footer className="site-footer"><div className="wrap ft"><div><p className="ft-disc">Written for VITA and TCE volunteers. Not an official IRS website.</p><p>Sample content as of {date(CONTENT.contentAsOf)}. No form submissions or changes are saved.</p></div><div><a href="https://taxroundtable.groups.io/g/main" target="_blank" rel="noreferrer">Ask other volunteers on Groups.io</a></div></div></footer>
+  </>;
+}
+export function Breadcrumbs({ trail }: { trail: { label: string; href?: string }[] }) {
+  return <nav aria-label="Breadcrumbs"><ol className="crumbs">{trail.map((item) => <li key={item.label}>{item.href ? <Link href={item.href}>{item.label}</Link> : <span aria-current="page">{item.label}</span>}</li>)}</ol></nav>;
+}
+export function InlineText({ text }: { text: string }) {
+  const chunks = text.split(/(`[^`]+`|\[[^\]]+\]\([^)]+\))/g).filter(Boolean);
+  return <>{chunks.map((chunk, index) => {
+    const link = chunk.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (link) return link[2].startsWith("http") ? <a key={index} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a> : <Link key={index} href={link[2]}>{link[1]}</Link>;
+    return chunk.startsWith("`") ? <code className="mono" key={index}>{chunk.slice(1, -1)}</code> : chunk;
+  })}</>;
+}
+export function External({ href, children }: { href: string; children: ReactNode }) {
+  return <a href={href} target="_blank" rel="noreferrer">{children} <span className="sr-only">(opens in a new tab)</span></a>;
+}
+export function Badge({ children, tone = "" }: { children: ReactNode; tone?: string }) {
+  return <span className={`badge ${tone}`}>{children}</span>;
+}
+export function Status({ status }: { status: string }) {
+  return <Badge tone={status === "Verified" ? "b-green" : status === "Source checked" ? "b-blue" : "b-gold"}>{status}</Badge>;
+}
+export function GuideCard({ guide }: { guide: (typeof CONTENT.guides)[number] }) {
+  return <li><article className="card gcard"><h3><Link data-testid={`link-guide-${guide.slug}`} href={`/guides/${guide.slug}/`}>{guide.title}</Link></h3><p>{guide.summary}</p><p className="refs">{guide.references.map((ref) => <span className="ref" key={ref}>{ref}</span>)}</p><p className="small muted">Tax year {guide.taxYear} returns · Last reviewed {date(guide.lastReviewedOn)}</p></article></li>;
+}
+export function GuideContent({ guide }: { guide: (typeof CONTENT.guides)[number] }) {
+  type Block = { kind: "paragraph"; text: string } | { kind: "steps"; items: string[] } | { kind: "table"; caption: string; columns: string[]; rows: string[][] };
+  return <><div className="summary"><dl><div className="row short"><dt>Short answer</dt><dd><InlineText text={guide.shortAnswer}/></dd></div><div className="row"><dt>Scope</dt><dd><InlineText text={guide.scope}/></dd></div><div className="row"><dt>IRS source</dt><dd><InlineText text={guide.sourceLine}/></dd></div><div className="row"><dt>What this means at your site</dt><dd><InlineText text={guide.atYourSite}/></dd></div></dl>{guide.options?.length ? <><h2 className="opts-h">{guide.optionsHeading || "Options"}</h2><div className="opts">{guide.options.map((option) => <section className="opt" key={option.title}><h3><InlineText text={option.title}/></h3><dl><dt>Best for</dt><dd>{plain(option.bestFor)}</dd><dt>What to do</dt><dd>{plain(option.whatToDo)}</dd><dt>Downside</dt><dd>{plain(option.downside)}</dd></dl></section>)}</div></> : null}</div>
+    {guide.sections.map((section, index) => <section key={section.heading} aria-labelledby={`guide-section-${index}`}><h2 id={`guide-section-${index}`}>{section.heading}</h2>{(section.blocks as Block[]).map((block, i) => block.kind === "paragraph" ? <p key={i}><InlineText text={block.text}/></p> : block.kind === "steps" ? <ol className="steps" key={i}>{block.items.map((item) => <li key={item}><InlineText text={item}/></li>)}</ol> : <table className="limits" key={i}><caption className="sr-only">{block.caption}</caption><thead><tr>{block.columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead><tbody>{block.rows.map((row) => <tr key={row.join("|")}>{row.map((cell, cellIndex) => <td key={`${cellIndex}-${cell}`}><InlineText text={cell}/></td>)}</tr>)}</tbody></table>)}</section>)}
+    <h2>Primary sources</h2><ul className="sources">{guide.sources.map((source) => <li key={source.label + source.url}><External href={source.url}>{source.label}</External><span className="why"><InlineText text={source.why}/></span></li>)}</ul></>;
+}
