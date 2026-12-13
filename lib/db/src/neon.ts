@@ -41,3 +41,12 @@ export function getNeonPool(): pg.Pool {
 
   return cachedPool;
 }
+
+export async function closeNeonPool(): Promise<void> {
+  if (cachedPool) {
+    const poolToClose = cachedPool;
+    cachedPool = null;
+    cachedConnectionString = null;
+    await poolToClose.end();
+  }
+}
