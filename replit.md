@@ -1,45 +1,34 @@
-# [Project name]
+# Free Tax Prep Roundtable (Replit Preview)
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A read-only Replit preview of the Free Tax Prep Roundtable reference site for VITA and TCE volunteers, built from bundled, primary-source-checked sample content while keeping the original imported Next.js/Vercel source untouched in `.migration-backup/`.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/tax-roundtable run dev` — run the Replit web preview (port 20756 via workflow `artifacts/tax-roundtable: web`)
 - `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- `PORT=20756 BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build` — production build for the web preview
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Web preview (`artifacts/tax-roundtable`): React 19, Vite 7, Wouter, Tailwind CSS v4, Lucide icons
+- Local guide search (`artifacts/tax-roundtable/src/assistant/`): in-memory BM25 passage search over published bundled guides and verified corrections (no manuals corpus, vector index, or external LLM calls)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/tax-roundtable/content/sample-site-content.json` — bundled read-only sample guides, source-checked Pub. 4012 examples, external IRS publication links, and starter links
+- `artifacts/tax-roundtable/src/pages/` — public pages (`public-pages.tsx`), local guide search (`assistant-page.tsx`), read-only moderator desk (`admin-pages.tsx`), and 404 (`not-found.tsx`)
+- `artifacts/tax-roundtable/src/assistant/` — passage builder, BM25 search, extractive composer, and answer checker
+- `artifacts/tax-roundtable/src/privacy/find-taxpayer-id-numbers.ts` — client-side personal-details filter (blocks SSN/ITIN/EIN, email, and phone numbers in search and guide-search inputs)
+- `.migration-backup/` — original imported GitHub/Vercel Next.js repository backup (read-only reference)
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
-
-## Product
-
-_Describe the high-level user-facing capabilities of this app once they exist._
-
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- **Read-only sample mode on Replit**: All forms, helpful buttons, and moderator actions clearly explain that nothing is saved, sent, or reviewed in this preview. No database, authentication, or Railway configuration is used.
+- **Verified links only**: Unresolved custom documents and unverified third-party tools are omitted rather than rendered as broken placeholders.
+- **Honest search scope**: "Ask the guides" runs in-memory BM25 strictly over published bundled guides and Verified corrections; linked IRS PDFs are not indexed.
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- Always pass `PORT` and `BASE_PATH` when running `vite build` from the shell (managed workflows inject them automatically).
+- Do not edit `.migration-backup/` or push Replit monorepo commits onto the Vercel production `main` branch.
