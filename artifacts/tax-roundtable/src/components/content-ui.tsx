@@ -21,12 +21,27 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
 export function Breadcrumbs({ trail }: { trail: { label: string; href?: string }[] }) {
   return <nav aria-label="Breadcrumbs"><ol className="crumbs">{trail.map((item) => <li key={item.label}>{item.href ? <Link href={item.href}>{item.label}</Link> : <span aria-current="page">{item.label}</span>}</li>)}</ol></nav>;
 }
+function safeHttpsHref(href: string): string {
+  try {
+    const parsed = new URL(href);
+    return parsed.protocol === "https:" ? parsed.href : "";
+  } catch {
+    return "";
+  }
+}
+
 export function InlineText({ text }: { text: string }) {
   const chunks = text.split(/(`[^`]+`|\[[^\]]+\]\([^)]+\))/g).filter(Boolean);
   return <>{chunks.map((chunk, index) => {
     const link = chunk.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-    if (link) return link[2].startsWith("http") ? <a key={index} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a> : <Link key={index} href={link[2]}>{link[1]}</Link>;
-    return chunk.startsWith("`") ? <code className="mono" key={index}>{chunk.slice(1, -1)}</code> : chunk;
+    if (link) {
+      const target = link[2].trim();
+      const external = safeHttpsHref(target);
+      if (external) return <a key={`${index}-${target}`} href={external} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
+      if (target.startsWith("/") && !target.startsWith("//")) return <Link key={`${index}-${target}`} href={target}>{link[1]}</Link>;
+      return link[1];
+    }
+    return chunk.startsWith("`") ? <code className="mono" key={`${index}-${chunk}`}>{chunk.slice(1, -1)}</code> : chunk;
   })}</>;
 }
 export function External({ href, children }: { href: string; children: ReactNode }) {
@@ -44,6 +59,6 @@ export function GuideCard({ guide }: { guide: (typeof CONTENT.guides)[number] })
 export function GuideContent({ guide }: { guide: (typeof CONTENT.guides)[number] }) {
   type Block = { kind: "paragraph"; text: string } | { kind: "steps"; items: string[] } | { kind: "table"; caption: string; columns: string[]; rows: string[][] };
   return <><div className="summary"><dl><div className="row short"><dt>Short answer</dt><dd><InlineText text={guide.shortAnswer}/></dd></div><div className="row"><dt>Scope</dt><dd><InlineText text={guide.scope}/></dd></div><div className="row"><dt>IRS source</dt><dd><InlineText text={guide.sourceLine}/></dd></div><div className="row"><dt>What this means at your site</dt><dd><InlineText text={guide.atYourSite}/></dd></div></dl>{guide.options?.length ? <><h2 className="opts-h">{guide.optionsHeading || "Options"}</h2><div className="opts">{guide.options.map((option) => <section className="opt" key={option.title}><h3><InlineText text={option.title}/></h3><dl><dt>Best for</dt><dd>{plain(option.bestFor)}</dd><dt>What to do</dt><dd>{plain(option.whatToDo)}</dd><dt>Downside</dt><dd>{plain(option.downside)}</dd></dl></section>)}</div></> : null}</div>
-    {guide.sections.map((section, index) => <section key={section.heading} aria-labelledby={`guide-section-${index}`}><h2 id={`guide-section-${index}`}>{section.heading}</h2>{(section.blocks as Block[]).map((block, i) => block.kind === "paragraph" ? <p key={i}><InlineText text={block.text}/></p> : block.kind === "steps" ? <ol className="steps" key={i}>{block.items.map((item) => <li key={item}><InlineText text={item}/></li>)}</ol> : <table className="limits" key={i}><caption className="sr-only">{block.caption}</caption><thead><tr>{block.columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead><tbody>{block.rows.map((row) => <tr key={row.join("|")}>{row.map((cell, cellIndex) => <td key={`${cellIndex}-${cell}`}><InlineText text={cell}/></td>)}</tr>)}</tbody></table>)}</section>)}
+    {guide.sections.map((section, index) => <section key={section.heading} aria-labelledby={`guide-section-${index}`}><h2 id={`guide-section-${index}`}>{section.heading}</h2>{(section.blocks as Block[]).map((block, i) => block.kind === "paragraph" ? <p key={`${section.heading}-p-${i}`}><InlineText text={block.text}/></p> : block.kind === "steps" ? <ol className="steps" key={`${section.heading}-s-${i}`}>{block.items.map((item, itemIdx) => <li key={`${section.heading}-s-${i}-${itemIdx}`}><InlineText text={item}/></li>)}</ol> : <table className="limits" key={`${section.heading}-t-${i}`}><caption className="sr-only">{block.caption}</caption><thead><tr>{block.columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead><tbody>{block.rows.map((row, rowIndex) => <tr key={`${section.heading}-t-${i}-r-${rowIndex}`}>{row.map((cell, cellIndex) => <td key={`${rowIndex}-${cellIndex}`}><InlineText text={cell}/></td>)}</tr>)}</tbody></table>)}</section>)}
     <h2>Primary sources</h2><ul className="sources">{guide.sources.map((source) => <li key={source.label + source.url}><External href={source.url}>{source.label}</External><span className="why"><InlineText text={source.why}/></span></li>)}</ul></>;
 }
