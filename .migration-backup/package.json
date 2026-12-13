@@ -1,0 +1,67 @@
+{
+  "name": "tax-roundtable-companion-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Free reference website for VITA and TCE volunteer tax preparers in the Free Tax Preparation Roundtable.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build:browser-scripts": "node scripts/build-browser-scripts.mjs",
+    "build:jobs": "node scripts/build-jobs.mjs",
+    "dev": "npm run build:browser-scripts && next dev",
+    "dev:demo": "npm run build:browser-scripts && SITE_DATA_SOURCE=sample next dev",
+    "build": "npm run build:browser-scripts && next build && node scripts/copy-standalone-assets.mjs && npm run build:jobs",
+    "start": "node .next/standalone/server.js",
+    "export:demo": "node scripts/export-demo-site.mjs",
+    "serve:demo": "node scripts/serve-demo-export.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "job": "node dist/jobs/run-job.mjs",
+    "db:migrate": "tsx scripts/migrate-database.ts",
+    "guides:upload": "tsx scripts/upload-guides.ts",
+    "moderators:add": "tsx scripts/add-moderator.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/react": "4.0.201",
+    "@google-cloud/storage": "9.0.0",
+    "@googleapis/gmail": "22.2.0",
+    "@googleapis/sheets": "18.3.0",
+    "@uswds/uswds": "3.14.0",
+    "ai": "7.1.5",
+    "firebase": "13.5.0",
+    "firebase-admin": "14.6.0",
+    "next": "16.5.1",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "unpdf": "3.0.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@types/jsdom": "30.0.0",
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.1",
+    "jsdom": "31.2.0",
+    "sass": "1.109.0",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "@firebase/util": false,
+    "@parcel/watcher": false,
+    "protobufjs": false
+  }
+}
