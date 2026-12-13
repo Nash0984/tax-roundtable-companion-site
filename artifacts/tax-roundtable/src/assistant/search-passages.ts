@@ -1,8 +1,7 @@
 import type { Passage } from "./passages";
 
-// Keyword search with BM25 scoring (the standard ranking formula for word search). It runs in
-// memory over the approved passages. When the sources grow to the IRS publications and the Code,
-// the same function sits behind a vector search that finds the candidates first.
+// BM25 ranks only the passages passed in from published guides and verified corrections.
+// This module has no manual corpus, embeddings, network access, or vector index.
 
 // Words and numbers, keeping the marks that belong inside tax terms.
 // Matches "$5,300" and "c-3" and "form 8962". Rejects "(" and "?" and spaces.
