@@ -1,32 +1,39 @@
-# Free Tax Prep Roundtable (Replit Preview)
+# Free Tax Prep Roundtable
 
-A read-only Replit preview of the Free Tax Prep Roundtable reference site for VITA and TCE volunteers, built from bundled, primary-source-checked sample content while keeping the original imported Next.js/Vercel source untouched in `.migration-backup/`.
+A live, Neon PostgreSQL-backed reference site for VITA and TCE volunteers, with IRS-based how-to guides, publication corrections, forms and desk aids, effective-dated tax year parameters, and guide passage search. The original imported Next.js/Vercel source remains untouched in `.migration-backup/`.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/tax-roundtable run dev` — run the Replit web preview (port 20756 via workflow `artifacts/tax-roundtable: web`)
+- `pnpm --filter @workspace/api-server run dev` — run the Express API server (port 8080 via workflow `artifacts/api-server: API Server`)
+- `pnpm --filter @workspace/tax-roundtable run dev` — run the Vite React web app (port 20756 via workflow `artifacts/tax-roundtable: web`)
 - `pnpm run typecheck` — full typecheck across all packages
-- `PORT=20756 BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build` — production build for the web preview
+- `pnpm --filter @workspace/tax-roundtable run test` — run unit tests (`node:test`)
+- `PORT=20756 BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build` — production build for the web app
 
-## Stack
+## Stack & Database
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- Web preview (`artifacts/tax-roundtable`): React 19, Vite 7, Wouter, Tailwind CSS v4, Lucide icons
-- Local guide search (`artifacts/tax-roundtable/src/assistant/`): in-memory BM25 passage search over published bundled guides and verified corrections (no manuals corpus, vector index, or external LLM calls)
+- Database: Neon PostgreSQL (`tax-roundtable-site`, `neondb`), configured via the `NEON_DATABASE_URL` secret (never uses Replit's built-in `DATABASE_URL`)
+- Migrations & seeds: `lib/db/migrations/0002-relational-reference-schema.sql` and `lib/db/seeds/0002-seed-verified-reference-data.sql`
+- API server (`artifacts/api-server`): Express 5, `pg` Pool via `@workspace/db/neon`, Zod validation, Pino logging
+- Web app (`artifacts/tax-roundtable`): React 19, Vite 7, TanStack Query, Wouter, Tailwind CSS v4, Lucide icons
 
 ## Where things live
 
-- `artifacts/tax-roundtable/content/sample-site-content.json` — bundled read-only sample guides, source-checked Pub. 4012 examples, external IRS publication links, and starter links
-- `artifacts/tax-roundtable/src/pages/` — public pages (`public-pages.tsx`), local guide search (`assistant-page.tsx`), read-only moderator desk (`admin-pages.tsx`), and 404 (`not-found.tsx`)
-- `artifacts/tax-roundtable/src/assistant/` — passage builder, BM25 search, extractive composer, and answer checker
-- `artifacts/tax-roundtable/src/privacy/find-taxpayer-id-numbers.ts` — client-side personal-details filter (blocks SSN/ITIN/EIN, email, and phone numbers in search and guide-search inputs)
+- `lib/db/src/neon.ts` — vendor-neutral `NEON_DATABASE_URL` connection pool with explicit `NeonNotConfiguredError`
+- `lib/db/migrations/0002-relational-reference-schema.sql` — 14-table effective-dated relational schema (`tax_seasons`, `topic_areas`, `starter_sets`, `tax_parameters`, `publications`, `guides`, `pub_corrections`, `site_links`, `site_prompts`, `site_settings`, `sync_state`, `topic_signals`, `guide_suggestions`, `moderators`)
+- `artifacts/api-server/src/routes/site-content.ts` — live Neon endpoints (`/api/site/bootstrap`, `/api/site/moderator`, `/api/parameters`, `/api/guides/:slug/helpful`, `/api/errata/reports`)
+- `artifacts/tax-roundtable/src/lib/site-data.tsx` — React Query data provider and API client
+- `artifacts/tax-roundtable/src/pages/` — public pages (`public-pages.tsx`), guide passage search (`assistant-page.tsx`), and live read-only moderator desk (`admin-pages.tsx`)
+- `artifacts/tax-roundtable/src/privacy/find-taxpayer-id-numbers.ts` and `artifacts/api-server/src/lib/privacy.ts` — client and server personal-details filters (block SSN/ITIN/EIN, email, and phone numbers)
 - `.migration-backup/` — original imported GitHub/Vercel Next.js repository backup (read-only reference)
 
 ## Architecture decisions
 
-- **Read-only sample mode on Replit**: All forms, helpful buttons, and moderator actions clearly explain that nothing is saved, sent, or reviewed in this preview. No database, authentication, or Railway configuration is used.
-- **Verified links only**: Unresolved custom documents and unverified third-party tools are omitted rather than rendered as broken placeholders.
-- **Honest search scope**: "Ask the guides" runs in-memory BM25 strictly over published bundled guides and Verified corrections; linked IRS PDFs are not indexed.
+- **Zero hardcoded dates, years, or lists**: Active tax season, available tax years, topic areas, starter sets, home tasks, assistant starter prompts, Groups.io link, site copy, and review-due status are all driven from Neon.
+- **Explicit failure over silent fallback**: If `NEON_DATABASE_URL` is missing or Neon is unreachable, the API returns HTTP 503 and the UI displays a clear error banner rather than silently substituting stale sample data.
+- **Verified HTTPS links only**: External IRS publications and starter links are validated to require `https://`.
+- **Privacy protection on both client and server**: Taxpayer IDs, email addresses, and phone numbers are blocked before search or errata report submission.
 
 ## Gotchas
 

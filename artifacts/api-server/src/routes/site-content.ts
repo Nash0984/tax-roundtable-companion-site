@@ -129,6 +129,65 @@ function mapParameterRow(row: Record<string, unknown>) {
   };
 }
 
+type ParameterLookup = Map<string, string>;
+
+function buildParameterLookup(
+  params: ReturnType<typeof mapParameterRow>[],
+): ParameterLookup {
+  const map: ParameterLookup = new Map();
+  for (const param of params) {
+    map.set(`${param.parameterKey}@${param.taxYear}`, param.valueText);
+  }
+  return map;
+}
+
+function resolveString(
+  input: string,
+  ctx: { activeTaxYear: number; guideTaxYear: number; params: ParameterLookup },
+): string {
+  if (!input.includes("{{")) return input;
+  return input.replace(/\{\{([^}]+)\}\}/g, (match, rawToken: string) => {
+    const token = rawToken.trim();
+    if (token === "active_tax_year") return String(ctx.activeTaxYear);
+    if (token === "guide_tax_year") return String(ctx.guideTaxYear);
+    if (token === "prior_tax_year") return String(ctx.guideTaxYear - 1);
+    if (token.startsWith("param:")) {
+      const rest = token.slice("param:".length);
+      const [key, yearSpec] = rest.split("@");
+      const targetYear =
+        yearSpec === "prior"
+          ? ctx.guideTaxYear - 1
+          : yearSpec && /^\d{4}$/.test(yearSpec)
+            ? Number(yearSpec)
+            : ctx.guideTaxYear;
+      const found =
+        ctx.params.get(`${key}@${targetYear}`) ?? ctx.params.get(`${key}@${ctx.activeTaxYear}`);
+      if (found !== undefined) return found;
+    }
+    return match;
+  });
+}
+
+function resolveDeep<T>(
+  value: T,
+  ctx: { activeTaxYear: number; guideTaxYear: number; params: ParameterLookup },
+): T {
+  if (typeof value === "string") {
+    return resolveString(value, ctx) as unknown as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => resolveDeep(item, ctx)) as unknown as T;
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = resolveDeep(v, ctx);
+    }
+    return out as T;
+  }
+  return value;
+}
+
 router.get("/site/bootstrap", async (_req, res) => {
   try {
     const pool = getNeonPool();
@@ -226,11 +285,47 @@ router.get("/site/bootstrap", async (_req, res) => {
     }));
 
     const activeSeason = taxSeasons.find((s) => s.isActive) ?? taxSeasons[0] ?? null;
+    const activeTaxYear = activeSeason?.taxYear ?? new Date().getFullYear();
 
     const settings: Record<string, string> = {};
     for (const row of settingsRes.rows) {
       settings[String(row.setting_key)] = String(row.value_text);
     }
+
+    const mappedParameters = parametersRes.rows.map(mapParameterRow);
+    const paramLookup = buildParameterLookup(mappedParameters);
+    const siteCtx = { activeTaxYear, guideTaxYear: activeTaxYear, params: paramLookup };
+
+    const resolvedGuides = guidesRes.rows.map((row) => {
+      const mapped = mapGuideRow(row);
+      return resolveDeep(mapped, {
+        activeTaxYear,
+        guideTaxYear: mapped.taxYear || activeTaxYear,
+        params: paramLookup,
+      });
+    });
+
+    const resolvedCorrections = correctionsRes.rows.map((row) => {
+      const mapped = mapCorrectionRow(row);
+      return resolveDeep(mapped, {
+        activeTaxYear,
+        guideTaxYear: mapped.taxYear || activeTaxYear,
+        params: paramLookup,
+      });
+    });
+
+    const resolvedPrompts = promptsRes.rows.map((row) =>
+      resolveDeep(
+        {
+          id: String(row.id),
+          placement: String(row.placement),
+          label: String(row.label),
+          href: String(row.href ?? ""),
+          iconName: String(row.icon_name ?? ""),
+        },
+        siteCtx,
+      ),
+    );
 
     const sheetSync = syncRes.rows.find((row) => row.source_type === "sheet_sync");
     const contentAsOf = toIsoDate(freshnessRes.rows[0]?.content_as_of) || new Date().toISOString().slice(0, 10);
@@ -239,7 +334,7 @@ router.get("/site/bootstrap", async (_req, res) => {
       isSample: false,
       source: "neon",
       contentAsOf,
-      activeTaxYear: activeSeason?.taxYear ?? new Date().getFullYear(),
+      activeTaxYear,
       taxSeasons,
       topics: topicsRes.rows.map((row) => ({
         id: String(row.id),
@@ -250,10 +345,10 @@ router.get("/site/bootstrap", async (_req, res) => {
         id: String(row.id),
         label: String(row.label),
       })),
-      parameters: parametersRes.rows.map(mapParameterRow),
+      parameters: mappedParameters,
       files: publicationsRes.rows.map(mapPublicationRow),
-      guides: guidesRes.rows.map(mapGuideRow),
-      corrections: correctionsRes.rows.map(mapCorrectionRow),
+      guides: resolvedGuides,
+      corrections: resolvedCorrections,
       correctionsSync: {
         lastSuccessAt: toIsoTimestamp(sheetSync?.last_success_at),
         lastAttemptAt: toIsoTimestamp(sheetSync?.last_attempt_at),
@@ -266,13 +361,7 @@ router.get("/site/bootstrap", async (_req, res) => {
         url: String(row.url),
         description: String(row.description ?? ""),
       })),
-      prompts: promptsRes.rows.map((row) => ({
-        id: String(row.id),
-        placement: String(row.placement),
-        label: String(row.label),
-        href: String(row.href ?? ""),
-        iconName: String(row.icon_name ?? ""),
-      })),
+      prompts: resolvedPrompts,
       settings,
     });
   } catch (err) {
