@@ -46,15 +46,36 @@ export function HomePage() {
     <section className="wrap section"><div className="split"><section className="card"><div className="head-row"><h2>Latest Pub corrections</h2><Link href="/errata/">See all Pub corrections</Link></div><ul className="ulist">{CONTENT.corrections.map((item) => <li key={item.id}><span><span className="mono">{item.publication}</span> {item.page}: {plain(item.whatIsWrong)}</span><Status status={item.status}/></li>)}</ul></section><section className="card howto"><h2>Where the answers come from</h2><ul><li>Each published guide is written from IRS sources and links to them.</li><li>Nothing from Groups.io is posted: no messages and no names.</li><li>Correction entries are sample examples, source-checked against cited IRS sources, and not marked Verified.</li></ul></section></div><p className="ask"><MessageCircle size={20}/> Can&apos;t find your answer? <External href="https://taxroundtable.groups.io/g/main">Ask other volunteers on Groups.io</External></p></section></SiteShell>;
 }
 export function GuideIndexPage() {
-  const params = new URLSearchParams(window.location.search);
-  const [year, setYear] = useState(params.get("year") ?? "2026");
-  const [topic, setTopic] = useState(params.get("topic") ?? "");
-  const [reference, setReference] = useState(params.get("reference") ?? "");
-  const [starter, setStarter] = useState(params.get("starter") ?? "");
+  const [, setLocation] = useLocation();
+  const search = useSearch();
+  const params = new URLSearchParams(search);
+  const rawYear = params.get("year");
+  const year = rawYear === "2025" || rawYear === "all" || rawYear === "2026" ? rawYear : "2026";
+  const rawTopic = params.get("topic") ?? "";
+  const topic = TOPICS.some((item) => item.id === rawTopic) ? rawTopic : "";
   const refs = [...new Set(PUBLISHED.flatMap((guide) => guide.references))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const rawRef = params.get("reference") ?? "";
+  const reference = refs.includes(rawRef) ? rawRef : "";
+  const rawStarter = params.get("starter") ?? "";
+  const starter = STARTERS.includes(rawStarter) ? rawStarter : "";
+
+  function updateFilters(next: { year?: string; topic?: string; reference?: string; starter?: string }) {
+    const nextYear = next.year ?? year;
+    const nextTopic = next.topic ?? topic;
+    const nextRef = next.reference ?? reference;
+    const nextStarter = next.starter ?? starter;
+    const nextParams = new URLSearchParams();
+    if (nextYear && nextYear !== "2026") nextParams.set("year", nextYear);
+    if (nextTopic) nextParams.set("topic", nextTopic);
+    if (nextRef) nextParams.set("reference", nextRef);
+    if (nextStarter) nextParams.set("starter", nextStarter);
+    const qs = nextParams.toString();
+    setLocation(qs ? `/guides/?${qs}` : "/guides/", { replace: true });
+  }
+
   const shown = PUBLISHED.filter((guide) => (year === "all" || String(guide.taxYear) === year) && (!topic || guide.topicArea === topic) && (!reference || guide.references.includes(reference)) && (!starter || guide.starterSets.includes(starter)));
-  const clear = () => { setYear("2026"); setTopic(""); setReference(""); setStarter(""); };
-  return <SiteShell section="guides"><div className="wrap page"><Breadcrumbs trail={[{label:"Home",href:"/"},{label:"How-to guides"}]}/><h1>How-to guides</h1><p className="lead">Each guide answers one question you would ask at the desk. It links to the IRS source and says what to do at your site.</p><div className="browse"><form className="card filter-card" onSubmit={(event) => event.preventDefault()}><h2 className="sr-only">Narrow the guides</h2><div className="filters"><div><label className="label" htmlFor="filter-year">Tax year</label><select data-testid="select-guide-year" id="filter-year" className="input" value={year} onChange={(event) => setYear(event.target.value)}><option value="2026">2026 returns</option><option value="2025">2025 returns</option><option value="all">All tax years</option></select></div><div><label className="label" htmlFor="filter-topic">Topic</label><select data-testid="select-guide-topic" id="filter-topic" className="input" value={topic} onChange={(event) => setTopic(event.target.value)}><option value="">All topics</option>{TOPICS.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></div><div><label className="label" htmlFor="filter-reference">Form or Pub</label><select data-testid="select-guide-reference" id="filter-reference" className="input" value={reference} onChange={(event) => setReference(event.target.value)}><option value="">All forms and Pubs</option>{refs.map((ref) => <option key={ref}>{ref}</option>)}</select></div></div><p className="label">Start from your situation</p><ul className="chips">{STARTERS.map((item) => <li key={item}><button data-testid={`button-starter-${item.toLowerCase().replace(/\W+/g,"-")}`} type="button" className="chip" aria-pressed={starter === item} onClick={() => setStarter(starter === item ? "" : item)}>{STARTER_LABELS[item]}</button></li>)}</ul><p className="hint">Results update as you change a filter.</p><button className="linkbtn" type="button" onClick={clear}>Clear filters</button></form><div className="results"><p className="result-note" role="status" aria-live="polite" data-testid="status-guide-count">{shown.length} {shown.length === 1 ? "guide" : "guides"}.</p>{TOPICS.map((item) => {const group = shown.filter((guide) => guide.topicArea === item.id); return group.length ? <section key={item.id}><h2>{item.name}</h2><ul className="glist">{group.map((guide) => <GuideCard key={guide.slug} guide={guide}/>)}</ul></section> : null;})}{shown.length === 0 && <div className="card no-results-box"><h2>No guides match yet</h2><p>Try another tax year, topic or form.</p><button data-testid="button-clear-guide-filters-empty" className="btn btn-outline" onClick={clear}>Clear filters</button></div>}</div></div></div></SiteShell>;
+  const clear = () => setLocation("/guides/", { replace: true });
+  return <SiteShell section="guides"><div className="wrap page"><Breadcrumbs trail={[{label:"Home",href:"/"},{label:"How-to guides"}]}/><h1>How-to guides</h1><p className="lead">Each guide answers one question you would ask at the desk. It links to the IRS source and says what to do at your site.</p><div className="browse"><form className="card filter-card" onSubmit={(event) => event.preventDefault()}><h2 className="sr-only">Narrow the guides</h2><div className="filters"><div><label className="label" htmlFor="filter-year">Tax year</label><select data-testid="select-guide-year" id="filter-year" className="input" value={year} onChange={(event) => updateFilters({ year: event.target.value })}><option value="2026">2026 returns</option><option value="2025">2025 returns</option><option value="all">All tax years</option></select></div><div><label className="label" htmlFor="filter-topic">Topic</label><select data-testid="select-guide-topic" id="filter-topic" className="input" value={topic} onChange={(event) => updateFilters({ topic: event.target.value })}><option value="">All topics</option>{TOPICS.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></div><div><label className="label" htmlFor="filter-reference">Form or Pub</label><select data-testid="select-guide-reference" id="filter-reference" className="input" value={reference} onChange={(event) => updateFilters({ reference: event.target.value })}><option value="">All forms and Pubs</option>{refs.map((ref) => <option key={ref}>{ref}</option>)}</select></div></div><p className="label">Start from your situation</p><ul className="chips">{STARTERS.map((item) => <li key={item}><button data-testid={`button-starter-${item.toLowerCase().replace(/\W+/g,"-")}`} type="button" className="chip" aria-pressed={starter === item} onClick={() => updateFilters({ starter: starter === item ? "" : item })}>{STARTER_LABELS[item]}</button></li>)}</ul><p className="hint">Results update as you change a filter.</p><button className="linkbtn" type="button" onClick={clear}>Clear filters</button></form><div className="results"><p className="result-note" role="status" aria-live="polite" data-testid="status-guide-count">{shown.length} {shown.length === 1 ? "guide" : "guides"}.</p>{TOPICS.map((item) => {const group = shown.filter((guide) => guide.topicArea === item.id); return group.length ? <section key={item.id}><h2>{item.name}</h2><ul className="glist">{group.map((guide) => <GuideCard key={guide.slug} guide={guide}/>)}</ul></section> : null;})}{shown.length === 0 && <div className="card no-results-box"><h2>No guides match yet</h2><p>Try another tax year, topic or form.</p><button data-testid="button-clear-guide-filters-empty" className="btn btn-outline" onClick={clear}>Clear filters</button></div>}</div></div></div></SiteShell>;
 }
 export function GuideDetailPage() {
   const [, params] = useRoute("/guides/:slug/");
@@ -70,16 +91,45 @@ export function PrintGuidePage() {
   type Block = {kind:"paragraph";text:string}|{kind:"steps";items:string[]}|{kind:"table";columns:string[];rows:string[][]};
   return <SiteShell section="guides"><div className="wrap"><div className="print-ctl"><p><Link href={`/guides/${guide.slug}/`}>Back to guide</Link></p><p className="muted">To save as PDF, use your browser&apos;s Print or Share menu. This page is sized for US Letter paper.</p><button data-testid="button-print" className="btn btn-outline" onClick={() => window.print()}><Printer size={17}/> Print</button></div><article className="sheet"><div className="sh-top"><span>Free Tax Prep Roundtable | Topic guide</span><span>Data as of {date(CONTENT.contentAsOf)}</span></div><h1>{guide.title}</h1><p>Tax year {guide.taxYear} returns | Last reviewed {date(guide.lastReviewedOn)}</p><div className="callout"><p><strong>Short answer:</strong> {plain(guide.shortAnswer)}</p><p><strong>Scope:</strong> {plain(guide.scope)}</p><p><strong>Source:</strong> {plain(guide.sourceLine)}</p><p><strong>At your site:</strong> {plain(guide.atYourSite)}</p></div>{guide.sections.map((section) => <section key={section.heading}><h2>{section.heading}</h2>{(section.blocks as Block[]).map((block,index) => block.kind === "paragraph" ? <p key={index}>{plain(block.text)}</p> : block.kind === "steps" ? <ol key={index}>{block.items.map((item) => <li key={item}>{plain(item)}</li>)}</ol> : <table className="limits" key={index}><thead><tr>{block.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{block.rows.map((row) => <tr key={row.join("|")}>{row.map((cell) => <td key={cell}>{plain(cell)}</td>)}</tr>)}</tbody></table>)}</section>)}<h2>Primary sources</h2><ul className="steps">{guide.sources.map((source) => <li key={source.url}>{source.label}: <span className="url">{source.url}</span></li>)}</ul><div className="sh-foot">Written for VITA and TCE volunteers. Not an official IRS website.</div></article></div></SiteShell>;
 }
+function guideSearchableText(guide: (typeof PUBLISHED)[number]): string {
+  const sectionText = guide.sections.flatMap((section) => [
+    section.heading,
+    ...section.blocks.map((block) =>
+      block.kind === "paragraph"
+        ? block.text
+        : block.kind === "steps"
+          ? block.items.join(" ")
+          : `${block.caption} ${block.columns.join(" ")} ${block.rows.flat().join(" ")}`,
+    ),
+  ]);
+  const optionText = (guide.options ?? []).flatMap((option) => [option.title, option.bestFor, option.whatToDo, option.downside]);
+  const sourceText = guide.sources.flatMap((source) => [source.label, source.why]);
+  return [
+    guide.title,
+    guide.summary,
+    guide.shortAnswer,
+    guide.scope,
+    guide.sourceLine,
+    guide.atYourSite,
+    guide.references.join(" "),
+    guide.keywords.join(" "),
+    ...sectionText,
+    ...optionText,
+    ...sourceText,
+  ].join(" ");
+}
+
 export function SiteSearchPage() {
   const search = useSearch();
   const params = new URLSearchParams(search);
   const q = (params.get("q") ?? "").trim();
   const year = params.get("year") === "all" ? "all" : "2026";
-  const guides = PUBLISHED.filter((guide) => (year === "all" || String(guide.taxYear) === year) && q && textMatch(`${guide.title} ${guide.summary} ${guide.shortAnswer} ${guide.references.join(" ")} ${guide.keywords.join(" ")}`, q));
-  const corrections = q ? CONTENT.corrections.filter((item) => textMatch(`${item.publication} ${item.page} ${item.alsoAffects} ${item.whatIsWrong} ${item.whatToDoInstead}`, q)) : [];
-  const files = q ? CONTENT.files.filter((file) => textMatch(`${file.title} ${file.tag} ${file.note}`, q)) : [];
-  const hits = guides.length + corrections.length + files.length;
-  return <SiteShell><div className="wrap page"><Breadcrumbs trail={[{label:"Home",href:"/"},{label:"Search"}]}/>{!q ? <><h1>Search the site</h1><div className="card"><SearchForm key="empty" label="Search"/></div></> : hits ? <><h1>Search results</h1><div className="alert" data-testid="status-search-results">Results for <strong>{q}</strong>, {year === "all" ? "2026 or 2025 returns" : "2026 returns"}.</div>{guides.length > 0 && <section><h2>How-to guides</h2><ul className="glist">{guides.map((guide) => <GuideCard key={guide.slug} guide={guide}/>)}</ul></section>}{corrections.length > 0 && <section><h2>Pub corrections</h2><div className="card"><ul className="ulist">{corrections.map((item) => <li key={item.id}><span><Link href="/errata/"><span className="mono">{item.publication}</span> {item.page}</Link>: {plain(item.whatIsWrong)}</span><Status status={item.status}/></li>)}</ul></div></section>}{files.length > 0 && <section><h2>Forms & desk aids</h2><ul className="flist">{files.map((file) => <li className="fitem" key={file.id}><FileText/><div className="f-body"><h3><Link href="/files/">{file.title}</Link></h3><p>{file.note}</p></div><Badge tone="b-gray">{file.tag}</Badge></li>)}</ul></section>}<div className="card stack-gap"><SearchForm key={q} label="Search again" defaultValue={q}/></div></> : <><h1>Nothing found for ‘{q}’ in {year === "all" ? "2026 or 2025 returns" : "2026 returns"}.</h1><p className="lead">Try a form number, a Pub page such as C-3, or a reject code such as IND-181-01.</p><Link className="btn btn-outline" href="/errata/">Check Pub corrections</Link><div className="card stack-gap"><SearchForm key={q} label="Search again" defaultValue={q}/></div></>}</div></SiteShell>;
+  const guides = PUBLISHED.filter((guide) => (year === "all" || String(guide.taxYear) === year) && q && textMatch(guideSearchableText(guide), q));
+  const corrections = q ? CONTENT.corrections.filter((item) => textMatch(`${item.publication} ${item.page} ${item.alsoAffects} ${item.whatIsWrong} ${item.whatToDoInstead} ${item.primarySources.map((source) => source.label).join(" ")}`, q)) : [];
+  const files = q ? CONTENT.files.filter((file) => Boolean(verifiedHttpsUrl(file.externalUrl)) && textMatch(`${file.title} ${file.tag} ${file.note}`, q)) : [];
+  const links = q ? CONTENT.links.filter((link) => Boolean(verifiedHttpsUrl(link.url)) && textMatch(`${link.title} ${link.description}`, q)) : [];
+  const hits = guides.length + corrections.length + files.length + links.length;
+  return <SiteShell><div className="wrap page"><Breadcrumbs trail={[{label:"Home",href:"/"},{label:"Search"}]}/>{!q ? <><h1>Search the site</h1><div className="card"><SearchForm key="empty" label="Search"/></div></> : hits ? <><h1>Search results</h1><div className="alert" data-testid="status-search-results">Results for <strong>{q}</strong>, {year === "all" ? "2026 or 2025 returns" : "2026 returns"}.</div>{guides.length > 0 && <section><h2>How-to guides</h2><ul className="glist">{guides.map((guide) => <GuideCard key={guide.slug} guide={guide}/>)}</ul></section>}{corrections.length > 0 && <section><h2>Pub corrections</h2><div className="card"><ul className="ulist">{corrections.map((item) => <li key={item.id}><span><Link href="/errata/"><span className="mono">{item.publication}</span> {item.page}</Link>: {plain(item.whatIsWrong)}</span><Status status={item.status}/></li>)}</ul></div></section>}{files.length > 0 && <section><h2>Forms &amp; desk aids</h2><ul className="flist">{files.map((file) => {const externalUrl = verifiedHttpsUrl(file.externalUrl); return <li className="fitem" key={file.id}><FileText/><div className="f-body"><h3><External href={externalUrl}>{file.title}</External></h3><p>{file.note}</p></div><Badge tone="b-gray">{file.tag}</Badge></li>;})}</ul></section>}{links.length > 0 && <section><h2>Start here &amp; external links</h2><ul className="flist">{links.map((link) => <li className="fitem" key={link.id}><FolderOpen/><div className="f-body"><h3><External href={link.url}>{plain(link.title)}</External></h3>{link.description && <p>{link.description}</p>}</div></li>)}</ul></section>}<div className="card stack-gap"><SearchForm key={q} label="Search again" defaultValue={q}/></div></> : <><h1>Nothing found for ‘{q}’ in {year === "all" ? "2026 or 2025 returns" : "2026 returns"}.</h1><p className="lead">Try a form number, a Pub page such as C-3, or a reject code such as IND-181-01.</p><Link className="btn btn-outline" href="/errata/">Check Pub corrections</Link><div className="card stack-gap"><SearchForm key={q} label="Search again" defaultValue={q}/></div></>}</div></SiteShell>;
 }
 export function ErrataPage() {
   const [publication,setPublication] = useState("");
@@ -107,7 +157,7 @@ export function FilesPage() {
   const starter = CONTENT.links.filter((link) => link.kind === "starter-link" && Boolean(link.url));
   const tools = CONTENT.links.filter((link) => link.kind === "tool" && Boolean(link.url));
   return <SiteShell section="files"><div className="wrap page"><Breadcrumbs trail={[{label:"Home",href:"/"},{label:"Forms & desk aids"}]}/><h1>Forms &amp; desk aids</h1><p className="lead">Desk aids, checklists, tools and links to use at your site.</p><div className="alert alert-info">This sample contains bundled records only. External publications link to their source; no copy is stored in this app.</div><div className="grid grid-2 files-top">
-    {starter.length > 0 && <section className="card"><h2>Start here</h2><ul className="plain">{starter.map((item) => <li key={item.id}><External href={item.url}>{plain(item.title)}</External></li>)}</ul></section>}
+    {starter.length > 0 && <section className="card"><h2>Start here</h2><ul className="plain">{starter.map((item) => <li key={item.id}><External href={item.url}>{plain(item.title)}</External>{item.description && <p className="small muted" style={{ marginTop: 4, marginBottom: 0 }}>{item.description}</p>}</li>)}</ul></section>}
     {tools.length > 0 && <section className="card"><h2>Tools</h2><ul className="flist">{tools.map((item) => <li className="fitem" key={item.id}><FolderOpen/><div className="f-body"><h3><External href={item.url}>{plain(item.title)}</External></h3><p>{item.description}</p></div></li>)}</ul></section>}
   </div><section className="card files-card"><h2>Desk aids and checklists</h2><fieldset className="seg"><legend className="label">Show</legend><div className="seg-opts">{["",...FILE_TAGS].map((value) => <label className="seg-opt" key={value || "all"}><input data-testid={`radio-file-tag-${value || "all"}`} type="radio" name="tag" value={value} checked={tag === value} onChange={() => setTag(value)}/><span>{value === "" ? "All" : value === "Evergreen" ? "Works every year" : value}</span></label>)}</div></fieldset><p className="result-note" role="status" data-testid="status-file-count">{files.length} {files.length === 1 ? "item" : "items"}{tag ? `: ${tag}` : ""}.</p>{files.length ? <ul className="flist">{files.map((file) => {
     const externalUrl = verifiedHttpsUrl((file as typeof file & { externalUrl?: string }).externalUrl);
