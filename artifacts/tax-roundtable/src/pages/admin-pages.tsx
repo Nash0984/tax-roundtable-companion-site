@@ -35,9 +35,7 @@ export function AdminPage() {
     );
   }
 
-  const completeDrafts = data.drafts.filter((guide) =>
-    Boolean(guide.summary || guide.shortAnswer || guide.sources.length || guide.sections.length),
-  );
+  const drafts = data.drafts;
   const reportedCount = data.corrections.filter((item) => item.status === "Reported").length;
   const sourceCheckedCount = data.corrections.filter(
     (item) => item.status === "Source checked",
@@ -64,8 +62,7 @@ export function AdminPage() {
             </li>
             <li>
               <a href="#desk-drafts">
-                {completeDrafts.length} draft {completeDrafts.length === 1 ? "guide" : "guides"} in
-                Neon
+                {drafts.length} draft {drafts.length === 1 ? "guide" : "guides"} in Neon
               </a>
             </li>
             <li>
@@ -100,14 +97,25 @@ export function AdminPage() {
           </section>
           <section className="card panel" id="desk-drafts">
             <h2>Draft guides</h2>
-            {completeDrafts.length ? (
+            {drafts.length ? (
               <ul className="alist">
-                {completeDrafts.map((guide) => (
-                  <li key={guide.slug}>
-                    <strong>{guide.title}</strong>
-                    <p className="small muted">Tax year {guide.taxYear} returns</p>
-                  </li>
-                ))}
+                {drafts.map((guide) => {
+                  const hasBody = Boolean(
+                    guide.summary ||
+                      guide.shortAnswer ||
+                      guide.sources.length ||
+                      guide.sections.length,
+                  );
+                  return (
+                    <li key={guide.slug}>
+                      <strong>{guide.title}</strong>
+                      <p className="small muted">
+                        Tax year {guide.taxYear} returns ·{" "}
+                        {hasBody ? "Draft with body content" : "Outline / stub draft"}
+                      </p>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p>No draft guides are currently stored.</p>
