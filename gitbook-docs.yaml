@@ -1,0 +1,38 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+version: 1
+site:
+  title: Free Tax Prep Roundtable
+  structure:
+    - type: section
+      key: section-engineering
+      title: Engineering
+      path: engineering
+      default: true
+      children:
+        - type: space
+          key: space-platform
+          title: Platform & Architecture
+          path: platform
+          default: true
+          content:
+            directory: ./docs/platform
+        - type: space
+          key: space-api-and-data
+          title: Data & API Reference
+          path: api-and-data
+          content:
+            directory: ./docs/api-and-data
+    - type: section
+      key: section-operations
+      title: Operations
+      path: operations
+      children:
+        - type: space
+          key: space-operations
+          title: Operations & Automation
+          path: automation
+          default: true
+          content:
+            directory: ./docs/operations
+openapi:
+  tax-roundtable-api: ./lib/api-spec/openapi.yaml

@@ -1,0 +1,16 @@
+.git
+.github
+.local
+.agents
+.migration-backup
+.replit
+.cache
+node_modules
+**/node_modules
+**/dist
+attached_assets
+screenshots
+generated-artifacts
+*.log
+.env
+.env.*
