@@ -5,6 +5,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { apiNotFoundHandler, errorHandler } from "./middlewares/error-handler";
 
 const app: Express = express();
 
@@ -41,6 +42,7 @@ app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: true, limit: "64kb" }));
 
 app.use("/api", router);
+app.use("/api", apiNotFoundHandler);
 
 const staticDir = process.env["STATIC_PUBLIC_DIR"]?.trim();
 if (staticDir && fs.existsSync(staticDir)) {
@@ -69,5 +71,7 @@ if (staticDir && fs.existsSync(staticDir)) {
 
   logger.info({ staticDir: resolvedStaticDir }, "Serving static frontend assets");
 }
+
+app.use(errorHandler);
 
 export default app;
