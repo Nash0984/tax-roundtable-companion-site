@@ -1,1 +1,2 @@
 - [Deployment and database targets](deployment-and-database.md) — Neon (`NEON_DATABASE_URL`) is the sole database and Railway (`railway-live` branch) is the production host; keep GitHub `main` untouched.
+- [Tax assistance goal](tax-assistance-goal.md) — user wants legally grounded tax assistance comparable to Marble.ai.
