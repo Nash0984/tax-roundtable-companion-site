@@ -460,7 +460,11 @@ const parametersQuerySchema = z.object({
 router.get("/parameters", async (req, res) => {
   const parsed = parametersQuerySchema.safeParse(req.query);
   if (!parsed.success) {
-    res.status(400).json({ error: "Invalid query parameters", details: parsed.error.flatten() });
+    res.status(400).json({
+      error: "Invalid query parameters",
+      code: "INVALID_QUERY_PARAMETERS",
+      details: parsed.error.flatten(),
+    });
     return;
   }
 
@@ -505,13 +509,19 @@ const helpfulBodySchema = z.object({
 router.post("/guides/:slug/helpful", async (req, res) => {
   const slug = String(req.params.slug ?? "").trim();
   if (!slug || slug.length > 160) {
-    res.status(400).json({ error: "Invalid guide slug." });
+    res.status(400).json({
+      error: "Invalid guide slug.",
+      code: "INVALID_GUIDE_SLUG",
+    });
     return;
   }
 
   const parsed = helpfulBodySchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: "Request body must include { helpful: boolean }." });
+    res.status(400).json({
+      error: "Request body must include { helpful: boolean }.",
+      code: "INVALID_REQUEST_BODY",
+    });
     return;
   }
 
@@ -527,7 +537,10 @@ router.post("/guides/:slug/helpful", async (req, res) => {
     );
 
     if (result.rowCount === 0) {
-      res.status(404).json({ error: "Published guide not found." });
+      res.status(404).json({
+        error: "Published guide not found.",
+        code: "GUIDE_NOT_FOUND",
+      });
       return;
     }
 
@@ -572,6 +585,7 @@ router.post("/errata/reports", async (req, res) => {
   if (!parsed.success) {
     res.status(400).json({
       error: "Please check the fields and make sure any source URL starts with https://.",
+      code: "INVALID_ERRATA_REPORT",
       details: parsed.error.flatten(),
     });
     return;
