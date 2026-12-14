@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Validate GitBook, typecheck, and unit tests
+    name: Validate GitBook, typecheck, tests, and production builds
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -43,3 +43,15 @@ jobs:
 
       - name: Run workspace unit tests
         run: pnpm run test
+
+      - name: Build API server
+        env:
+          NODE_ENV: production
+        run: pnpm --filter @workspace/api-server run build
+
+      - name: Build web app
+        env:
+          NODE_ENV: production
+          PORT: "20756"
+          BASE_PATH: /
+        run: pnpm --filter @workspace/tax-roundtable run build
