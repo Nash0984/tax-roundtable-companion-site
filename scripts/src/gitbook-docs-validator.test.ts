@@ -71,11 +71,11 @@ describe("GitBook docs configuration validator", () => {
       true,
       `Expected repository gitbook-docs.yaml to be valid, got: ${JSON.stringify(result.issues)}`,
     );
-    assert.equal(result.summary.sections, 2);
-    assert.equal(result.summary.spaces, 3);
+    assert.equal(result.summary.sections, 3);
+    assert.equal(result.summary.spaces, 4);
     assert.equal(result.summary.openapiSpecs, 1);
-    assert.equal(result.summary.summaryFiles, 3);
-    assert.equal(result.summary.markdownPages, 10);
+    assert.equal(result.summary.summaryFiles, 4);
+    assert.equal(result.summary.markdownPages, 13);
     assert.ok(
       result.summary.relativeLinks >= 9,
       `Expected repository docs to contain relative links, got ${result.summary.relativeLinks}`,

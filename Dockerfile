@@ -14,7 +14,7 @@ COPY artifacts/api-server ./artifacts/api-server
 COPY artifacts/tax-roundtable ./artifacts/tax-roundtable
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @workspace/api-server run build
-RUN PORT=8080 BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build
+RUN BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build
 
 FROM --platform=linux/amd64 node:24-slim AS runtime
 WORKDIR /app
