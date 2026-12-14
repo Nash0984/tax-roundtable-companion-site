@@ -34,5 +34,17 @@ site:
           default: true
           content:
             directory: ./docs/operations
+    - type: section
+      key: section-volunteer-guides
+      title: Volunteer Guides
+      path: volunteer-guides
+      children:
+        - type: space
+          key: space-vita-tce-guides
+          title: VITA/TCE Guides
+          path: vita-tce
+          default: true
+          content:
+            directory: ./docs/guides
 openapi:
   tax-roundtable-api: ./lib/api-spec/openapi.yaml
