@@ -1,23 +1,61 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Breadcrumbs, External, SiteDataGate, SiteShell } from "@/components/content-ui";
-import { buildPassages } from "@/assistant/passages";
-import { searchPassages } from "@/assistant/search-passages";
-import { composeFromPassages } from "@/assistant/compose-answer";
-import { checkAnswer } from "@/assistant/check-answer";
 import { containsPersonalDetails } from "@/privacy/find-taxpayer-id-numbers";
-import type { SiteBootstrapData } from "@/lib/site-data";
+import {
+  ApiRequestError,
+  askGroundedAssistant,
+  fetchAssistantStatus,
+  type AssistantAnswerData,
+  type AssistantEvidenceItemData,
+  type SiteBootstrapData,
+} from "@/lib/site-data";
 
-type Turn = { question: string; text: string; passages: ReturnType<typeof buildPassages> };
+type Turn = {
+  question: string;
+  response: AssistantAnswerData;
+};
 
-const EMPTY_RESULT =
-  "No approved published passage was found for that question. Check an IRS source or ask a qualified site coordinator.";
+const EVIDENCE_KIND_LABEL: Record<AssistantEvidenceItemData["kind"], string> = {
+  tax_parameter: "Effective-dated tax parameter",
+  shared_rule: "Shared rule record",
+  guide: "Published VITA/TCE guide",
+  correction: "Verified Pub correction",
+};
+
+function renderParagraphWithCitations(
+  paragraph: string,
+  turnIndex: number,
+  evidenceCount: number,
+) {
+  const parts = paragraph.split(/(\[S\d{1,2}\])/g);
+  return parts.map((part, partIndex) => {
+    const match = part.match(/^\[S(\d{1,2})\]$/);
+    if (!match) return <span key={partIndex}>{part}</span>;
+    const num = Number(match[1]);
+    if (num < 1 || num > evidenceCount) return <span key={partIndex}>{part}</span>;
+    return (
+      <a
+        key={partIndex}
+        className="citation"
+        href={`#assistant-source-${turnIndex}-${num - 1}`}
+        aria-label={`Source ${num}`}
+      >
+        {part}
+      </a>
+    );
+  });
+}
 
 function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
-  const passages = useMemo(
-    () => buildPassages({ guides: data.guides, corrections: data.corrections }),
-    [data.guides, data.corrections],
-  );
+  const statusQuery = useQuery({
+    queryKey: ["assistant-status"],
+    queryFn: fetchAssistantStatus,
+    staleTime: 60_000,
+    retry: 1,
+  });
+
   const starters = useMemo(
     () =>
       data.prompts
@@ -25,40 +63,48 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
         .map((prompt) => prompt.label),
     [data.prompts],
   );
-  const verifiedCorrectionsCount = useMemo(
-    () => data.corrections.filter((item) => item.status === "Verified").length,
-    [data.corrections],
-  );
 
   const [question, setQuestion] = useState("");
   const [history, setHistory] = useState<Turn[]>([]);
   const [warning, setWarning] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function ask(value = question) {
+  async function ask(value = question) {
     const text = value.trim();
-    if (!text) return;
+    if (!text || isSubmitting) return;
     if (containsPersonalDetails(text)) {
       setWarning(
-        "This looks like an SSN, ITIN, EIN, email address or phone number. Remove it before asking.",
+        "This looks like an SSN, ITIN, EIN, email address, or phone number. Remove it before asking.",
       );
       return;
     }
-    const ranked = searchPassages(passages, text, 8);
-    const composed = composeFromPassages(ranked);
-    const checked = composed && checkAnswer(composed.text, composed.used, [text]);
-    const safeText = composed && checked?.passed ? composed.text : "";
-    setHistory((current) => [
-      ...current,
-      { question: text, text: safeText, passages: safeText && composed ? composed.used : [] },
-    ]);
-    setQuestion("");
+
     setWarning("");
+    setIsSubmitting(true);
+    try {
+      const response = await askGroundedAssistant({
+        question: text,
+        taxYear: data.activeTaxYear,
+      });
+      setHistory((current) => [...current, { question: text, response }]);
+      setQuestion("");
+    } catch (err) {
+      if (err instanceof ApiRequestError) {
+        setWarning(err.message);
+      } else {
+        setWarning("Could not reach the assistant server. Try again in a moment.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    ask();
+    void ask();
   }
+
+  const status = statusQuery.data;
 
   return (
     <SiteShell section="assistant">
@@ -66,24 +112,58 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
         <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Ask the guides" }]} />
         <h1>Ask the guides</h1>
         <p className="lead">
-          Plain answers with source citations. This search helper checks published guides and
-          verified corrections from the live reference database. Your question stays in this page
-          and is not saved.
+          Grounded tax and VITA reference answers backed by effective-dated tax parameters,
+          published guides, verified Pub corrections, and a provider-neutral LLM adapter. Questions
+          are not saved.
         </p>
-        <div className="alert alert-warn" data-testid="status-assistant-library">
-          <strong>Current search scope.</strong> Searches {data.guides.length} published{" "}
-          {data.guides.length === 1 ? "guide" : "guides"} and {verifiedCorrectionsCount} verified{" "}
-          {verifiedCorrectionsCount === 1 ? "correction" : "corrections"}. Linked IRS PDFs are not
-          indexed here yet.
+
+        <div
+          className={`alert ${status?.providerConfigured ? "alert-ok" : "alert-warn"}`}
+          data-testid="status-assistant-library"
+        >
+          {status ? (
+            <>
+              <strong>
+                {status.providerConfigured
+                  ? `Provider active: ${status.provider} (${status.model}).`
+                  : "No LLM provider key configured yet."}
+              </strong>{" "}
+              Checks {status.taxParametersCount} verified tax{" "}
+              {status.taxParametersCount === 1 ? "parameter" : "parameters"},{" "}
+              {status.publishedGuidesCount} published{" "}
+              {status.publishedGuidesCount === 1 ? "guide" : "guides"}, and{" "}
+              {status.verifiedCorrectionsCount} verified{" "}
+              {status.verifiedCorrectionsCount === 1 ? "correction" : "corrections"}
+              {status.rulesApiConnected
+                ? " plus the connected shared rules API."
+                : ". Shared rules API is not connected in server config yet."}
+              {!status.providerConfigured && (
+                <>
+                  {" "}
+                  Until a server-side provider secret ({status.supportedProviders.join(", ")}) is
+                  configured, this page shows matched tax parameters and verified sources directly
+                  rather than fabricating a generated answer.
+                </>
+              )}
+            </>
+          ) : statusQuery.isError ? (
+            <>
+              <strong>Assistant status unavailable.</strong> Could not load live provider and rules
+              status from the API server.
+            </>
+          ) : (
+            <>Checking live tax parameters, rules connection, and LLM provider status...</>
+          )}
         </div>
+
         <div className="assistant">
-          <section className="assistant-main" aria-label="Guide passage search">
+          <section className="assistant-main" aria-label="Grounded tax and VITA assistant">
             {!history.length && (
               <div className="assistant-starters">
                 <p>
-                  Ask a question about a rule or a number. Answers quote only passages that clear
-                  the relevance and source checks. If the published guides do not cover it, no
-                  answer is shown.
+                  Ask a question about a tax rule, threshold, or VITA site procedure. Every
+                  generated answer is checked deterministically against retrieved tax parameters,
+                  citations, figures, and quotations before it is shown.
                 </p>
                 {starters.map((starter, index) => (
                   <button
@@ -91,96 +171,149 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
                     className="chip"
                     type="button"
                     key={starter}
-                    onClick={() => ask(starter)}
+                    disabled={isSubmitting}
+                    onClick={() => void ask(starter)}
                   >
                     {starter}
                   </button>
                 ))}
               </div>
             )}
+
             {!!history.length && (
               <ol className="assistant-thread" aria-live="polite">
-                {history.map((turn, index) => (
-                  <li className="turn" key={`${turn.question}-${index}`}>
-                    <p className="turn-question">
-                      <strong>Your question:</strong> {turn.question}
-                    </p>
-                    {turn.text ? (
-                      <div data-testid={`result-assistant-answer-${index + 1}`}>
-                        <div className="answer-copy">
-                          {turn.text.split("\n\n").map((paragraph, paragraphIndex) => {
-                            const citation = paragraph.match(/\[S(\d+)\]$/);
-                            const passageIndex = citation ? Number(citation[1]) - 1 : -1;
-                            const passage = turn.passages[passageIndex];
-                            return (
-                              <p key={paragraphIndex}>
-                                {paragraph.replace(/\s*\[S\d+\]$/, "")}{" "}
-                                {passage && (
-                                  <a
-                                    className="citation"
-                                    href={`#assistant-source-${index}-${passageIndex}`}
-                                    aria-label={`Source ${passageIndex + 1}`}
-                                  >
-                                    [S{passageIndex + 1}]
-                                  </a>
+                {history.map((turn, index) => {
+                  const { response } = turn;
+                  return (
+                    <li className="turn" key={`${turn.question}-${index}`}>
+                      <p className="turn-question">
+                        <strong>Your question:</strong> {turn.question}
+                      </p>
+
+                      {response.status === "verified_answer" && response.answer ? (
+                        <div data-testid={`result-assistant-answer-${index + 1}`}>
+                          <div className="assistant-verdict" role="status">
+                            <strong>Verified grounded answer</strong>
+                            {response.providerId ? ` (${response.providerId})` : ""} —{" "}
+                            {response.verification.citationCount} source{" "}
+                            {response.verification.citationCount === 1 ? "citation" : "citations"}
+                            {response.verification.checkedFigures.length > 0
+                              ? `, ${response.verification.checkedFigures.length} verified ${
+                                  response.verification.checkedFigures.length === 1
+                                    ? "figure"
+                                    : "figures"
+                                }`
+                              : ""}
+                            .
+                          </div>
+                          <div className="answer-copy">
+                            {response.answer.split(/\n{2,}/).map((paragraph, pIndex) => (
+                              <p key={pIndex}>
+                                {renderParagraphWithCitations(
+                                  paragraph,
+                                  index,
+                                  response.evidence.length,
                                 )}
                               </p>
-                            );
-                          })}
+                            ))}
+                          </div>
                         </div>
-                        <h2>Sources</h2>
-                        <ol className="sources">
-                          {turn.passages.map((passage, passageIndex) => (
-                            <li id={`assistant-source-${index}-${passageIndex}`} key={passage.id}>
-                              <p>
-                                <strong>
-                                  [S{passageIndex + 1}] {passage.path.join(" — ")}
-                                </strong>
-                              </p>
-                              <p>
-                                <Link href={passage.url}>Read this guide passage</Link>
-                              </p>
-                              {passage.primarySources.map((source) => (
-                                <p key={source.url}>
-                                  <External href={source.url}>{source.label}</External>
+                      ) : (
+                        <div
+                          className="alert alert-warn"
+                          data-testid={`status-assistant-no-passage-${index + 1}`}
+                          role="status"
+                        >
+                          <p>{response.message}</p>
+                          {response.status === "verification_failed" && (
+                            <p className="assistant-steps">
+                              Failed checks:{" "}
+                              {[
+                                response.verification.unknownCitations.length > 0
+                                  ? `unknown citations (${response.verification.unknownCitations.join(", ")})`
+                                  : null,
+                                response.verification.unverifiedFigures.length > 0
+                                  ? `unverified figures (${response.verification.unverifiedFigures.join(", ")})`
+                                  : null,
+                                response.verification.failedQuotes.length > 0
+                                  ? `${response.verification.failedQuotes.length} unverified quotation(s)`
+                                  : null,
+                                response.verification.citationCount === 0
+                                  ? "no source citations included"
+                                  : null,
+                              ]
+                                .filter(Boolean)
+                                .join("; ")}
+                              .
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {response.evidence.length > 0 && (
+                        <div data-testid={`result-assistant-evidence-${index + 1}`}>
+                          <h2>
+                            {response.status === "verified_answer"
+                              ? "Cited rules & sources"
+                              : "Matched rules, parameters & sources"}
+                          </h2>
+                          <ol className="sources">
+                            {response.evidence.map((item, itemIndex) => (
+                              <li id={`assistant-source-${index}-${itemIndex}`} key={item.id}>
+                                <p>
+                                  <strong>
+                                    [{item.label}] {item.title} — {item.section}
+                                  </strong>{" "}
+                                  <span className="tag">{EVIDENCE_KIND_LABEL[item.kind]}</span>
                                 </p>
-                              ))}
-                            </li>
-                          ))}
-                        </ol>
-                      </div>
-                    ) : (
-                      <div
-                        className="alert alert-warn"
-                        data-testid={`status-assistant-no-passage-${index + 1}`}
-                        role="status"
-                      >
-                        {EMPTY_RESULT}
-                      </div>
-                    )}
-                  </li>
-                ))}
+                                <p>{item.text}</p>
+                                <p className="assistant-steps">
+                                  {item.taxYear ? `Tax Year ${item.taxYear}` : "General"}
+                                  {item.effectiveFrom ? ` · Effective ${item.effectiveFrom}` : ""}
+                                  {item.asOf ? ` · Verified ${item.asOf}` : ""}
+                                </p>
+                                {item.url && item.url.startsWith("/") && (
+                                  <p>
+                                    <Link href={item.url}>Open full guide on this site</Link>
+                                  </p>
+                                )}
+                                {item.primarySources.map((source) => (
+                                  <p key={source.url}>
+                                    <External href={source.url}>{source.label}</External>
+                                  </p>
+                                ))}
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
             )}
+
             <form className="assistant-form" onSubmit={submit}>
               <label className="label" htmlFor="assistant-question">
                 Your question
               </label>
               <p className="hint" id="assistant-hint">
-                Do not type an SSN, ITIN, EIN, email, phone number, name or address.
+                Do not type an SSN, ITIN, EIN, email, phone number, name, or address.
               </p>
               <textarea
                 data-testid="input-assistant-question"
                 className="input"
                 id="assistant-question"
+                aria-describedby="assistant-hint"
                 rows={3}
                 maxLength={1500}
                 value={question}
+                disabled={isSubmitting}
                 onChange={(event) => setQuestion(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
-                    ask();
+                    void ask();
                   }
                 }}
               />
@@ -189,15 +322,16 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
                   data-testid="button-assistant-search"
                   type="submit"
                   className="btn"
-                  disabled={!question.trim()}
+                  disabled={!question.trim() || isSubmitting}
                 >
-                  Search published guides
+                  {isSubmitting ? "Checking rules & sources..." : "Ask the assistant"}
                 </button>
                 {!!history.length && (
                   <button
                     data-testid="button-assistant-clear"
                     type="button"
                     className="btn btn-outline"
+                    disabled={isSubmitting}
                     onClick={() => setHistory([])}
                   >
                     Clear conversation

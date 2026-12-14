@@ -1,0 +1,420 @@
+/**
+ * Provider-neutral, server-side LLM adapter following the shared adapter pattern
+ * (anthropic, openai, gemini, openai-compatible).
+ *
+ * Security boundaries:
+ * - Credentials and base URLs are read only from trusted server environment/secrets,
+ *   never from browser or API request payloads.
+ * - Outbound URLs are validated against an explicit host allowlist (SSRF protection).
+ * - The adapter has no tool access, no database access, and never logs prompts or keys.
+ */
+
+export const SUPPORTED_LLM_PROVIDERS = [
+  "anthropic",
+  "openai",
+  "gemini",
+  "openai-compatible",
+] as const;
+
+export type LlmProviderName = (typeof SUPPORTED_LLM_PROVIDERS)[number];
+
+export const DEFAULT_LLM_MODELS: Record<LlmProviderName, string> = {
+  anthropic: "claude-sonnet-5-5",
+  openai: "gpt-6.1-sol",
+  gemini: "gemini-4-neon",
+  "openai-compatible": "default",
+};
+
+const DEFAULT_BASE_URLS: Partial<Record<LlmProviderName, string>> = {
+  anthropic: "https://api.anthropic.com",
+  openai: "https://api.openai.com/v1",
+  gemini: "https://generativelanguage.googleapis.com",
+};
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+export interface LlmRequest {
+  system: string;
+  user: string;
+  maxOutputTokens?: number;
+  temperature?: number;
+}
+
+export interface LlmProvider {
+  readonly id: string;
+  readonly provider: LlmProviderName;
+  readonly model: string;
+  configured(): boolean;
+  generate(request: LlmRequest): Promise<string>;
+}
+
+export interface LlmProviderOptions {
+  model?: string;
+  apiKey?: string;
+  baseUrl?: string;
+  fetchFn?: typeof fetch;
+  allowedHosts?: readonly string[];
+}
+
+interface ProviderSpec {
+  keyName: string;
+  defaultBase?: string;
+  endpoint(base: string, model: string): string;
+  headers(key: string): Record<string, string>;
+  body(model: string, request: LlmRequest): unknown;
+  extractText(response: unknown): string;
+}
+
+function asString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function validateRequest(request: LlmRequest): void {
+  if (
+    !request ||
+    typeof request.system !== "string" ||
+    typeof request.user !== "string" ||
+    request.system.length === 0 ||
+    request.user.length === 0 ||
+    request.system.length > 100_000 ||
+    request.user.length > 500_000 ||
+    (request.maxOutputTokens !== undefined &&
+      (!Number.isInteger(request.maxOutputTokens) ||
+        request.maxOutputTokens < 1 ||
+        request.maxOutputTokens > 8192)) ||
+    (request.temperature !== undefined &&
+      (!Number.isFinite(request.temperature) ||
+        request.temperature < 0 ||
+        request.temperature > 2))
+  ) {
+    throw new Error("Invalid LLM request payload");
+  }
+}
+
+export function normalizeProviderBaseUrl(value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("Invalid LLM provider base URL");
+  }
+  if (
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    (url.protocol !== "https:" &&
+      !(url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname)))
+  ) {
+    throw new Error("LLM provider base URL must use HTTPS (or localhost for local models)");
+  }
+  return url.href.replace(/\/+$/, "");
+}
+
+function isBlockedPrivateIp(hostname: string): boolean {
+  if (LOCAL_HOSTS.has(hostname)) return false;
+  if (/^169\.254\./.test(hostname)) return true;
+  if (/^10\./.test(hostname)) return true;
+  if (/^192\.168\./.test(hostname)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(hostname)) return true;
+  if (/^0\./.test(hostname)) return true;
+  return false;
+}
+
+export function assertOutboundHostAllowed(
+  targetUrl: string,
+  allowedHosts: readonly string[],
+): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(targetUrl);
+  } catch {
+    throw new Error("Invalid outbound URL");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (isBlockedPrivateIp(host)) {
+    throw new Error(`Outbound host ${host} is blocked`);
+  }
+  const normalizedAllowlist = new Set(
+    allowedHosts.map((entry) => entry.trim().toLowerCase()).filter(Boolean),
+  );
+  if (!normalizedAllowlist.has(host)) {
+    throw new Error(`Outbound host ${host} is not in the approved provider allowlist`);
+  }
+}
+
+const PROVIDER_SPECS: Record<LlmProviderName, ProviderSpec> = {
+  anthropic: {
+    keyName: "ANTHROPIC_API_KEY",
+    defaultBase: DEFAULT_BASE_URLS.anthropic,
+    endpoint: (base) => `${base}/v1/messages`,
+    headers: (key) => ({
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+    }),
+    // Anthropic 5.5 models reject explicit temperature/top_p parameters.
+    body: (model, r) => ({
+      model,
+      max_tokens: r.maxOutputTokens ?? 1200,
+      system: r.system,
+      messages: [{ role: "user", content: r.user }],
+    }),
+    extractText: (response) =>
+      ((response as { content?: { type: string; text?: string }[] }).content ?? [])
+        .filter((part) => part.type === "text" && typeof part.text === "string")
+        .map((part) => part.text ?? "")
+        .join(""),
+  },
+  openai: {
+    keyName: "OPENAI_API_KEY",
+    defaultBase: DEFAULT_BASE_URLS.openai,
+    endpoint: (base) => `${base}/chat/completions`,
+    headers: (key) => ({ authorization: `Bearer ${key}` }),
+    body: (model, r) => ({
+      model,
+      temperature: r.temperature ?? 0,
+      max_completion_tokens: r.maxOutputTokens ?? 1200,
+      messages: [
+        { role: "system", content: r.system },
+        { role: "user", content: r.user },
+      ],
+    }),
+    extractText: (response) =>
+      asString(
+        (response as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]
+          ?.message?.content,
+      ),
+  },
+  gemini: {
+    keyName: "GEMINI_API_KEY",
+    defaultBase: DEFAULT_BASE_URLS.gemini,
+    endpoint: (base, model) =>
+      `${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    headers: (key) => ({ "x-goog-api-key": key }),
+    body: (_model, r) => ({
+      systemInstruction: { parts: [{ text: r.system }] },
+      contents: [{ role: "user", parts: [{ text: r.user }] }],
+      generationConfig: {
+        temperature: r.temperature ?? 0,
+        maxOutputTokens: r.maxOutputTokens ?? 1200,
+      },
+    }),
+    extractText: (response) =>
+      (
+        (
+          response as {
+            candidates?: { content?: { parts?: { text?: string }[] } }[];
+          }
+        ).candidates?.[0]?.content?.parts ?? []
+      )
+        .map((part) => part.text ?? "")
+        .join(""),
+  },
+  "openai-compatible": {
+    keyName: "OPENAI_COMPATIBLE_API_KEY",
+    endpoint: (base) => `${base}/chat/completions`,
+    headers: (key) => ({ authorization: `Bearer ${key}` }),
+    body: (model, r) => ({
+      model,
+      temperature: r.temperature ?? 0,
+      max_tokens: r.maxOutputTokens ?? 1200,
+      messages: [
+        { role: "system", content: r.system },
+        { role: "user", content: r.user },
+      ],
+    }),
+    extractText: (response) =>
+      asString(
+        (response as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]
+          ?.message?.content,
+      ),
+  },
+};
+
+class HostedLlmProvider implements LlmProvider {
+  readonly id: string;
+  readonly provider: LlmProviderName;
+  readonly model: string;
+  private readonly spec: ProviderSpec;
+
+  constructor(
+    name: LlmProviderName,
+    private readonly options: LlmProviderOptions,
+  ) {
+    this.provider = name;
+    this.spec = PROVIDER_SPECS[name];
+    this.model = options.model?.trim() || DEFAULT_LLM_MODELS[name];
+    this.id = `${name}:${this.model}`;
+  }
+
+  private resolveKey(): string | undefined {
+    const explicit = this.options.apiKey?.trim();
+    if (explicit) return explicit;
+    return process.env[this.spec.keyName]?.trim() || undefined;
+  }
+
+  private resolveBaseUrl(): string | undefined {
+    return this.options.baseUrl?.trim() || this.spec.defaultBase;
+  }
+
+  configured(): boolean {
+    return Boolean(this.resolveKey() && this.resolveBaseUrl());
+  }
+
+  async generate(request: LlmRequest): Promise<string> {
+    const apiKey = this.resolveKey();
+    if (!apiKey) {
+      throw new Error(`${this.spec.keyName} is not configured`);
+    }
+    const rawBase = this.resolveBaseUrl();
+    if (!rawBase) {
+      throw new Error(`Base URL is required for provider ${this.provider}`);
+    }
+    validateRequest(request);
+
+    const base = normalizeProviderBaseUrl(rawBase);
+    const url = this.spec.endpoint(base, this.model);
+    const defaultHosts = Object.values(DEFAULT_BASE_URLS)
+      .filter((entry): entry is string => Boolean(entry))
+      .map((entry) => new URL(entry).hostname);
+    const allowedHosts = [...defaultHosts, ...(this.options.allowedHosts ?? [])];
+    assertOutboundHostAllowed(url, allowedHosts);
+
+    const response = await (this.options.fetchFn ?? fetch)(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...this.spec.headers(apiKey),
+      },
+      body: JSON.stringify(this.spec.body(this.model, request)),
+      signal: AbortSignal.timeout(30_000),
+    });
+
+    if (!response.ok) {
+      throw new Error(`${this.provider} returned HTTP ${response.status}`);
+    }
+
+    const payload = await response.json();
+    const text = this.spec.extractText(payload).trim();
+    if (text.length > 1_000_000) {
+      throw new Error(`${this.provider} response exceeded the size limit`);
+    }
+    return text;
+  }
+}
+
+export function createLlmProvider(
+  name: LlmProviderName,
+  options: LlmProviderOptions = {},
+): LlmProvider {
+  return new HostedLlmProvider(name, options);
+}
+
+function parseAllowedHostsEnv(): string[] {
+  return (process.env["LLM_ALLOWED_HOSTS"] ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function isSupportedProviderName(value: string): value is LlmProviderName {
+  return (SUPPORTED_LLM_PROVIDERS as readonly string[]).includes(value);
+}
+
+/**
+ * Resolves the active server-side LLM provider from trusted environment configuration.
+ * Returns null when no provider credential is configured.
+ */
+export function resolveConfiguredLlmProvider(): LlmProvider | null {
+  const extraAllowedHosts = parseAllowedHostsEnv();
+  const explicitProvider = process.env["LLM_PROVIDER"]?.trim().toLowerCase();
+  const explicitModel = process.env["LLM_MODEL"]?.trim() || undefined;
+  const explicitBaseUrl = process.env["LLM_BASE_URL"]?.trim() || undefined;
+
+  if (explicitProvider) {
+    if (!isSupportedProviderName(explicitProvider)) {
+      return null;
+    }
+    const allowedHosts = [...extraAllowedHosts];
+    if (explicitProvider === "gemini" && !process.env["GEMINI_API_KEY"]?.trim()) {
+      const replitGeminiKey = process.env["AI_INTEGRATIONS_GEMINI_API_KEY"]?.trim();
+      const replitGeminiBase = process.env["AI_INTEGRATIONS_GEMINI_BASE_URL"]?.trim();
+      if (replitGeminiKey && replitGeminiBase) {
+        try {
+          allowedHosts.push(new URL(replitGeminiBase).hostname);
+        } catch {
+          return null;
+        }
+        const provider = createLlmProvider("gemini", {
+          model: explicitModel,
+          apiKey: replitGeminiKey,
+          baseUrl: replitGeminiBase,
+          allowedHosts,
+        });
+        return provider.configured() ? provider : null;
+      }
+    }
+    if (explicitBaseUrl) {
+      try {
+        allowedHosts.push(new URL(explicitBaseUrl).hostname);
+      } catch {
+        return null;
+      }
+    }
+    const provider = createLlmProvider(explicitProvider, {
+      model: explicitModel,
+      baseUrl: explicitBaseUrl,
+      allowedHosts,
+    });
+    return provider.configured() ? provider : null;
+  }
+
+  // Auto-detect from configured server-side credentials in deterministic order.
+  if (process.env["ANTHROPIC_API_KEY"]?.trim()) {
+    return createLlmProvider("anthropic", {
+      model: explicitModel,
+      allowedHosts: extraAllowedHosts,
+    });
+  }
+  if (process.env["OPENAI_API_KEY"]?.trim()) {
+    return createLlmProvider("openai", {
+      model: explicitModel,
+      allowedHosts: extraAllowedHosts,
+    });
+  }
+  if (process.env["GEMINI_API_KEY"]?.trim()) {
+    return createLlmProvider("gemini", {
+      model: explicitModel,
+      allowedHosts: extraAllowedHosts,
+    });
+  }
+  const replitGeminiKey = process.env["AI_INTEGRATIONS_GEMINI_API_KEY"]?.trim();
+  const replitGeminiBase = process.env["AI_INTEGRATIONS_GEMINI_BASE_URL"]?.trim();
+  if (replitGeminiKey && replitGeminiBase) {
+    try {
+      const host = new URL(replitGeminiBase).hostname;
+      return createLlmProvider("gemini", {
+        model: explicitModel,
+        apiKey: replitGeminiKey,
+        baseUrl: replitGeminiBase,
+        allowedHosts: [...extraAllowedHosts, host],
+      });
+    } catch {
+      return null;
+    }
+  }
+  if (process.env["OPENAI_COMPATIBLE_API_KEY"]?.trim() && explicitBaseUrl) {
+    try {
+      const host = new URL(explicitBaseUrl).hostname;
+      return createLlmProvider("openai-compatible", {
+        model: explicitModel,
+        baseUrl: explicitBaseUrl,
+        allowedHosts: [...extraAllowedHosts, host],
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
