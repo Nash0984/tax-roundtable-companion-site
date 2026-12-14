@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: assistant
+    description: Grounded tax and VITA assistant backed by rules, effective-dated parameters, and provider-neutral LLM adapters
 paths:
   /healthz:
     get:
@@ -24,6 +26,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /assistant/status:
+    get:
+      operationId: getAssistantStatus
+      tags: [assistant]
+      summary: Assistant provider and rules status
+      description: Returns whether a server-side LLM provider adapter is configured and summarizes connected rule and reference sources.
+      responses:
+        "200":
+          description: Current assistant status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantStatus"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /assistant/ask:
+    post:
+      operationId: askAssistant
+      tags: [assistant]
+      summary: Ask a grounded tax or VITA question
+      description: Retrieves dated tax parameters, shared rules (when configured), published guides, and verified corrections, then synthesizes and deterministically verifies an answer through the configured LLM provider adapter.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantQuestionInput"
+      responses:
+        "200":
+          description: Grounded assistant result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantAnswer"
+        "400":
+          description: Invalid question input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Question rejected because it appears to contain personal or taxpayer-identifying details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +91,172 @@ components:
           type: string
       required:
         - status
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+    AssistantStatus:
+      type: object
+      required:
+        - providerConfigured
+        - provider
+        - model
+        - supportedProviders
+        - rulesApiConnected
+        - rulesSource
+        - activeTaxYear
+        - publishedGuidesCount
+        - verifiedCorrectionsCount
+        - taxParametersCount
+      properties:
+        providerConfigured:
+          type: boolean
+        provider:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
+        supportedProviders:
+          type: array
+          items:
+            type: string
+        rulesApiConnected:
+          type: boolean
+        rulesSource:
+          type: string
+        activeTaxYear:
+          type: integer
+        publishedGuidesCount:
+          type: integer
+        verifiedCorrectionsCount:
+          type: integer
+        taxParametersCount:
+          type: integer
+    AssistantQuestionInput:
+      type: object
+      required:
+        - question
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 1500
+        taxYear:
+          type: integer
+          minimum: 2020
+          maximum: 2035
+    AssistantPrimarySource:
+      type: object
+      required:
+        - label
+        - url
+      properties:
+        label:
+          type: string
+        url:
+          type: string
+    AssistantEvidenceItem:
+      type: object
+      required:
+        - label
+        - id
+        - kind
+        - title
+        - section
+        - text
+        - url
+        - taxYear
+        - effectiveFrom
+        - asOf
+        - primarySources
+      properties:
+        label:
+          type: string
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [tax_parameter, shared_rule, guide, correction]
+        title:
+          type: string
+        section:
+          type: string
+        text:
+          type: string
+        url:
+          type: ["string", "null"]
+        taxYear:
+          type: ["integer", "null"]
+        effectiveFrom:
+          type: ["string", "null"]
+        asOf:
+          type: string
+        primarySources:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantPrimarySource"
+    AssistantVerification:
+      type: object
+      required:
+        - passed
+        - checkedFigures
+        - unverifiedFigures
+        - unknownCitations
+        - failedQuotes
+        - citationCount
+      properties:
+        passed:
+          type: boolean
+        checkedFigures:
+          type: array
+          items:
+            type: string
+        unverifiedFigures:
+          type: array
+          items:
+            type: string
+        unknownCitations:
+          type: array
+          items:
+            type: string
+        failedQuotes:
+          type: array
+          items:
+            type: string
+        citationCount:
+          type: integer
+    AssistantAnswer:
+      type: object
+      required:
+        - status
+        - answer
+        - providerId
+        - message
+        - verification
+        - evidence
+      properties:
+        status:
+          type: string
+          enum:
+            - verified_answer
+            - provider_not_configured
+            - verification_failed
+            - no_matching_evidence
+            - provider_error
+        answer:
+          type: ["string", "null"]
+        providerId:
+          type: ["string", "null"]
+        message:
+          type: string
+        verification:
+          $ref: "#/components/schemas/AssistantVerification"
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantEvidenceItem"
 

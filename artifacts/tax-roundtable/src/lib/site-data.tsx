@@ -156,6 +156,70 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
+export interface AssistantStatusData {
+  providerConfigured: boolean;
+  provider: string | null;
+  model: string | null;
+  supportedProviders: string[];
+  rulesApiConnected: boolean;
+  rulesSource: string;
+  activeTaxYear: number;
+  publishedGuidesCount: number;
+  verifiedCorrectionsCount: number;
+  taxParametersCount: number;
+}
+
+export interface AssistantEvidenceItemData {
+  label: string;
+  id: string;
+  kind: "tax_parameter" | "shared_rule" | "guide" | "correction";
+  title: string;
+  section: string;
+  text: string;
+  url: string | null;
+  taxYear: number | null;
+  effectiveFrom: string | null;
+  asOf: string;
+  primarySources: { label: string; url: string }[];
+}
+
+export interface AssistantVerificationData {
+  passed: boolean;
+  checkedFigures: string[];
+  unverifiedFigures: string[];
+  unknownCitations: string[];
+  failedQuotes: string[];
+  citationCount: number;
+}
+
+export interface AssistantAnswerData {
+  status:
+    | "verified_answer"
+    | "provider_not_configured"
+    | "verification_failed"
+    | "no_matching_evidence"
+    | "provider_error";
+  answer: string | null;
+  providerId: string | null;
+  message: string;
+  verification: AssistantVerificationData;
+  evidence: AssistantEvidenceItemData[];
+}
+
+export async function fetchAssistantStatus(): Promise<AssistantStatusData> {
+  return fetchJson("api/assistant/status");
+}
+
+export async function askGroundedAssistant(payload: {
+  question: string;
+  taxYear?: number;
+}): Promise<AssistantAnswerData> {
+  return fetchJson("api/assistant/ask", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function submitGuideHelpful(
   slug: string,
   helpful: boolean,
