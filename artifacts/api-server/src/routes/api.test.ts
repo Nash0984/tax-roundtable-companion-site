@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import http from "node:http";
+import http, { type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Server } from "node:http";
 import { after, afterEach, before, describe, it, mock } from "node:test";
 import express from "express";
 import { closeNeonPool, getNeonPool } from "@workspace/db/neon";
@@ -512,8 +511,9 @@ describe("API server endpoints", () => {
       ]) {
         const res = await fetch(`${baseUrl}/api/parameters${query}`);
         assert.equal(res.status, 400, `Expected 400 for query ${query}`);
-        const body = (await res.json()) as { error: string; details: unknown };
+        const body = (await res.json()) as { error: string; code: string; details: unknown };
         assert.equal(body.error, "Invalid query parameters");
+        assert.equal(body.code, "INVALID_QUERY_PARAMETERS");
         assert.ok(body.details);
       }
 
@@ -577,8 +577,9 @@ describe("API server endpoints", () => {
           body: JSON.stringify({ helpful: true }),
         });
         assert.equal(slugRes.status, 400, `Expected 400 for slug ${slug}`);
-        const body = (await slugRes.json()) as { error: string };
+        const body = (await slugRes.json()) as { error: string; code: string };
         assert.equal(body.error, "Invalid guide slug.");
+        assert.equal(body.code, "INVALID_GUIDE_SLUG");
       }
 
       for (const payload of [
@@ -598,8 +599,9 @@ describe("API server endpoints", () => {
           body: JSON.stringify(payload),
         });
         assert.equal(res.status, 400, `Expected 400 for payload ${JSON.stringify(payload)}`);
-        const body = (await res.json()) as { error: string };
+        const body = (await res.json()) as { error: string; code: string };
         assert.equal(body.error, "Request body must include { helpful: boolean }.");
+        assert.equal(body.code, "INVALID_REQUEST_BODY");
       }
 
       assert.equal(recorded.length, 0);
@@ -614,7 +616,8 @@ describe("API server endpoints", () => {
         body: JSON.stringify({ helpful: true }),
       });
       assert.equal(res.status, 404);
-      const body = (await res.json()) as { error: string };
+      const body = (await res.json()) as { error: string; code: string };
+      assert.equal(body.code, "GUIDE_NOT_FOUND");
       assert.match(body.error, /not found/i);
     });
 
@@ -705,8 +708,9 @@ describe("API server endpoints", () => {
           body: JSON.stringify(payload),
         });
         assert.equal(res.status, 400, `Expected 400 for payload ${JSON.stringify(payload)}`);
-        const body = (await res.json()) as { error: string; details: unknown };
+        const body = (await res.json()) as { error: string; code: string; details: unknown };
         assert.match(body.error, /https:\/\//);
+        assert.equal(body.code, "INVALID_ERRATA_REPORT");
         assert.ok(body.details);
       }
 
