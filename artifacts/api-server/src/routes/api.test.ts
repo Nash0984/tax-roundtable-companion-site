@@ -491,13 +491,23 @@ describe("API server endpoints", () => {
   });
 
   describe("GET /api/parameters", () => {
-    it("rejects invalid query parameters with 400", async () => {
+    it("rejects out-of-range, non-numeric, and invalid query parameters with 400 without querying the database", async () => {
+      const recorded = stubNeonQueries(async () => ({ rows: [] }));
+
       for (const query of [
         "?tax_year=1999",
         "?tax_year=2101",
+        "?tax_year=0",
+        "?tax_year=-2026",
+        "?tax_year=2025.5",
         "?tax_year=not-a-year",
+        "?tax_year=2026abc",
+        "?tax_year=NaN",
+        "?tax_year=Infinity",
+        "?tax_year=",
         "?jurisdiction=",
         `?jurisdiction=${"a".repeat(33)}`,
+        "?parameter_key=",
         `?parameter_key=${"k".repeat(121)}`,
       ]) {
         const res = await fetch(`${baseUrl}/api/parameters${query}`);
@@ -506,6 +516,8 @@ describe("API server endpoints", () => {
         assert.equal(body.error, "Invalid query parameters");
         assert.ok(body.details);
       }
+
+      assert.equal(recorded.length, 0);
     });
 
     it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
@@ -555,22 +567,42 @@ describe("API server endpoints", () => {
   });
 
   describe("POST /api/guides/:slug/helpful", () => {
-    it("rejects overly long slugs and invalid request bodies with 400", async () => {
-      const longSlugRes = await fetch(`${baseUrl}/api/guides/${"a".repeat(161)}/helpful`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ helpful: true }),
-      });
-      assert.equal(longSlugRes.status, 400);
+    it("rejects invalid slugs and non-boolean helpful payloads with 400 without querying the database", async () => {
+      const recorded = stubNeonQueries(async () => ({ rows: [], rowCount: 0 }));
 
-      for (const payload of [{}, { helpful: "yes" }, { helpful: 1 }]) {
+      for (const slug of ["%20%20%20", "a".repeat(161)]) {
+        const slugRes = await fetch(`${baseUrl}/api/guides/${slug}/helpful`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ helpful: true }),
+        });
+        assert.equal(slugRes.status, 400, `Expected 400 for slug ${slug}`);
+        const body = (await slugRes.json()) as { error: string };
+        assert.equal(body.error, "Invalid guide slug.");
+      }
+
+      for (const payload of [
+        {},
+        { helpful: "yes" },
+        { helpful: "true" },
+        { helpful: "false" },
+        { helpful: 1 },
+        { helpful: 0 },
+        { helpful: null },
+        { helpful: [] },
+        { helpful: {} },
+      ]) {
         const res = await fetch(`${baseUrl}/api/guides/qualifying-relative/helpful`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(payload),
         });
-        assert.equal(res.status, 400);
+        assert.equal(res.status, 400, `Expected 400 for payload ${JSON.stringify(payload)}`);
+        const body = (await res.json()) as { error: string };
+        assert.equal(body.error, "Request body must include { helpful: boolean }.");
       }
+
+      assert.equal(recorded.length, 0);
     });
 
     it("returns 404 when no published guide matches the slug", async () => {
@@ -625,14 +657,39 @@ describe("API server endpoints", () => {
   });
 
   describe("POST /api/errata/reports", () => {
-    it("rejects invalid fields and non-HTTPS primary source URLs with 400", async () => {
+    it("rejects invalid fields and non-HTTPS primary source URLs with 400 without querying the database", async () => {
+      const recorded = stubNeonQueries(async () => ({ rows: [], rowCount: 0 }));
+
       const invalidPayloads = [
         { publication: "P", whatIsWrong: "Too short publication name" },
+        { publication: "P".repeat(121), whatIsWrong: "Publication name exceeds max length" },
+        { publication: "Pub 4012", page: "1".repeat(41), whatIsWrong: "Page value exceeds max length" },
         { publication: "Pub 4012", whatIsWrong: "bad" },
+        { publication: "Pub 4012", whatIsWrong: "x".repeat(1501) },
         {
           publication: "Pub 4012",
           whatIsWrong: "Wrong figure on page C-5",
           primarySourceUrl: "http://www.irs.gov/pub/irs-pdf/p4012.pdf",
+        },
+        {
+          publication: "Pub 4012",
+          whatIsWrong: "Wrong figure on page C-5",
+          primarySourceUrl: "ftp://ftp.irs.gov/pub/p4012.pdf",
+        },
+        {
+          publication: "Pub 4012",
+          whatIsWrong: "Wrong figure on page C-5",
+          primarySourceUrl: "javascript:alert(1)",
+        },
+        {
+          publication: "Pub 4012",
+          whatIsWrong: "Wrong figure on page C-5",
+          primarySourceUrl: "data:text/html,test",
+        },
+        {
+          publication: "Pub 4012",
+          whatIsWrong: "Wrong figure on page C-5",
+          primarySourceUrl: "file:///etc/passwd",
         },
         {
           publication: "Pub 4012",
@@ -647,16 +704,36 @@ describe("API server endpoints", () => {
           headers: { "content-type": "application/json" },
           body: JSON.stringify(payload),
         });
-        assert.equal(res.status, 400);
+        assert.equal(res.status, 400, `Expected 400 for payload ${JSON.stringify(payload)}`);
+        const body = (await res.json()) as { error: string; details: unknown };
+        assert.match(body.error, /https:\/\//);
+        assert.ok(body.details);
       }
+
+      assert.equal(recorded.length, 0);
     });
 
-    it("blocks personal details with 400 PII_BLOCKED", async () => {
+    it("blocks SSNs, ITINs, EINs, emails, and phone numbers in any field with 400 PII_BLOCKED", async () => {
+      const recorded = stubNeonQueries(async () => ({ rows: [], rowCount: 0 }));
+
       const piiPayloads = [
-        { publication: "Pub 4012", whatIsWrong: "Taxpayer 123-45-6789 hit an error on C-5" },
-        { publication: "Pub 4012", whatIsWrong: "Employer 12-3456789 has wrong line reference" },
+        { publication: "Pub 4012", whatIsWrong: "Taxpayer SSN 123-45-6789 hit an error on C-5" },
+        { publication: "Pub 4012", whatIsWrong: "Spaced SSN 123 45 6789 appeared in example" },
+        { publication: "Pub 4012", whatIsWrong: "Taxpayer ITIN 900-70-1234 rejected on Form 1040" },
+        { publication: "Pub 4012", whatIsWrong: "Spaced ITIN 900 70 1234 on worksheet" },
+        { publication: "Pub 4012", whatIsWrong: "Employer EIN 12-3456789 has wrong line reference" },
         { publication: "Pub 4012", whatIsWrong: "Contact jane.doe@example.com for details" },
         { publication: "Pub 4012", whatIsWrong: "Call 555-123-4567 about page C-5" },
+        { publication: "Pub 4012", whatIsWrong: "Call (555) 123-4567 about page C-5" },
+        { publication: "Pub 4012", whatIsWrong: "Call 555.123.4567 about page C-5" },
+        { publication: "Pub 4012", whatIsWrong: "Call +1-555-123-4567 about page C-5" },
+        { publication: "Pub 4012 (900-70-1234)", whatIsWrong: "Wrong figure on page C-5" },
+        { publication: "Pub 4012", page: "123-45-6789", whatIsWrong: "Wrong figure on page C-5" },
+        {
+          publication: "Pub 4012",
+          whatIsWrong: "Wrong figure on page C-5",
+          primarySourceUrl: "https://www.irs.gov/pub/irs-pdf/p4012.pdf?contact=jane.doe@example.com",
+        },
       ];
 
       for (const payload of piiPayloads) {
@@ -665,10 +742,13 @@ describe("API server endpoints", () => {
           headers: { "content-type": "application/json" },
           body: JSON.stringify(payload),
         });
-        assert.equal(res.status, 400);
-        const body = (await res.json()) as { code: string };
+        assert.equal(res.status, 400, `Expected 400 PII_BLOCKED for payload ${JSON.stringify(payload)}`);
+        const body = (await res.json()) as { code: string; error: string };
         assert.equal(body.code, "PII_BLOCKED");
+        assert.match(body.error, /SSN, ITIN, EIN/);
       }
+
+      assert.equal(recorded.length, 0);
     });
 
     it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
