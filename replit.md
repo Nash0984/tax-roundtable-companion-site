@@ -7,6 +7,7 @@ A live, Neon PostgreSQL-backed reference site for VITA and TCE volunteers, with 
 - `pnpm --filter @workspace/api-server run dev` — run the Express API server (port 8080 via workflow `artifacts/api-server: API Server`)
 - `pnpm --filter @workspace/tax-roundtable run dev` — run the Vite React web app (port 20756 via workflow `artifacts/tax-roundtable: web`)
 - `pnpm run typecheck` — full typecheck across all packages
+- `pnpm run audit:deps` — check installed packages for high- or critical-severity vulnerabilities
 - `pnpm run validate:gitbook` — validate `gitbook-docs.yaml` against the official GitBook Draft 2020-12 JSON Schema, content directories, OpenAPI specs, and site structure rules
 - `pnpm --filter @workspace/scripts run test` — run script unit tests (`node:test`)
 - `pnpm --filter @workspace/tax-roundtable run test` — run unit tests (`node:test`)

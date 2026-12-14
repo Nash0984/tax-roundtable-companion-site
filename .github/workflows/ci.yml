@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Validate GitBook, typecheck, tests, and production builds
+    name: Audit dependencies, validate GitBook, typecheck, tests, and production builds
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -34,6 +34,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Audit dependencies for high-severity vulnerabilities
+        run: pnpm run audit:deps
 
       - name: Validate GitBook documentation
         run: pnpm run validate:gitbook
