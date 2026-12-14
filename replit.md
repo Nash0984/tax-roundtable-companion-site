@@ -10,7 +10,7 @@ A live, Neon PostgreSQL-backed reference site for VITA and TCE volunteers, with 
 - `pnpm run validate:gitbook` — validate `gitbook-docs.yaml` against the official GitBook Draft 2020-12 JSON Schema, content directories, OpenAPI specs, and site structure rules
 - `pnpm --filter @workspace/scripts run test` — run script unit tests (`node:test`)
 - `pnpm --filter @workspace/tax-roundtable run test` — run unit tests (`node:test`)
-- `PORT=20756 BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build` — production build for the web app
+- `BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build` — production build for the web app
 
 ## Stack & Database
 
@@ -39,5 +39,5 @@ A live, Neon PostgreSQL-backed reference site for VITA and TCE volunteers, with 
 
 ## Gotchas
 
-- Always pass `PORT` and `BASE_PATH` when running `vite build` from the shell (managed workflows inject them automatically).
+- Pass `BASE_PATH` when running `vite build` from the shell; `PORT` is only required when starting `vite dev` or `vite preview` (managed workflows inject both automatically).
 - Do not edit `.migration-backup/` or push Replit monorepo commits onto the Vercel production `main` branch.

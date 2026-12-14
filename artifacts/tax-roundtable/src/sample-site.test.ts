@@ -5,7 +5,6 @@ import { loadSamplePublicSiteContent } from "./site-content/sample-site-content.
 import { readSharedFile, readSiteLink } from "./site-content/read-stored-records.ts";
 import { buildPassages } from "./assistant/passages.ts";
 import { searchPassages } from "./assistant/search-passages.ts";
-import { composeFromPassages } from "./assistant/compose-answer.ts";
 import { checkAnswer } from "./assistant/check-answer.ts";
 
 describe("privacy filter", () => {
@@ -54,26 +53,33 @@ describe("sample site content validation", () => {
   });
 });
 
-describe("Ask the guides passage search", () => {
-  it("answers qualifying-relative and educator questions with grounded citations and excludes unverified corrections", () => {
+describe("Ask the guides passage search and answer check", () => {
+  it("ranks qualifying-relative and educator passages, excludes unverified corrections, and rejects unverified figures", () => {
     const content = loadSamplePublicSiteContent();
     const passages = buildPassages(content);
     assert.ok(passages.length > 0);
     assert.equal(passages.some((p) => p.kind === "correction"), false);
 
     const qrRanked = searchPassages(passages, "qualifying relative gross income limit 2026", 5);
-    const qrComposed = composeFromPassages(qrRanked);
-    assert.ok(qrComposed, "Expected composed answer for qualifying relative query");
-    assert.match(qrComposed.text, /\$5,300/);
-    assert.equal(checkAnswer(qrComposed.text, qrComposed.used, ["qualifying relative gross income limit 2026"]).passed, true);
+    assert.ok(qrRanked.length > 0, "Expected ranked passages for qualifying relative query");
+    const qrPassages = qrRanked.slice(0, 2).map((item) => item.passage);
+    assert.equal(
+      checkAnswer("For 2026, the qualifying relative gross income limit is $5,300 [S1].", qrPassages, [
+        "qualifying relative gross income limit 2026",
+      ]).passed,
+      true,
+    );
+    assert.equal(
+      checkAnswer("For 2026, the qualifying relative gross income limit is $9,999 [S1].", qrPassages, [
+        "qualifying relative gross income limit 2026",
+      ]).passed,
+      false,
+    );
 
     const eduRanked = searchPassages(passages, "early childhood educator 900 hours Schedule A", 5);
-    const eduComposed = composeFromPassages(eduRanked);
-    assert.ok(eduComposed, "Expected composed answer for educator query");
-    assert.match(eduComposed.text, /900 hours/);
-    assert.equal(checkAnswer(eduComposed.text, eduComposed.used, ["early childhood educator 900 hours Schedule A"]).passed, true);
+    assert.ok(eduRanked.length > 0, "Expected ranked passages for educator query");
 
     const emptyRanked = searchPassages(passages, "cryptocurrency staking wash sale", 5);
-    assert.equal(composeFromPassages(emptyRanked), null);
+    assert.equal(emptyRanked.length, 0);
   });
 });

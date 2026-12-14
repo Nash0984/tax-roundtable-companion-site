@@ -1,14 +1,20 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { after, before, describe, it } from "node:test";
+import type { Server } from "node:http";
+import { after, afterEach, before, describe, it, mock } from "node:test";
 import express from "express";
+import { closeNeonPool, getNeonPool } from "@workspace/db/neon";
+import {
+  AskAssistantResponse,
+  GetAssistantStatusResponse,
+} from "@workspace/api-zod";
 import app from "../app";
 import { apiNotFoundHandler, errorHandler } from "../middlewares/error-handler";
 
 async function startServer(
   handler: express.Express,
-): Promise<{ server: http.Server; baseUrl: string }> {
+): Promise<{ server: Server; baseUrl: string }> {
   const server = http.createServer(handler);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -18,15 +24,861 @@ async function startServer(
   return { server, baseUrl: `http://127.0.0.1:${address.port}` };
 }
 
-async function stopServer(server: http.Server | undefined): Promise<void> {
+async function stopServer(server: Server | undefined): Promise<void> {
   if (!server) return;
   await new Promise<void>((resolve, reject) => {
     server.close((err) => (err ? reject(err) : resolve()));
   });
 }
 
+const TEST_NEON_URL = "postgresql://test:test@127.0.0.1:5432/tax_roundtable_test";
+
+const LLM_ENV_KEYS = [
+  "LLM_PROVIDER",
+  "LLM_MODEL",
+  "LLM_BASE_URL",
+  "LLM_ALLOWED_HOSTS",
+  "ANTHROPIC_API_KEY",
+  "OPENAI_API_KEY",
+  "GEMINI_API_KEY",
+  "AI_INTEGRATIONS_GEMINI_API_KEY",
+  "AI_INTEGRATIONS_GEMINI_BASE_URL",
+  "OPENAI_COMPATIBLE_API_KEY",
+  "RULES_API_BASE_URL",
+  "RULES_API_ALLOWED_HOSTS",
+] as const;
+
+type QueryResult = { rows: Record<string, unknown>[]; rowCount?: number };
+type QueryStub = (sql: string, values?: unknown[]) => Promise<QueryResult> | QueryResult;
+
+function stubNeonQueries(handler: QueryStub) {
+  process.env.NEON_DATABASE_URL = TEST_NEON_URL;
+  const pool = getNeonPool();
+  const recorded: { sql: string; values?: unknown[] }[] = [];
+
+  mock.method(pool, "query", async (sql: unknown, values?: unknown[]) => {
+    const queryText = typeof sql === "string" ? sql : String(sql);
+    recorded.push({ sql: queryText, values });
+    const result = await handler(queryText, values);
+    return {
+      rows: result.rows,
+      rowCount: result.rowCount ?? result.rows.length,
+    };
+  });
+
+  return recorded;
+}
+
+describe("API server endpoints", () => {
+  let server: Server;
+  let baseUrl: string;
+  const savedEnv = new Map<string, string | undefined>();
+
+  before(async () => {
+    savedEnv.set("NEON_DATABASE_URL", process.env.NEON_DATABASE_URL);
+    for (const key of LLM_ENV_KEYS) {
+      savedEnv.set(key, process.env[key]);
+      delete process.env[key];
+    }
+    await closeNeonPool();
+    delete process.env.NEON_DATABASE_URL;
+
+    await new Promise<void>((resolve, reject) => {
+      server = app.listen(0, "127.0.0.1", (err?: Error) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+        resolve();
+      });
+    });
+
+    const address = server.address() as AddressInfo;
+    baseUrl = `http://127.0.0.1:${address.port}`;
+  });
+
+  afterEach(async () => {
+    mock.restoreAll();
+    await closeNeonPool();
+    delete process.env.NEON_DATABASE_URL;
+    for (const key of LLM_ENV_KEYS) {
+      delete process.env[key];
+    }
+  });
+
+  after(async () => {
+    await new Promise<void>((resolve, reject) => {
+      server.close((err) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+        resolve();
+      });
+    });
+    await closeNeonPool();
+
+    for (const [key, value] of savedEnv.entries()) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+  });
+
+  describe("middleware, headers, and error handling", () => {
+    it("sets security headers and removes x-powered-by", async () => {
+      const res = await fetch(`${baseUrl}/api/healthz`);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get("x-powered-by"), null);
+      assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+      assert.equal(res.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+      assert.equal(res.headers.get("x-frame-options"), "SAMEORIGIN");
+    });
+
+    it("returns 404 for unknown API routes", async () => {
+      const res = await fetch(`${baseUrl}/api/does-not-exist`);
+      assert.equal(res.status, 404);
+    });
+
+    it("returns 400 for malformed JSON request bodies", async () => {
+      const res = await fetch(`${baseUrl}/api/errata/reports`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{bad json",
+      });
+      assert.equal(res.status, 400);
+    });
+
+    it("returns 413 for JSON payloads exceeding the 64kb body limit", async () => {
+      const oversized = JSON.stringify({ question: "a".repeat(70_000) });
+      const res = await fetch(`${baseUrl}/api/assistant/ask`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: oversized,
+      });
+      assert.equal(res.status, 413);
+    });
+  });
+
+  describe("GET /api/healthz", () => {
+    it("reports unconfigured when NEON_DATABASE_URL is not set", async () => {
+      const res = await fetch(`${baseUrl}/api/healthz`);
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { status: "ok", database: "unconfigured" });
+    });
+
+    it("reports connected when the database ping succeeds", async () => {
+      const recorded = stubNeonQueries(async () => ({ rows: [{ "?column?": 1 }] }));
+
+      const res = await fetch(`${baseUrl}/api/healthz`);
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { status: "ok", database: "connected" });
+      assert.equal(recorded[0]?.sql, "SELECT 1");
+    });
+
+    it("returns 503 degraded when the database ping fails", async () => {
+      stubNeonQueries(async () => {
+        throw new Error("connection refused");
+      });
+
+      const res = await fetch(`${baseUrl}/api/healthz`);
+      assert.equal(res.status, 503);
+      assert.deepEqual(await res.json(), { status: "degraded", database: "error" });
+    });
+  });
+
+  describe("GET /api/site/bootstrap", () => {
+    it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
+      const res = await fetch(`${baseUrl}/api/site/bootstrap`);
+      assert.equal(res.status, 503);
+      const body = (await res.json()) as { code: string; error: string };
+      assert.equal(body.code, "DB_NOT_CONFIGURED");
+    });
+
+    it("returns 500 DB_ERROR when a database query throws", async () => {
+      stubNeonQueries(async () => {
+        throw new Error("unexpected query failure");
+      });
+
+      const res = await fetch(`${baseUrl}/api/site/bootstrap`);
+      assert.equal(res.status, 500);
+      const body = (await res.json()) as { code: string; error: string };
+      assert.equal(body.code, "DB_ERROR");
+    });
+
+    it("returns resolved guides, corrections, prompts, and metadata", async () => {
+      stubNeonQueries(async (sql) => {
+        if (sql.includes("AS content_as_of")) {
+          return { rows: [{ content_as_of: "2026-02-05" }] };
+        }
+        if (sql.includes("FROM tax_seasons")) {
+          return {
+            rows: [
+              {
+                tax_year: 2026,
+                filing_season_year: 2027,
+                is_active: true,
+                season_opens_on: "2027-01-26",
+                filing_deadline_on: "2027-04-15",
+                annual_review_on: "2026-11-15",
+                notes: "Current filing season",
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM topic_areas")) {
+          return {
+            rows: [{ id: "dependents", name: "Dependents", description: "Dependent rules", sort_order: 1 }],
+          };
+        }
+        if (sql.includes("FROM starter_sets")) {
+          return { rows: [{ id: "new-preparer", label: "New preparer", sort_order: 1 }] };
+        }
+        if (sql.includes("FROM tax_parameters")) {
+          return {
+            rows: [
+              {
+                id: "qr-2026",
+                parameter_key: "qr_gross_income_limit",
+                label: "Qualifying relative gross income limit",
+                jurisdiction: "federal",
+                tax_year: 2026,
+                effective_from: "2026-01-01",
+                effective_to: null,
+                value_type: "currency",
+                value_numeric: 5300,
+                value_text: "$5,300",
+                unit: "USD",
+                authority_citation: "Rev. Proc. 2025-32",
+                authority_url: "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf",
+                status: "active",
+                verified_on: "2026-02-01",
+                notes: "",
+              },
+              {
+                id: "qr-2025",
+                parameter_key: "qr_gross_income_limit",
+                label: "Qualifying relative gross income limit",
+                jurisdiction: "federal",
+                tax_year: 2025,
+                effective_from: "2025-01-01",
+                effective_to: "2025-12-31",
+                value_type: "currency",
+                value_numeric: 5200,
+                value_text: "$5,200",
+                unit: "USD",
+                authority_citation: "Rev. Proc. 2024-40",
+                authority_url: "https://www.irs.gov/pub/irs-drop/rp-24-40.pdf",
+                status: "active",
+                verified_on: "2025-01-15",
+                notes: "",
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM publications")) {
+          return {
+            rows: [
+              {
+                id: "pub-4012",
+                pub_code: "Pub 4012",
+                title: "VITA/TCE Volunteer Resource Guide",
+                tax_year: 2026,
+                revision_label: "Rev. 10-2026",
+                published_on: "2026-10-01",
+                tag: "Core",
+                is_current: true,
+                official_url: "https://www.irs.gov/pub/irs-pdf/p4012.pdf",
+                note: "Primary reference",
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM guides")) {
+          return {
+            rows: [
+              {
+                slug: "qualifying-relative",
+                title: "Qualifying Relative ({{guide_tax_year}})",
+                topic_area: "Dependents",
+                tax_year: 2026,
+                status: "published",
+                summary: "Limit is {{param:qr_gross_income_limit}} (prior {{prior_tax_year}}: {{param:qr_gross_income_limit@prior}}).",
+                short_answer: "Active year {{active_tax_year}} limit: {{param:qr_gross_income_limit@2026}}.",
+                scope: "In scope",
+                source_line: "Rev. Proc. 2025-32",
+                at_your_site: "Check income first",
+                options_heading: null,
+                options: [],
+                sections: [],
+                sources: [],
+                references_list: ["Pub 4012"],
+                starter_sets: ["new-preparer"],
+                keywords: ["dependent"],
+                last_reviewed_on: "2026-02-01",
+                next_review_on: "2026-11-15",
+                review_trigger: "Annual inflation update",
+                review_due: false,
+                source_changed_urls: [],
+                helpful_yes: 4,
+                helpful_no: 1,
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM pub_corrections")) {
+          return {
+            rows: [
+              {
+                id: "corr-1",
+                publication_id: "pub-4012",
+                publication_label: "Pub 4012",
+                tax_year: 2026,
+                page: "C-5",
+                also_affects: "",
+                what_is_wrong: "Shows {{param:qr_gross_income_limit@2025}} instead of {{param:qr_gross_income_limit}}.",
+                what_to_do_instead: "Use {{param:qr_gross_income_limit}}.",
+                related_guide_slug: "qualifying-relative",
+                status: "Verified",
+                show_on_site: true,
+                verified_on: "2026-02-05",
+                primary_sources: [],
+                reported_by: "Coordinator",
+                reported_on: "2026-02-04",
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM site_links")) {
+          return { rows: [] };
+        }
+        if (sql.includes("FROM site_prompts")) {
+          return {
+            rows: [
+              {
+                id: "prompt-1",
+                placement: "home",
+                label: "Check {{active_tax_year}} limit ({{param:qr_gross_income_limit}})",
+                href: "/guides/qualifying-relative/",
+                icon_name: "book",
+                sort_order: 1,
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM site_settings")) {
+          return { rows: [{ setting_key: "site_title", value_text: "Free Tax Prep Roundtable" }] };
+        }
+        if (sql.includes("FROM sync_state")) {
+          return {
+            rows: [
+              {
+                source_key: "errata_sheet",
+                source_type: "sheet_sync",
+                last_attempt_at: "2026-02-05T12:00:00.000Z",
+                last_success_at: "2026-02-05T12:00:00.000Z",
+                last_status: "ok",
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      });
+
+      const res = await fetch(`${baseUrl}/api/site/bootstrap`);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as {
+        source: string;
+        activeTaxYear: number;
+        contentAsOf: string;
+        guides: { title: string; summary: string; shortAnswer: string; helpful: { yes: number; no: number } }[];
+        corrections: { whatIsWrong: string; whatToDoInstead: string }[];
+        prompts: { label: string }[];
+        correctionsSync: { lastAttemptSucceeded: boolean };
+        settings: Record<string, string>;
+      };
+
+      assert.equal(body.source, "neon");
+      assert.equal(body.activeTaxYear, 2026);
+      assert.equal(body.contentAsOf, "2026-02-05");
+      assert.equal(body.guides[0]?.title, "Qualifying Relative (2026)");
+      assert.equal(body.guides[0]?.summary, "Limit is $5,300 (prior 2025: $5,200).");
+      assert.equal(body.guides[0]?.shortAnswer, "Active year 2026 limit: $5,300.");
+      assert.deepEqual(body.guides[0]?.helpful, { yes: 4, no: 1 });
+      assert.equal(body.corrections[0]?.whatIsWrong, "Shows $5,200 instead of $5,300.");
+      assert.equal(body.corrections[0]?.whatToDoInstead, "Use $5,300.");
+      assert.equal(body.prompts[0]?.label, "Check 2026 limit ($5,300)");
+      assert.equal(body.correctionsSync.lastAttemptSucceeded, true);
+      assert.equal(body.settings.site_title, "Free Tax Prep Roundtable");
+    });
+  });
+
+  describe("GET /api/site/moderator", () => {
+    it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
+      const res = await fetch(`${baseUrl}/api/site/moderator`);
+      assert.equal(res.status, 503);
+      const body = (await res.json()) as { code: string };
+      assert.equal(body.code, "DB_NOT_CONFIGURED");
+    });
+
+    it("separates published guides, drafts, and guides needing review", async () => {
+      stubNeonQueries(async (sql) => {
+        if (sql.includes("FROM guides")) {
+          return {
+            rows: [
+              {
+                slug: "up-to-date",
+                title: "Up to date",
+                topic_area: "Filing",
+                tax_year: 2026,
+                status: "published",
+                review_due: false,
+                source_changed_urls: [],
+              },
+              {
+                slug: "needs-review-date",
+                title: "Needs review by date",
+                topic_area: "Filing",
+                tax_year: 2026,
+                status: "published",
+                review_due: true,
+                source_changed_urls: [],
+              },
+              {
+                slug: "needs-review-source",
+                title: "Needs review by source change",
+                topic_area: "Filing",
+                tax_year: 2026,
+                status: "published",
+                review_due: false,
+                source_changed_urls: ["https://www.irs.gov/pub/irs-pdf/p4012.pdf"],
+              },
+              {
+                slug: "draft-guide",
+                title: "Draft guide",
+                topic_area: "Filing",
+                tax_year: 2026,
+                status: "draft",
+                review_due: true,
+                source_changed_urls: [],
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      });
+
+      const res = await fetch(`${baseUrl}/api/site/moderator`);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as {
+        publishedGuides: { slug: string }[];
+        drafts: { slug: string }[];
+        guidesNeedingReview: { slug: string }[];
+      };
+
+      assert.equal(body.publishedGuides.length, 3);
+      assert.deepEqual(
+        body.drafts.map((g) => g.slug),
+        ["draft-guide"],
+      );
+      assert.deepEqual(
+        body.guidesNeedingReview.map((g) => g.slug),
+        ["needs-review-date", "needs-review-source"],
+      );
+    });
+  });
+
+  describe("GET /api/parameters", () => {
+    it("rejects invalid query parameters with 400", async () => {
+      for (const query of [
+        "?tax_year=1999",
+        "?tax_year=2101",
+        "?tax_year=not-a-year",
+        "?jurisdiction=",
+        `?jurisdiction=${"a".repeat(33)}`,
+        `?parameter_key=${"k".repeat(121)}`,
+      ]) {
+        const res = await fetch(`${baseUrl}/api/parameters${query}`);
+        assert.equal(res.status, 400, `Expected 400 for query ${query}`);
+        const body = (await res.json()) as { error: string; details: unknown };
+        assert.equal(body.error, "Invalid query parameters");
+        assert.ok(body.details);
+      }
+    });
+
+    it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
+      const res = await fetch(`${baseUrl}/api/parameters?tax_year=2026`);
+      assert.equal(res.status, 503);
+      const body = (await res.json()) as { code: string };
+      assert.equal(body.code, "DB_NOT_CONFIGURED");
+    });
+
+    it("applies parameterized filters and maps returned tax parameters", async () => {
+      const recorded = stubNeonQueries(async () => ({
+        rows: [
+          {
+            id: "param-1",
+            parameter_key: "standard_deduction_single",
+            label: "Standard deduction (Single)",
+            jurisdiction: "federal",
+            tax_year: 2026,
+            effective_from: "2026-01-01",
+            effective_to: null,
+            value_type: "currency",
+            value_numeric: 16100,
+            value_text: "$16,100",
+            unit: "USD",
+            authority_citation: "Rev. Proc. 2025-32",
+            authority_url: "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf",
+            status: "active",
+            verified_on: "2026-02-01",
+            notes: "",
+          },
+        ],
+      }));
+
+      const res = await fetch(
+        `${baseUrl}/api/parameters?tax_year=2026&jurisdiction=federal&parameter_key=standard_deduction_single`,
+      );
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as {
+        parameters: { parameterKey: string; taxYear: number; valueNumeric: number }[];
+      };
+      assert.equal(body.parameters.length, 1);
+      assert.equal(body.parameters[0]?.parameterKey, "standard_deduction_single");
+      assert.equal(body.parameters[0]?.taxYear, 2026);
+      assert.equal(body.parameters[0]?.valueNumeric, 16100);
+      assert.deepEqual(recorded[0]?.values, [2026, "federal", "standard_deduction_single"]);
+    });
+  });
+
+  describe("POST /api/guides/:slug/helpful", () => {
+    it("rejects overly long slugs and invalid request bodies with 400", async () => {
+      const longSlugRes = await fetch(`${baseUrl}/api/guides/${"a".repeat(161)}/helpful`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ helpful: true }),
+      });
+      assert.equal(longSlugRes.status, 400);
+
+      for (const payload of [{}, { helpful: "yes" }, { helpful: 1 }]) {
+        const res = await fetch(`${baseUrl}/api/guides/qualifying-relative/helpful`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        assert.equal(res.status, 400);
+      }
+    });
+
+    it("returns 404 when no published guide matches the slug", async () => {
+      stubNeonQueries(async () => ({ rows: [], rowCount: 0 }));
+
+      const res = await fetch(`${baseUrl}/api/guides/missing-guide/helpful`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ helpful: true }),
+      });
+      assert.equal(res.status, 404);
+      const body = (await res.json()) as { error: string };
+      assert.match(body.error, /not found/i);
+    });
+
+    it("increments helpful_yes and helpful_no and returns updated counts", async () => {
+      const recorded = stubNeonQueries(async (sql) => ({
+        rows: [
+          {
+            slug: "qualifying-relative",
+            helpful_yes: sql.includes("SET helpful_yes =") ? 5 : 4,
+            helpful_no: sql.includes("SET helpful_no =") ? 2 : 1,
+          },
+        ],
+        rowCount: 1,
+      }));
+
+      const yesRes = await fetch(`${baseUrl}/api/guides/qualifying-relative/helpful`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ helpful: true }),
+      });
+      assert.equal(yesRes.status, 200);
+      assert.deepEqual(await yesRes.json(), {
+        slug: "qualifying-relative",
+        helpful: { yes: 5, no: 1 },
+      });
+      assert.match(recorded[0]?.sql ?? "", /SET helpful_yes = helpful_yes \+ 1/);
+
+      const noRes = await fetch(`${baseUrl}/api/guides/qualifying-relative/helpful`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ helpful: false }),
+      });
+      assert.equal(noRes.status, 200);
+      assert.deepEqual(await noRes.json(), {
+        slug: "qualifying-relative",
+        helpful: { yes: 4, no: 2 },
+      });
+      assert.match(recorded[1]?.sql ?? "", /SET helpful_no = helpful_no \+ 1/);
+    });
+  });
+
+  describe("POST /api/errata/reports", () => {
+    it("rejects invalid fields and non-HTTPS primary source URLs with 400", async () => {
+      const invalidPayloads = [
+        { publication: "P", whatIsWrong: "Too short publication name" },
+        { publication: "Pub 4012", whatIsWrong: "bad" },
+        {
+          publication: "Pub 4012",
+          whatIsWrong: "Wrong figure on page C-5",
+          primarySourceUrl: "http://www.irs.gov/pub/irs-pdf/p4012.pdf",
+        },
+        {
+          publication: "Pub 4012",
+          whatIsWrong: "Wrong figure on page C-5",
+          primarySourceUrl: "not-a-valid-url",
+        },
+      ];
+
+      for (const payload of invalidPayloads) {
+        const res = await fetch(`${baseUrl}/api/errata/reports`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        assert.equal(res.status, 400);
+      }
+    });
+
+    it("blocks personal details with 400 PII_BLOCKED", async () => {
+      const piiPayloads = [
+        { publication: "Pub 4012", whatIsWrong: "Taxpayer 123-45-6789 hit an error on C-5" },
+        { publication: "Pub 4012", whatIsWrong: "Employer 12-3456789 has wrong line reference" },
+        { publication: "Pub 4012", whatIsWrong: "Contact jane.doe@example.com for details" },
+        { publication: "Pub 4012", whatIsWrong: "Call 555-123-4567 about page C-5" },
+      ];
+
+      for (const payload of piiPayloads) {
+        const res = await fetch(`${baseUrl}/api/errata/reports`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        assert.equal(res.status, 400);
+        const body = (await res.json()) as { code: string };
+        assert.equal(body.code, "PII_BLOCKED");
+      }
+    });
+
+    it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
+      const res = await fetch(`${baseUrl}/api/errata/reports`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          publication: "Pub 4012",
+          page: "C-5",
+          whatIsWrong: "Qualifying relative gross income limit lists prior year amount.",
+          primarySourceUrl: "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf",
+        }),
+      });
+      assert.equal(res.status, 503);
+      const body = (await res.json()) as { code: string };
+      assert.equal(body.code, "DB_NOT_CONFIGURED");
+    });
+
+    it("saves valid errata reports to the moderator queue with 201", async () => {
+      const recorded = stubNeonQueries(async (sql) => {
+        if (sql.includes("FROM tax_seasons")) {
+          return { rows: [{ tax_year: 2026 }] };
+        }
+        return { rows: [], rowCount: 1 };
+      });
+
+      const res = await fetch(`${baseUrl}/api/errata/reports`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          publication: "Pub 4012",
+          page: "C-5",
+          whatIsWrong: "Qualifying relative gross income limit lists prior year amount.",
+          primarySourceUrl: "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf",
+        }),
+      });
+
+      assert.equal(res.status, 201);
+      const body = (await res.json()) as { id: string; status: string; message: string };
+      assert.match(body.id, /^report-[0-9a-f-]{12}$/);
+      assert.equal(body.status, "Reported");
+      assert.match(body.message, /moderator queue/i);
+
+      const insertCall = recorded.find((entry) => entry.sql.includes("INSERT INTO pub_corrections"));
+      assert.ok(insertCall);
+      assert.equal(insertCall.values?.[1], "Pub 4012");
+      assert.equal(insertCall.values?.[2], 2026);
+      assert.equal(insertCall.values?.[3], "C-5");
+    });
+  });
+
+  describe("GET /api/assistant/status", () => {
+    it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
+      const res = await fetch(`${baseUrl}/api/assistant/status`);
+      assert.equal(res.status, 503);
+      const body = (await res.json()) as { code: string };
+      assert.equal(body.code, "DB_NOT_CONFIGURED");
+    });
+
+    it("returns 503 DB_ERROR when database query fails", async () => {
+      stubNeonQueries(async () => {
+        throw new Error("timeout");
+      });
+
+      const res = await fetch(`${baseUrl}/api/assistant/status`);
+      assert.equal(res.status, 503);
+      const body = (await res.json()) as { code: string };
+      assert.equal(body.code, "DB_ERROR");
+    });
+
+    it("returns schema-valid corpus and provider status", async () => {
+      stubNeonQueries(async (sql) => {
+        if (sql.includes("FROM tax_seasons")) return { rows: [{ tax_year: 2026 }] };
+        if (sql.includes("FROM guides")) return { rows: [{ cnt: 12 }] };
+        if (sql.includes("FROM pub_corrections")) return { rows: [{ cnt: 3 }] };
+        if (sql.includes("FROM tax_parameters")) return { rows: [{ cnt: 45 }] };
+        return { rows: [] };
+      });
+
+      const res = await fetch(`${baseUrl}/api/assistant/status`);
+      assert.equal(res.status, 200);
+      const parsed = GetAssistantStatusResponse.parse(await res.json());
+      assert.equal(parsed.providerConfigured, false);
+      assert.equal(parsed.provider, null);
+      assert.equal(parsed.activeTaxYear, 2026);
+      assert.equal(parsed.publishedGuidesCount, 12);
+      assert.equal(parsed.verifiedCorrectionsCount, 3);
+      assert.equal(parsed.taxParametersCount, 45);
+      assert.equal(parsed.rulesApiConnected, false);
+    });
+  });
+
+  describe("POST /api/assistant/ask", () => {
+    it("rejects empty, whitespace-only, overlong, or invalid-year questions with 400", async () => {
+      const invalidBodies = [
+        {},
+        { question: "" },
+        { question: "   \n\t  " },
+        { question: "q".repeat(1501) },
+        { question: "What is the standard deduction?", taxYear: 1999 },
+        { question: "What is the standard deduction?", taxYear: 2040 },
+      ];
+
+      for (const payload of invalidBodies) {
+        const res = await fetch(`${baseUrl}/api/assistant/ask`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        assert.equal(res.status, 400);
+        const body = (await res.json()) as { code: string };
+        assert.equal(body.code, "INVALID_QUESTION");
+      }
+    });
+
+    it("rejects questions containing personal details with 422 PRIVACY_BLOCKED", async () => {
+      for (const question of [
+        "Can taxpayer 123-45-6789 claim EITC?",
+        "Does EIN 12-3456789 qualify?",
+        "Send answer to preparer@example.org",
+        "My phone is 555-234-5678, can they file HoH?",
+      ]) {
+        const res = await fetch(`${baseUrl}/api/assistant/ask`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+        assert.equal(res.status, 422);
+        const body = (await res.json()) as { code: string };
+        assert.equal(body.code, "PRIVACY_BLOCKED");
+      }
+    });
+
+    it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
+      const res = await fetch(`${baseUrl}/api/assistant/ask`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question: "What is the qualifying relative gross income limit?" }),
+      });
+      assert.equal(res.status, 503);
+      const body = (await res.json()) as { code: string };
+      assert.equal(body.code, "DB_NOT_CONFIGURED");
+    });
+
+    it("returns no_matching_evidence when no records match the question", async () => {
+      stubNeonQueries(async (sql) => {
+        if (sql.includes("FROM tax_seasons")) return { rows: [{ tax_year: 2026 }] };
+        return { rows: [] };
+      });
+
+      const res = await fetch(`${baseUrl}/api/assistant/ask`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question: "Completely unrelated maritime salvage question?" }),
+      });
+      assert.equal(res.status, 200);
+      const parsed = AskAssistantResponse.parse(await res.json());
+      assert.equal(parsed.status, "no_matching_evidence");
+      assert.equal(parsed.answer, null);
+      assert.deepEqual(parsed.evidence, []);
+    });
+
+    it("returns provider_not_configured with grounded evidence when no LLM key is set", async () => {
+      stubNeonQueries(async (sql) => {
+        if (sql.includes("FROM tax_seasons")) return { rows: [{ tax_year: 2026 }] };
+        if (sql.includes("FROM tax_parameters")) {
+          return {
+            rows: [
+              {
+                id: "qr-2026",
+                parameter_key: "qualifying_relative_gross_income_limit",
+                label: "Qualifying relative gross income limit",
+                jurisdiction: "federal",
+                tax_year: 2026,
+                effective_from: "2026-01-01",
+                effective_to: null,
+                value_text: "$5,300",
+                unit: "USD",
+                authority_citation: "Rev. Proc. 2025-32",
+                authority_url: "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf",
+                verified_on: "2026-02-01",
+                notes: "Annual gross income test for qualifying relative dependents.",
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      });
+
+      const res = await fetch(`${baseUrl}/api/assistant/ask`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          question: "What is the 2026 qualifying relative gross income limit?",
+          taxYear: 2026,
+        }),
+      });
+      assert.equal(res.status, 200);
+      const parsed = AskAssistantResponse.parse(await res.json());
+      assert.equal(parsed.status, "provider_not_configured");
+      assert.equal(parsed.answer, null);
+      assert.equal(parsed.evidence.length, 1);
+      assert.equal(parsed.evidence[0]?.label, "S1");
+      assert.match(parsed.evidence[0]?.text ?? "", /\$5,300/);
+    });
+  });
+});
+
 describe("API JSON error handling", () => {
-  let server: http.Server;
+  let server: Server;
   let baseUrl: string;
 
   before(async () => {
@@ -126,7 +978,7 @@ describe("API JSON error handling", () => {
 });
 
 describe("API unexpected error handling", () => {
-  let server: http.Server;
+  let server: Server;
   let baseUrl: string;
 
   before(async () => {

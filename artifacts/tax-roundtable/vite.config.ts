@@ -5,6 +5,24 @@ import { defineConfig } from 'vite';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 
+function readServerPort(): number {
+  const rawPort = process.env.PORT;
+
+  if (!rawPort) {
+    throw new Error(
+      'PORT environment variable is required when running the Vite dev or preview server.',
+    );
+  }
+
+  const port = Number(rawPort);
+
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+    throw new Error(`Invalid PORT value: "${rawPort}"`);
+  }
+
+  return port;
+}
+
 export default defineConfig(async ({ command }) => {
   const basePath = process.env.BASE_PATH;
 
@@ -14,23 +32,28 @@ export default defineConfig(async ({ command }) => {
     );
   }
 
-  let port: number | undefined;
-
-  if (command === 'serve') {
-    const rawPort = process.env.PORT;
-
-    if (!rawPort) {
-      throw new Error(
-        'PORT environment variable is required but was not provided.',
-      );
-    }
-
-    port = Number(rawPort);
-
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      throw new Error(`Invalid PORT value: "${rawPort}"`);
-    }
-  }
+  const serverConfig =
+    command === 'serve'
+      ? (() => {
+          const port = readServerPort();
+          return {
+            server: {
+              port,
+              strictPort: true,
+              host: '0.0.0.0',
+              allowedHosts: true as const,
+              fs: {
+                strict: true,
+              },
+            },
+            preview: {
+              port,
+              host: '0.0.0.0',
+              allowedHosts: true as const,
+            },
+          };
+        })()
+      : {};
 
   return {
     base: basePath,
@@ -69,19 +92,6 @@ export default defineConfig(async ({ command }) => {
       outDir: path.resolve(import.meta.dirname, 'dist/public'),
       emptyOutDir: true,
     },
-    server: {
-      ...(port === undefined ? {} : { port }),
-      strictPort: true,
-      host: '0.0.0.0',
-      allowedHosts: true,
-      fs: {
-        strict: true,
-      },
-    },
-    preview: {
-      ...(port === undefined ? {} : { port }),
-      host: '0.0.0.0',
-      allowedHosts: true,
-    },
+    ...serverConfig,
   };
 });

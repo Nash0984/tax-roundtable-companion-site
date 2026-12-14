@@ -16,13 +16,13 @@ Run all commands from the repository root:
 | `pnpm --filter @workspace/api-server run dev` | Start the Express API server in development mode |
 | `pnpm --filter @workspace/tax-roundtable run dev` | Start the Vite web frontend in development mode |
 | `pnpm run typecheck` | Run full TypeScript typechecking across libraries, artifacts, and scripts |
-| `PORT=20756 BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build` | Build the production web bundle (requires `PORT` and `BASE_PATH`) |
+| `BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build` | Build the production web bundle (requires `BASE_PATH`; `PORT` is not needed for static builds) |
 
 ## Environment Variables
 
 | Variable | Required For | Description |
 | --- | --- | --- |
-| `PORT` | Web & API services | Port the service binds to (injected automatically by managed workflows; must be passed explicitly when running shell builds) |
+| `PORT` | Web dev/preview & API servers | Port the server binds to (injected automatically by managed workflows; not required for `vite build`) |
 | `BASE_PATH` | Web build (`vite build`) | Base URL prefix for path-based routing (for example `/`) |
 | `NEON_DATABASE_URL` | API server (`lib/db/src/neon.ts`) | PostgreSQL connection string for Neon. When unset, database endpoints return HTTP `503` with code `DB_NOT_CONFIGURED` |
 | `SESSION_SECRET` | Session signing | Secret managed via workspace secrets (never committed to Git) |
