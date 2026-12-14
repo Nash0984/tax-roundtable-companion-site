@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { Badge, Breadcrumbs, SiteShell, Status } from "@/components/content-ui";
-import { formatDate, plain, useModeratorData } from "@/lib/site-data";
+import { formatApiError, formatDate, plain, useModeratorData } from "@/lib/site-data";
 
 export function AdminPage() {
   const { data, isLoading, error, refetch } = useModeratorData();
@@ -18,12 +18,16 @@ export function AdminPage() {
   }
 
   if (error || !data) {
+    const apiError = formatApiError(error, "moderator");
     return (
       <SiteShell>
         <div className="wrap page">
-          <div className="alert alert-warn" role="alert">
-            <strong>Could not load moderator desk.</strong>{" "}
-            {error?.message || "Neon database is unavailable."}
+          <div
+            className="alert alert-warn"
+            role="alert"
+            data-error-code={apiError.code}
+          >
+            <strong>{apiError.title}.</strong> {apiError.message}
           </div>
           <p className="stack-gap">
             <button type="button" className="btn btn-outline" onClick={() => void refetch()}>

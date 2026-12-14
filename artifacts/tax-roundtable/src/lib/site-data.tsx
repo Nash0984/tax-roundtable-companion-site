@@ -1,5 +1,14 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import {
+  ApiRequestError,
+  formatApiError,
+  getApiErrorMessage,
+  isRetryableApiError,
+  type ApiErrorCode,
+  type ApiErrorContext,
+  type UserFacingApiError,
+} from "@/lib/api-errors";
 import type {
   Correction,
   CorrectionsSyncStatus,
@@ -9,6 +18,16 @@ import type {
   SiteLink,
   TopicSignalRow,
 } from "@/site-content/site-content-types";
+
+export {
+  ApiRequestError,
+  formatApiError,
+  getApiErrorMessage,
+  isRetryableApiError,
+  type ApiErrorCode,
+  type ApiErrorContext,
+  type UserFacingApiError,
+};
 
 export interface TaxSeasonRecord {
   taxYear: number;
@@ -115,18 +134,6 @@ export interface ModeratorApiData {
   syncState: SyncStateRecord[];
 }
 
-export class ApiRequestError extends Error {
-  readonly status: number;
-  readonly code: string;
-
-  constructor(message: string, status: number, code = "API_ERROR") {
-    super(message);
-    this.name = "ApiRequestError";
-    this.status = status;
-    this.code = code;
-  }
-}
-
 export function apiUrl(path: string): string {
   const base = import.meta.env.BASE_URL.endsWith("/")
     ? import.meta.env.BASE_URL
@@ -151,7 +158,8 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
       (payload && typeof payload.error === "string" && payload.error) ||
       `Request failed with status ${res.status}`;
     const code = (payload && typeof payload.code === "string" && payload.code) || "API_ERROR";
-    throw new ApiRequestError(message, res.status, code);
+    const details = payload && "details" in payload ? payload.details : undefined;
+    throw new ApiRequestError(message, res.status, code, details);
   }
   return payload as T;
 }
@@ -246,7 +254,12 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      retry: 1,
+      retry: (failureCount, error) => {
+        if (!isRetryableApiError(error)) {
+          return false;
+        }
+        return failureCount < 1;
+      },
     },
   },
 });

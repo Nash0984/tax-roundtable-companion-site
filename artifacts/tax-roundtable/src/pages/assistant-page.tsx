@@ -4,9 +4,9 @@ import { Link } from "wouter";
 import { Breadcrumbs, External, SiteDataGate, SiteShell } from "@/components/content-ui";
 import { containsPersonalDetails } from "@/privacy/find-taxpayer-id-numbers";
 import {
-  ApiRequestError,
   askGroundedAssistant,
   fetchAssistantStatus,
+  formatApiError,
   type AssistantAnswerData,
   type AssistantEvidenceItemData,
   type SiteBootstrapData,
@@ -89,11 +89,8 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
       setHistory((current) => [...current, { question: text, response }]);
       setQuestion("");
     } catch (err) {
-      if (err instanceof ApiRequestError) {
-        setWarning(err.message);
-      } else {
-        setWarning("Could not reach the assistant server. Try again in a moment.");
-      }
+      const apiError = formatApiError(err, "assistant");
+      setWarning(apiError.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -147,10 +144,14 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
               )}
             </>
           ) : statusQuery.isError ? (
-            <>
-              <strong>Assistant status unavailable.</strong> Could not load live provider and rules
-              status from the API server.
-            </>
+            (() => {
+              const statusError = formatApiError(statusQuery.error, "assistant");
+              return (
+                <>
+                  <strong>{statusError.title}.</strong> {statusError.message}
+                </>
+              );
+            })()
           ) : (
             <>Checking live tax parameters, rules connection, and LLM provider status...</>
           )}

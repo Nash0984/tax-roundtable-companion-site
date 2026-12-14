@@ -27,6 +27,7 @@ import {
 } from "@/components/content-ui";
 import {
   FILE_TAGS,
+  formatApiError,
   formatDate,
   formatTaxYearsRange,
   plain,
@@ -414,7 +415,12 @@ export function GuideIndexPage() {
 function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
   const [, params] = useRoute("/guides/:slug/");
   const guide = data.guides.find((item) => item.slug === params?.slug);
-  const [thanks, setThanks] = useState("");
+  const [feedbackStatus, setFeedbackStatus] = useState<{
+    kind: "success" | "error";
+    title?: string;
+    message: string;
+    code?: string;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [counts, setCounts] = useState<{ yes: number; no: number } | null>(null);
   const groupsIoUrl = safeHttpsHref(data.settings.groups_io_url || "");
@@ -427,12 +433,22 @@ function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
 
   async function recordHelpful(helpful: boolean) {
     setSubmitting(true);
+    setFeedbackStatus(null);
     try {
       const updated = await submitGuideHelpful(currentGuide.slug, helpful);
       setCounts(updated.helpful);
-      setThanks("Thank you — your feedback was saved.");
+      setFeedbackStatus({
+        kind: "success",
+        message: "Thank you — your feedback was saved.",
+      });
     } catch (err) {
-      setThanks(err instanceof Error ? err.message : "Could not record feedback right now.");
+      const apiError = formatApiError(err, "helpful");
+      setFeedbackStatus({
+        kind: "error",
+        title: apiError.title,
+        message: apiError.message,
+        code: apiError.code,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -503,9 +519,25 @@ function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
               No ({displayCounts.no})
             </button>
           </div>
-          <p data-testid="status-helpful-response" role="status" aria-live="polite">
-            {thanks}
-          </p>
+          {feedbackStatus?.kind === "error" ? (
+            <div
+              className="alert alert-warn stack-gap"
+              data-testid="status-helpful-response"
+              data-error-code={feedbackStatus.code}
+              role="alert"
+            >
+              <strong>{feedbackStatus.title}.</strong> {feedbackStatus.message}
+            </div>
+          ) : (
+            <p
+              className="thanks"
+              data-testid="status-helpful-response"
+              role="status"
+              aria-live="polite"
+            >
+              {feedbackStatus?.message ?? ""}
+            </p>
+          )}
           {groupsIoUrl && (
             <p>
               Something missing? <External href={groupsIoUrl}>{groupsIoLabel}</External>
@@ -867,7 +899,12 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
   const [page, setPage] = useState("");
   const [what, setWhat] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{
+    kind: "success" | "error";
+    title?: string;
+    message: string;
+    code?: string;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const corrections = data.corrections.filter((item) => item.showOnSite);
   const verifiedCount = corrections.filter((item) => item.status === "Verified").length;
@@ -875,11 +912,17 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (containsPersonalDetails(`${publication} ${page} ${what} ${sourceUrl}`)) {
-      setNotice("Remove any taxpayer ID, email address, or phone number before submitting.");
+      setNotice({
+        kind: "error",
+        title: "Submission blocked for taxpayer privacy",
+        message:
+          "Remove any taxpayer ID (SSN, ITIN, or EIN), email address, or phone number before submitting.",
+        code: "PII_BLOCKED",
+      });
       return;
     }
     setSubmitting(true);
-    setNotice("");
+    setNotice(null);
     try {
       const result = await submitErrataReport({
         publication,
@@ -887,13 +930,23 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
         whatIsWrong: what,
         primarySourceUrl: sourceUrl,
       });
-      setNotice(result.message);
+      setNotice({
+        kind: "success",
+        title: "Report saved",
+        message: result.message,
+      });
       setPublication("");
       setPage("");
       setWhat("");
       setSourceUrl("");
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Could not submit correction report.");
+      const apiError = formatApiError(err, "errata");
+      setNotice({
+        kind: "error",
+        title: apiError.title,
+        message: apiError.message,
+        code: apiError.code,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -998,9 +1051,16 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
             appearing on the public page.
           </div>
           {notice && (
-            <p data-testid="status-report-result" role="status" aria-live="polite">
-              {notice}
-            </p>
+            <div
+              className={`alert ${notice.kind === "error" ? "alert-warn" : "alert-ok"}`}
+              data-testid="status-report-result"
+              data-error-code={notice.code}
+              role={notice.kind === "error" ? "alert" : "status"}
+              aria-live="polite"
+            >
+              {notice.title && <strong>{notice.title}. </strong>}
+              {notice.message}
+            </div>
           )}
           <form onSubmit={(e) => void submit(e)}>
             <div className="grid grid-2">

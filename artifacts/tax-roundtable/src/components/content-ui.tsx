@@ -1,7 +1,14 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link } from "wouter";
-import { formatDate, plain, useSiteData, type LiveGuide, type SiteBootstrapData } from "@/lib/site-data";
+import {
+  formatApiError,
+  formatDate,
+  plain,
+  useSiteData,
+  type LiveGuide,
+  type SiteBootstrapData,
+} from "@/lib/site-data";
 
 export function SiteShell({ children, section = "none" }: { children: ReactNode; section?: string }) {
   const [open, setOpen] = useState(false);
@@ -121,12 +128,17 @@ export function SiteDataGate({
   }
 
   if (error || !data) {
+    const apiError = formatApiError(error, "bootstrap");
     return (
       <SiteShell section={section}>
         <div className="wrap page">
-          <div className="alert alert-warn" role="alert" data-testid="status-site-error">
-            <strong>Live database unavailable.</strong>{" "}
-            {error?.message || "Could not load site content from Neon."}
+          <div
+            className="alert alert-warn"
+            role="alert"
+            data-testid="status-site-error"
+            data-error-code={apiError.code}
+          >
+            <strong>{apiError.title}.</strong> {apiError.message}
           </div>
           <p className="stack-gap">
             <button type="button" className="btn btn-outline" onClick={refetch}>
