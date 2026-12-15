@@ -723,6 +723,8 @@ describe("API server endpoints", () => {
         if (sql.includes("FROM guides")) return { rows: [{ cnt: 12 }] };
         if (sql.includes("FROM pub_corrections")) return { rows: [{ cnt: 3 }] };
         if (sql.includes("FROM tax_parameters")) return { rows: [{ cnt: 45 }] };
+        if (sql.includes("FROM rag_chunks")) return { rows: [{ total: 320, embedded: 120 }] };
+        if (sql.includes("FROM pg_extension")) return { rows: [{ "?column?": 1 }] };
         return { rows: [] };
       });
 
@@ -735,6 +737,9 @@ describe("API server endpoints", () => {
       assert.equal(parsed.publishedGuidesCount, 12);
       assert.equal(parsed.verifiedCorrectionsCount, 3);
       assert.equal(parsed.taxParametersCount, 45);
+      assert.equal(parsed.ragChunksCount, 320);
+      assert.equal(parsed.embeddedChunksCount, 120);
+      assert.equal(parsed.pgvectorEnabled, true);
       assert.equal(parsed.rulesApiConnected, false);
     });
   });

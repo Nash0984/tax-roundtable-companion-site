@@ -1,13 +1,19 @@
 import { getNeonPool } from "@workspace/db/neon";
 import { assertOutboundHostAllowed, normalizeProviderBaseUrl } from "./llm-provider";
+import {
+  formatPgVectorLiteral,
+  resolveConfiguredEmbeddingProvider,
+} from "./embedding-provider";
 import type { EvidenceRecord } from "./assistant-verification";
 
 /**
- * Server-side evidence retrieval across:
+ * Server-side hybrid evidence retrieval across:
  * 1. Live Neon effective-dated tax_parameters
  * 2. Live Neon published guides (with {{param:...}} resolved against tax_parameters)
  * 3. Live Neon verified Pub corrections
- * 4. Optional external benefit-and-tax-rules HTTP API (when RULES_API_BASE_URL is configured)
+ * 4. Live Neon official IRS publication chunks (rag_chunks) via PostgreSQL full-text search
+ *    and 768-dimension pgvector cosine similarity (hybrid retrieval with relevance threshold)
+ * 5. Optional external benefit-and-tax-rules HTTP API (when RULES_API_BASE_URL is configured)
  */
 
 const WORD = /[a-z0-9$%.,'-]+/g;
@@ -37,6 +43,7 @@ interface CandidateEvidence {
   asOf: string;
   primarySources: { label: string; url: string }[];
   boost: number;
+  vectorSimilarity?: number;
 }
 
 export interface AssistantCorpusSummary {
@@ -44,9 +51,16 @@ export interface AssistantCorpusSummary {
   publishedGuidesCount: number;
   verifiedCorrectionsCount: number;
   taxParametersCount: number;
+  ragChunksCount: number;
+  embeddedChunksCount: number;
+  embeddingProviderConfigured: boolean;
+  embeddingModel: string | null;
+  pgvectorEnabled: boolean;
   rulesApiConnected: boolean;
   rulesSource: string;
 }
+
+const MIN_VECTOR_SIMILARITY = 0.45;
 
 function toIsoDate(value: unknown): string {
   if (!value) return "";
@@ -204,29 +218,207 @@ async function fetchSharedRulesCandidates(
   }
 }
 
+interface RagChunkRow {
+  id: string;
+  pub_code: string;
+  source_title: string;
+  tax_year: number | null;
+  section_heading: string;
+  page_number: number | null;
+  content: string;
+  source_url: string;
+  effective_from: unknown;
+  verified_on: unknown;
+  similarity?: number;
+}
+
+function buildRagChunkCandidate(
+  row: RagChunkRow,
+  targetYear: number,
+  activeTaxYear: number,
+  vectorSimilarity?: number,
+): CandidateEvidence {
+  const pubCode = String(row.pub_code ?? "").trim();
+  const rawTitle = String(row.source_title ?? "").trim();
+  const title =
+    pubCode && !rawTitle.toLowerCase().startsWith(pubCode.toLowerCase())
+      ? `${pubCode} — ${rawTitle}`
+      : rawTitle || pubCode || "Official IRS Publication";
+  const heading = String(row.section_heading ?? "").trim();
+  const pageNum = row.page_number !== null && row.page_number !== undefined ? Number(row.page_number) : null;
+  const section = pageNum
+    ? heading
+      ? `${heading} (Page ${pageNum})`
+      : `Page ${pageNum}`
+    : heading || "Publication excerpt";
+  const baseUrl = String(row.source_url ?? "").trim();
+  const sourceUrl =
+    baseUrl.startsWith("https://") && pageNum && baseUrl.toLowerCase().endsWith(".pdf")
+      ? `${baseUrl}#page=${pageNum}`
+      : baseUrl;
+  const taxYear = row.tax_year !== null && row.tax_year !== undefined ? Number(row.tax_year) : null;
+  const boost =
+    taxYear === targetYear
+      ? 1.15
+      : taxYear === null
+        ? 1.08
+        : taxYear === activeTaxYear
+          ? 1.05
+          : 0.95;
+
+  return {
+    id: `irs_chunk:${String(row.id)}`,
+    kind: "irs_publication_chunk",
+    title,
+    section,
+    text: String(row.content ?? "").trim(),
+    url: null,
+    taxYear,
+    effectiveFrom: toIsoDate(row.effective_from) || null,
+    asOf: toIsoDate(row.verified_on),
+    primarySources: sourceUrl.startsWith("https://")
+      ? [{ label: `${pubCode || title}${pageNum ? ` (p. ${pageNum})` : ""}`, url: sourceUrl }]
+      : [],
+    boost,
+    vectorSimilarity,
+  };
+}
+
+function buildOrTsQuery(question: string): string {
+  const tokens = [
+    ...new Set(
+      (question.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter(
+        (token) => token.length >= 2 && !STOP_WORDS.has(token),
+      ),
+    ),
+  ].slice(0, 16);
+  return tokens.join(" | ");
+}
+
+async function fetchRagChunkCandidates(
+  question: string,
+  targetYear: number,
+  activeTaxYear: number,
+): Promise<CandidateEvidence[]> {
+  const pool = getNeonPool();
+  const byId = new Map<string, CandidateEvidence>();
+
+  // 1. PostgreSQL full-text search (always available, zero external AI dependency)
+  // Use an OR-joined tsquery of sanitized query tokens ranked by ts_rank_cd so natural-language
+  // questions match official IRS passages even when not every conversational word appears verbatim.
+  const orQuery = buildOrTsQuery(question);
+  if (orQuery) {
+    try {
+      const ftsRes = await pool.query<RagChunkRow>(
+        `SELECT id, pub_code, source_title, tax_year, section_heading, page_number,
+                content, source_url, effective_from, verified_on,
+                ts_rank_cd(content_tsv, to_tsquery('english', $1))::float AS similarity
+         FROM rag_chunks
+         WHERE content_tsv @@ to_tsquery('english', $1)
+           AND (tax_year IS NULL OR tax_year = $2 OR tax_year = $3)
+         ORDER BY similarity DESC, page_number ASC NULLS LAST
+         LIMIT 16`,
+        [orQuery, targetYear, activeTaxYear],
+      );
+      for (const row of ftsRes.rows) {
+        const candidate = buildRagChunkCandidate(row, targetYear, activeTaxYear);
+        byId.set(candidate.id, candidate);
+      }
+    } catch {
+      // Graceful fallback if rag_chunks is absent in an unmigrated test DB
+      return [];
+    }
+  }
+
+  // 2. pgvector 768-dim cosine similarity search (active when embedding provider + vectors exist)
+  let embeddingProvider = null;
+  try {
+    embeddingProvider = resolveConfiguredEmbeddingProvider();
+  } catch {
+    embeddingProvider = null;
+  }
+
+  if (embeddingProvider) {
+    try {
+      const queryVector = await embeddingProvider.embed(question);
+      const vectorLiteral = formatPgVectorLiteral(queryVector);
+      const vecRes = await pool.query<RagChunkRow>(
+        `SELECT id, pub_code, source_title, tax_year, section_heading, page_number,
+                content, source_url, effective_from, verified_on,
+                (1 - (embedding <=> $1::vector))::float AS similarity
+         FROM rag_chunks
+         WHERE embedding IS NOT NULL
+           AND (tax_year IS NULL OR tax_year = $2 OR tax_year = $3)
+           AND (1 - (embedding <=> $1::vector)) >= $4
+         ORDER BY embedding <=> $1::vector ASC
+         LIMIT 12`,
+        [vectorLiteral, targetYear, activeTaxYear, MIN_VECTOR_SIMILARITY],
+      );
+      for (const row of vecRes.rows) {
+        const sim = typeof row.similarity === "number" ? row.similarity : 0;
+        const candidate = buildRagChunkCandidate(row, targetYear, activeTaxYear, sim);
+        const existing = byId.get(candidate.id);
+        if (existing) {
+          existing.vectorSimilarity = sim;
+        } else {
+          byId.set(candidate.id, candidate);
+        }
+      }
+    } catch {
+      // Degrade cleanly to PostgreSQL FTS + BM25 if embedding provider fails
+    }
+  }
+
+  return [...byId.values()];
+}
+
 export async function getAssistantCorpusSummary(): Promise<AssistantCorpusSummary> {
   const pool = getNeonPool();
-  const [seasonRes, guidesRes, correctionsRes, paramsRes] = await Promise.all([
+  const [seasonRes, guidesRes, correctionsRes, paramsRes, ragRes, extRes] = await Promise.all([
     pool.query(`SELECT tax_year FROM tax_seasons WHERE is_active = true ORDER BY tax_year DESC LIMIT 1`),
     pool.query(`SELECT count(*)::int AS cnt FROM guides WHERE status = 'published'`),
     pool.query(
       `SELECT count(*)::int AS cnt FROM pub_corrections WHERE status = 'Verified' AND show_on_site = true`,
     ),
     pool.query(`SELECT count(*)::int AS cnt FROM tax_parameters WHERE status = 'active'`),
+    pool
+      .query(
+        `SELECT count(*)::int AS total, count(embedding)::int AS embedded FROM rag_chunks`,
+      )
+      .catch(() => ({ rows: [{ total: 0, embedded: 0 }] })),
+    pool
+      .query(`SELECT 1 FROM pg_extension WHERE extname = 'vector' LIMIT 1`)
+      .catch(() => ({ rows: [] })),
   ]);
 
   const activeTaxYear = Number(seasonRes.rows[0]?.tax_year ?? new Date().getUTCFullYear());
   const rulesApiBase = getConfiguredRulesApiBaseUrl();
+  let embeddingProvider = null;
+  try {
+    embeddingProvider = resolveConfiguredEmbeddingProvider();
+  } catch {
+    embeddingProvider = null;
+  }
+
+  const ragChunksCount = Number(ragRes.rows[0]?.total ?? 0);
+  const embeddedChunksCount = Number(ragRes.rows[0]?.embedded ?? 0);
 
   return {
     activeTaxYear,
     publishedGuidesCount: Number(guidesRes.rows[0]?.cnt ?? 0),
     verifiedCorrectionsCount: Number(correctionsRes.rows[0]?.cnt ?? 0),
     taxParametersCount: Number(paramsRes.rows[0]?.cnt ?? 0),
+    ragChunksCount,
+    embeddedChunksCount,
+    embeddingProviderConfigured: Boolean(embeddingProvider),
+    embeddingModel: embeddingProvider?.model ?? null,
+    pgvectorEnabled: extRes.rows.length > 0,
     rulesApiConnected: Boolean(rulesApiBase),
     rulesSource: rulesApiBase
-      ? "benefit_and_tax_rules_api+neon_tax_parameters"
-      : "neon_tax_parameters_and_guides",
+      ? "benefit_and_tax_rules_api+neon_tax_parameters+rag_chunks"
+      : ragChunksCount > 0
+        ? "neon_tax_parameters_guides_and_irs_pdfs"
+        : "neon_tax_parameters_and_guides",
   };
 }
 
@@ -425,6 +617,10 @@ export async function retrieveGroundedEvidence(
     });
   }
 
+  const targetYear = requestedTaxYear ?? activeTaxYear;
+  const ragChunks = await fetchRagChunkCandidates(question, targetYear, activeTaxYear);
+  candidates.push(...ragChunks);
+
   const rulesApiBase = getConfiguredRulesApiBaseUrl();
   if (rulesApiBase) {
     const sharedRules = await fetchSharedRulesCandidates(question, rulesApiBase);
@@ -446,19 +642,54 @@ export async function retrieveGroundedEvidence(
     queryTerms.map((term) => [term, docs.filter((doc) => doc.counts.has(term)).length]),
   );
 
-  const ranked = docs
-    .map(({ candidate, counts, length }) => {
-      const bm25 = queryTerms.reduce((total, term) => {
-        const freq = counts.get(term) ?? 0;
-        if (freq === 0) return total;
-        const df = docFreq.get(term) ?? 0;
-        const idf = Math.log(1 + (docs.length - df + 0.5) / (df + 0.5));
-        const lenNorm = BM25_K1 * (1 - BM25_B + (BM25_B * length) / avgLen);
-        return total + (idf * freq * (BM25_K1 + 1)) / (freq + lenNorm);
-      }, 0);
-      return { candidate, score: bm25 * candidate.boost };
+  // Hybrid scoring: BM25 lexical score + pgvector cosine similarity (when available)
+  // combined via Reciprocal Rank Fusion (RRF, k = 60) scaled by authority/year boost.
+  const bm25Scored = docs.map(({ candidate, counts, length }) => {
+    const bm25 = queryTerms.reduce((total, term) => {
+      const freq = counts.get(term) ?? 0;
+      if (freq === 0) return total;
+      const df = docFreq.get(term) ?? 0;
+      const idf = Math.log(1 + (docs.length - df + 0.5) / (df + 0.5));
+      const lenNorm = BM25_K1 * (1 - BM25_B + (BM25_B * length) / avgLen);
+      return total + (idf * freq * (BM25_K1 + 1)) / (freq + lenNorm);
+    }, 0);
+    return { candidate, bm25 };
+  });
+
+  const vectorRanked = bm25Scored
+    .filter((entry) => typeof entry.candidate.vectorSimilarity === "number")
+    .sort((a, b) => (b.candidate.vectorSimilarity ?? 0) - (a.candidate.vectorSimilarity ?? 0));
+  const vectorRankById = new Map<string, number>(
+    vectorRanked.map((entry, idx) => [entry.candidate.id, idx + 1]),
+  );
+
+  const bm25Ranked = [...bm25Scored]
+    .filter((entry) => entry.bm25 > 0)
+    .sort((a, b) => b.bm25 - a.bm25);
+  const bm25RankById = new Map<string, number>(
+    bm25Ranked.map((entry, idx) => [entry.candidate.id, idx + 1]),
+  );
+
+  const RRF_K = 60;
+  const ranked = bm25Scored
+    .map(({ candidate, bm25 }) => {
+      const hasVectorHit =
+        typeof candidate.vectorSimilarity === "number" &&
+        candidate.vectorSimilarity >= MIN_VECTOR_SIMILARITY;
+      const hasLexicalHit = bm25 * candidate.boost >= 1.1;
+      if (!hasLexicalHit && !hasVectorHit) {
+        return { candidate, score: 0 };
+      }
+      const bm25Rank = bm25RankById.get(candidate.id);
+      const vectorRank = vectorRankById.get(candidate.id);
+      const rrf =
+        (bm25Rank ? 1 / (RRF_K + bm25Rank) : 0) +
+        (vectorRank ? 1 / (RRF_K + vectorRank) : 0);
+      // Scale RRF with authority/year boost and normalized lexical/vector tie-breaker
+      const score = (rrf * 100 + bm25 * 0.1 + (candidate.vectorSimilarity ?? 0) * 2) * candidate.boost;
+      return { candidate, score };
     })
-    .filter((entry) => entry.score >= 1.1)
+    .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 

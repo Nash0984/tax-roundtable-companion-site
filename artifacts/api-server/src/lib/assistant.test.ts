@@ -10,6 +10,12 @@ import {
   verifyGroundedAnswer,
   type EvidenceRecord,
 } from "./assistant-verification";
+import {
+  assertEmbeddingDimensions,
+  createEmbeddingProvider,
+  EMBEDDING_DIMENSIONS,
+  formatPgVectorLiteral,
+} from "./embedding-provider";
 
 const SAMPLE_EVIDENCE: EvidenceRecord[] = [
   {
@@ -129,5 +135,62 @@ describe("Grounded assistant verification", () => {
     );
     assert.equal(badQuote.passed, false);
     assert.equal(badQuote.failedQuotes.length, 1);
+  });
+});
+
+describe("Provider-neutral 768-dim embedding adapter", () => {
+  const validVector = Array.from({ length: EMBEDDING_DIMENSIONS }, (_, i) => (i + 1) / 1000);
+
+  it("enforces fixed 768-dimension contract and rejects zero, wrong-length, and non-finite vectors", () => {
+    assert.doesNotThrow(() => assertEmbeddingDimensions(validVector));
+    assert.match(formatPgVectorLiteral(validVector), /^\[0\.001,0\.002,/);
+    assert.throws(() => assertEmbeddingDimensions([0.1, 0.2]), /768 dimensions/);
+    assert.throws(
+      () => assertEmbeddingDimensions(Array.from({ length: EMBEDDING_DIMENSIONS }, () => 0)),
+      /all-zero/,
+    );
+    const withNaN = [...validVector];
+    withNaN[10] = Number.NaN;
+    assert.throws(() => assertEmbeddingDimensions(withNaN), /non-finite/);
+  });
+
+  it("supports openai, gemini, and explicit-model openai-compatible providers with SSRF allowlist", async () => {
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("generativelanguage.googleapis.com")) {
+        return new Response(JSON.stringify({ embedding: { values: validVector } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ data: [{ embedding: validVector }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+
+    const openai = createEmbeddingProvider("openai", { apiKey: "test-key", fetchFn: mockFetch });
+    assert.equal((await openai.embed("qualifying child EITC")).length, EMBEDDING_DIMENSIONS);
+
+    const gemini = createEmbeddingProvider("gemini", { apiKey: "test-key", fetchFn: mockFetch });
+    assert.equal((await gemini.embed("qualifying child EITC")).length, EMBEDDING_DIMENSIONS);
+
+    assert.throws(
+      () =>
+        createEmbeddingProvider("openai-compatible", {
+          apiKey: "test-key",
+          baseUrl: "https://embed.example.org/v1",
+        }),
+      /Explicit embedding model is required/,
+    );
+
+    const compat = createEmbeddingProvider("openai-compatible", {
+      apiKey: "test-key",
+      model: "jina-embeddings-v3",
+      baseUrl: "https://embed.example.org/v1",
+      allowedHosts: ["embed.example.org"],
+      fetchFn: mockFetch,
+    });
+    assert.equal((await compat.embed("Form 13614-C intake")).length, EMBEDDING_DIMENSIONS);
   });
 });

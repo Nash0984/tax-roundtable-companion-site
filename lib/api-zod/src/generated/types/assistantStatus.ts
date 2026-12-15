@@ -19,4 +19,10 @@ export interface AssistantStatus {
   publishedGuidesCount: number;
   verifiedCorrectionsCount: number;
   taxParametersCount: number;
+  ragChunksCount: number;
+  embeddedChunksCount: number;
+  embeddingProviderConfigured: boolean;
+  /** @nullable */
+  embeddingModel: string | null;
+  pgvectorEnabled: boolean;
 }

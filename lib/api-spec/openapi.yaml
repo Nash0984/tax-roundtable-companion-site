@@ -113,6 +113,11 @@ components:
         - publishedGuidesCount
         - verifiedCorrectionsCount
         - taxParametersCount
+        - ragChunksCount
+        - embeddedChunksCount
+        - embeddingProviderConfigured
+        - embeddingModel
+        - pgvectorEnabled
       properties:
         providerConfigured:
           type: boolean
@@ -136,6 +141,16 @@ components:
           type: integer
         taxParametersCount:
           type: integer
+        ragChunksCount:
+          type: integer
+        embeddedChunksCount:
+          type: integer
+        embeddingProviderConfigured:
+          type: boolean
+        embeddingModel:
+          type: ["string", "null"]
+        pgvectorEnabled:
+          type: boolean
     AssistantQuestionInput:
       type: object
       required:
@@ -180,7 +195,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [tax_parameter, shared_rule, guide, correction]
+          enum: [tax_parameter, shared_rule, guide, correction, irs_publication_chunk]
         title:
           type: string
         section:

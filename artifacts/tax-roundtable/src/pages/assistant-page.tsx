@@ -22,6 +22,7 @@ const EVIDENCE_KIND_LABEL: Record<AssistantEvidenceItemData["kind"], string> = {
   shared_rule: "Shared rule record",
   guide: "Published VITA/TCE guide",
   correction: "Verified Pub correction",
+  irs_publication_chunk: "Official IRS publication page",
 };
 
 function renderParagraphWithCitations(
@@ -131,12 +132,19 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
               Checks {status.taxParametersCount} verified tax{" "}
               {status.taxParametersCount === 1 ? "parameter" : "parameters"},{" "}
               {status.publishedGuidesCount} published{" "}
-              {status.publishedGuidesCount === 1 ? "guide" : "guides"}, and{" "}
+              {status.publishedGuidesCount === 1 ? "guide" : "guides"},{" "}
               {status.verifiedCorrectionsCount} verified{" "}
-              {status.verifiedCorrectionsCount === 1 ? "correction" : "corrections"}
+              {status.verifiedCorrectionsCount === 1 ? "correction" : "corrections"}, and{" "}
+              {status.ragChunksCount.toLocaleString()} official IRS publication{" "}
+              {status.ragChunksCount === 1 ? "passage" : "passages"}
+              {status.pgvectorEnabled
+                ? status.embeddedChunksCount > 0 && status.embeddingProviderConfigured
+                  ? ` (${status.embeddedChunksCount.toLocaleString()} pgvector-indexed with ${status.embeddingModel}).`
+                  : " (PostgreSQL full-text active; pgvector ready for embeddings)."
+                : "."}
               {status.rulesApiConnected
-                ? " plus the connected shared rules API."
-                : ". Shared rules API is not connected in server config yet."}
+                ? " Shared rules API connected."
+                : ""}
               {!status.providerConfigured && (
                 <>
                   {" "}

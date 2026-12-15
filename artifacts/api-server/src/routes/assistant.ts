@@ -59,6 +59,11 @@ router.get("/assistant/status", async (req, res): Promise<void> => {
       publishedGuidesCount: summary.publishedGuidesCount,
       verifiedCorrectionsCount: summary.verifiedCorrectionsCount,
       taxParametersCount: summary.taxParametersCount,
+      ragChunksCount: summary.ragChunksCount,
+      embeddedChunksCount: summary.embeddedChunksCount,
+      embeddingProviderConfigured: summary.embeddingProviderConfigured,
+      embeddingModel: summary.embeddingModel,
+      pgvectorEnabled: summary.pgvectorEnabled,
     });
     res.json(payload);
   } catch (err) {

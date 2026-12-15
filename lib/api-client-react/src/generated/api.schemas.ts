@@ -27,6 +27,12 @@ export interface AssistantStatus {
   publishedGuidesCount: number;
   verifiedCorrectionsCount: number;
   taxParametersCount: number;
+  ragChunksCount: number;
+  embeddedChunksCount: number;
+  embeddingProviderConfigured: boolean;
+  /** @nullable */
+  embeddingModel: string | null;
+  pgvectorEnabled: boolean;
 }
 
 export interface AssistantQuestionInput {
@@ -55,6 +61,7 @@ export const AssistantEvidenceItemKind = {
   shared_rule: 'shared_rule',
   guide: 'guide',
   correction: 'correction',
+  irs_publication_chunk: 'irs_publication_chunk',
 } as const;
 
 export interface AssistantEvidenceItem {

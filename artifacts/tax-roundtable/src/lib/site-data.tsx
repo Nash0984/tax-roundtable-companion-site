@@ -167,12 +167,17 @@ export interface AssistantStatusData {
   publishedGuidesCount: number;
   verifiedCorrectionsCount: number;
   taxParametersCount: number;
+  ragChunksCount: number;
+  embeddedChunksCount: number;
+  embeddingProviderConfigured: boolean;
+  embeddingModel: string | null;
+  pgvectorEnabled: boolean;
 }
 
 export interface AssistantEvidenceItemData {
   label: string;
   id: string;
-  kind: "tax_parameter" | "shared_rule" | "guide" | "correction";
+  kind: "tax_parameter" | "shared_rule" | "guide" | "correction" | "irs_publication_chunk";
   title: string;
   section: string;
   text: string;
