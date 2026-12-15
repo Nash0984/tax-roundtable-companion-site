@@ -1,3 +1,4 @@
 - [Deployment and database targets](deployment-and-database.md) — Neon (`NEON_DATABASE_URL`) is the sole database and Railway (`railway-live` branch) is the production host; keep GitHub `main` untouched.
 - [Tax assistance goal](tax-assistance-goal.md) — user wants legally grounded tax assistance comparable to Marble.ai.
 - [UI naming and search conventions](ui-naming-conventions.md) — call `/admin/` "Admin" (never "Moderator desk"), keep one unified search engine everywhere, default tab to "Search" with a Neon-backed "Dear Brad" toggle.
+- [Admin roles and Groups.io boundary](admin-roles-and-groupsio.md) — use `admin`, `moderator`, and dormant `member` roles; Groups.io remains responsible for group email.
