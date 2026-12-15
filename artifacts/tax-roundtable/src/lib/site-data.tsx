@@ -177,7 +177,13 @@ export interface AssistantStatusData {
 export interface AssistantEvidenceItemData {
   label: string;
   id: string;
-  kind: "tax_parameter" | "shared_rule" | "guide" | "correction" | "irs_publication_chunk";
+  kind:
+    | "tax_parameter"
+    | "shared_rule"
+    | "guide"
+    | "correction"
+    | "publication"
+    | "irs_publication_chunk";
   title: string;
   section: string;
   text: string;
@@ -209,6 +215,24 @@ export interface AssistantAnswerData {
   message: string;
   verification: AssistantVerificationData;
   evidence: AssistantEvidenceItemData[];
+}
+
+export interface UnifiedSearchData {
+  query: string;
+  taxYear: number | null;
+  total: number;
+  results: AssistantEvidenceItemData[];
+}
+
+export async function fetchUnifiedSearch(payload: {
+  q: string;
+  taxYear?: number;
+  limit?: number;
+}): Promise<UnifiedSearchData> {
+  const params = new URLSearchParams({ q: payload.q });
+  if (payload.taxYear !== undefined) params.set("taxYear", String(payload.taxYear));
+  if (payload.limit !== undefined) params.set("limit", String(payload.limit));
+  return fetchJson(`api/search?${params.toString()}`);
 }
 
 export async function fetchAssistantStatus(): Promise<AssistantStatusData> {

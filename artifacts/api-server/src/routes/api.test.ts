@@ -6,6 +6,7 @@ import { closeNeonPool, getNeonPool } from "@workspace/db/neon";
 import {
   AskAssistantResponse,
   GetAssistantStatusResponse,
+  SearchCorpusResponse,
 } from "@workspace/api-zod";
 import app from "../app";
 
@@ -695,6 +696,59 @@ describe("API server endpoints", () => {
       assert.equal(insertCall.values?.[1], "Pub 4012");
       assert.equal(insertCall.values?.[2], 2026);
       assert.equal(insertCall.values?.[3], "C-5");
+    });
+  });
+
+  describe("GET /api/search", () => {
+    it("rejects empty or missing query with 400", async () => {
+      const res = await fetch(`${baseUrl}/api/search?q=`);
+      assert.equal(res.status, 400);
+    });
+
+    it("blocks personal details in search queries with 422 PRIVACY_BLOCKED", async () => {
+      const res = await fetch(`${baseUrl}/api/search?q=${encodeURIComponent("SSN 123-45-6789")}`);
+      assert.equal(res.status, 422);
+      const body = (await res.json()) as { code: string };
+      assert.equal(body.code, "PRIVACY_BLOCKED");
+    });
+
+    it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
+      const res = await fetch(`${baseUrl}/api/search?q=${encodeURIComponent("VITA intake form")}`);
+      assert.equal(res.status, 503);
+      const body = (await res.json()) as { code: string };
+      assert.equal(body.code, "DB_NOT_CONFIGURED");
+    });
+
+    it("returns schema-valid unified results across guides and publications", async () => {
+      stubNeonQueries(async (sql) => {
+        if (sql.includes("FROM tax_seasons")) return { rows: [{ tax_year: 2026 }] };
+        if (sql.includes("FROM publications")) {
+          return {
+            rows: [
+              {
+                id: "form-13614-c-2026",
+                pub_code: "Form 13614-C",
+                title: "Form 13614-C — Intake/Interview and Quality Review Sheet",
+                tax_year: 2026,
+                tag: "Current tax year",
+                official_url: "https://www.irs.gov/pub/irs-pdf/f13614c.pdf",
+                note: "Required VITA/TCE intake sheet.",
+                published_on: "2025-10-01",
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      });
+
+      const res = await fetch(
+        `${baseUrl}/api/search?q=${encodeURIComponent("help with VITA intake form")}&taxYear=2026`,
+      );
+      assert.equal(res.status, 200);
+      const parsed = SearchCorpusResponse.parse(await res.json());
+      assert.equal(parsed.total, 1);
+      assert.equal(parsed.results[0]?.kind, "publication");
+      assert.match(parsed.results[0]?.title ?? "", /13614-C/);
     });
   });
 

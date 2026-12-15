@@ -29,7 +29,9 @@ import type {
   AssistantQuestionInput,
   AssistantStatus,
   ErrorResponse,
-  HealthStatus
+  HealthStatus,
+  SearchCorpusParams,
+  SearchResponse
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -382,4 +384,125 @@ export const useAskAssistant = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getAskAssistantMutationOptions(options), queryClient);
     }
+
+export const getSearchCorpusUrl = (params: SearchCorpusParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/search?${stringifiedParams}` : `/api/search`
+}
+
+/**
+ * Runs the same hybrid PostgreSQL retrieval engine used by the grounded assistant across effective-dated tax parameters, published guides, verified Pub corrections, official IRS forms/publications, and all ingested IRS publication pages.
+ * @summary Unified natural-language search across all verified site and IRS sources
+ */
+export const searchCorpus = async (params: SearchCorpusParams, options?: Parameters<typeof customFetch>[1]): Promise<SearchResponse> => {
+
+  return customFetch<SearchResponse>(getSearchCorpusUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchCorpusQueryKey = (params?: SearchCorpusParams,) => {
+    return [
+    `/api/search`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchCorpusQueryOptions = <TData = Awaited<ReturnType<typeof searchCorpus>>, TError = ErrorType<ErrorResponse>>(params: SearchCorpusParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchCorpus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchCorpusQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchCorpus>>> = ({ signal }) => searchCorpus(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchCorpus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SearchCorpusQueryResult = NonNullable<Awaited<ReturnType<typeof searchCorpus>>>
+export type SearchCorpusQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Runs the same hybrid PostgreSQL retrieval engine used by the grounded assistant across effective-dated tax parameters, published guides, verified Pub corrections, official IRS forms/publications, and all ingested IRS publication pages.
+ * @summary Unified natural-language search across all verified site and IRS sources
+ */
+export function useSearchCorpus<TData = Awaited<ReturnType<typeof searchCorpus>>, TError = ErrorType<ErrorResponse>>(
+ params: SearchCorpusParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchCorpus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchCorpus>>,
+          TError,
+          Awaited<ReturnType<typeof searchCorpus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Runs the same hybrid PostgreSQL retrieval engine used by the grounded assistant across effective-dated tax parameters, published guides, verified Pub corrections, official IRS forms/publications, and all ingested IRS publication pages.
+ * @summary Unified natural-language search across all verified site and IRS sources
+ */
+export function useSearchCorpus<TData = Awaited<ReturnType<typeof searchCorpus>>, TError = ErrorType<ErrorResponse>>(
+ params: SearchCorpusParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchCorpus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchCorpus>>,
+          TError,
+          Awaited<ReturnType<typeof searchCorpus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Runs the same hybrid PostgreSQL retrieval engine used by the grounded assistant across effective-dated tax parameters, published guides, verified Pub corrections, official IRS forms/publications, and all ingested IRS publication pages.
+ * @summary Unified natural-language search across all verified site and IRS sources
+ */
+export function useSearchCorpus<TData = Awaited<ReturnType<typeof searchCorpus>>, TError = ErrorType<ErrorResponse>>(
+ params: SearchCorpusParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchCorpus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Runs the same hybrid PostgreSQL retrieval engine used by the grounded assistant across effective-dated tax parameters, published guides, verified Pub corrections, official IRS forms/publications, and all ingested IRS publication pages.
+ * @summary Unified natural-language search across all verified site and IRS sources
+ */
+export function useSearchCorpus<TData = Awaited<ReturnType<typeof searchCorpus>>, TError = ErrorType<ErrorResponse>>(
+ params: SearchCorpusParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchCorpus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSearchCorpusQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 

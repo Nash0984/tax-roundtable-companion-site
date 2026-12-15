@@ -61,6 +61,7 @@ export const AssistantEvidenceItemKind = {
   shared_rule: 'shared_rule',
   guide: 'guide',
   correction: 'correction',
+  publication: 'publication',
   irs_publication_chunk: 'irs_publication_chunk',
 } as const;
 
@@ -111,4 +112,30 @@ export interface AssistantAnswer {
   verification: AssistantVerification;
   evidence: AssistantEvidenceItem[];
 }
+
+export interface SearchResponse {
+  query: string;
+  /** @nullable */
+  taxYear: number | null;
+  total: number;
+  results: AssistantEvidenceItem[];
+}
+
+export type SearchCorpusParams = {
+  /**
+   * @minLength 1
+   * @maxLength 500
+   */
+  q: string;
+  /**
+   * @minimum 2020
+   * @maximum 2035
+   */
+  taxYear?: number;
+  /**
+   * @minimum 1
+   * @maximum 30
+   */
+  limit?: number;
+};
 

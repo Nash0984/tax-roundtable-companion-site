@@ -21,9 +21,10 @@ const EDGE_MARKS = /^[.,'-]+|[.,'-]+$/g;
 const POSSESSIVE = /'s$/;
 const SUFFIX = /(ing|ed|es|s)$/;
 const STOP_WORDS = new Set([
-  "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for",
-  "from", "how", "i", "if", "in", "is", "it", "my", "of", "on", "or", "should",
-  "the", "to", "what", "when", "which", "with", "you", "your",
+  "a", "about", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "explain",
+  "find", "for", "from", "get", "help", "how", "i", "if", "in", "info", "information", "is",
+  "it", "me", "my", "need", "of", "on", "or", "please", "question", "should", "tell", "the",
+  "to", "want", "what", "when", "where", "which", "with", "you", "your",
 ]);
 
 const BM25_K1 = 1.5;
@@ -428,7 +429,7 @@ export async function retrieveGroundedEvidence(
   limit = 6,
 ): Promise<{ evidence: EvidenceRecord[]; rulesApiConnected: boolean }> {
   const pool = getNeonPool();
-  const [seasonRes, paramsRes, guidesRes, correctionsRes] = await Promise.all([
+  const [seasonRes, paramsRes, guidesRes, correctionsRes, pubsRes] = await Promise.all([
     pool.query(`SELECT tax_year FROM tax_seasons WHERE is_active = true ORDER BY tax_year DESC LIMIT 1`),
     pool.query(
       `SELECT id, parameter_key, label, jurisdiction, tax_year, effective_from, effective_to,
@@ -449,6 +450,14 @@ export async function retrieveGroundedEvidence(
        WHERE status = 'Verified' AND show_on_site = true
        ORDER BY verified_on DESC`,
     ),
+    pool
+      .query(
+        `SELECT id, pub_code, title, tax_year, tag, official_url, note, published_on
+         FROM publications
+         WHERE is_current = true
+         ORDER BY sort_order ASC`,
+      )
+      .catch(() => ({ rows: [] })),
   ]);
 
   const activeTaxYear = Number(seasonRes.rows[0]?.tax_year ?? new Date().getUTCFullYear());
@@ -614,6 +623,32 @@ export async function retrieveGroundedEvidence(
       asOf: toIsoDate(row.verified_on),
       primarySources: normalizeSources(row.primary_sources),
       boost: 1.2,
+    });
+  }
+
+  for (const row of pubsRes.rows) {
+    const pubCode = String(row.pub_code ?? "").trim();
+    const title = String(row.title ?? "").trim();
+    const note = String(row.note ?? "").trim();
+    const tag = String(row.tag ?? "").trim();
+    const officialUrl = String(row.official_url ?? "").trim();
+    const text = [title, note, tag ? `Category: ${tag}.` : ""].filter(Boolean).join(" — ");
+    if (!text) continue;
+
+    candidates.push({
+      id: `publication:${String(row.id)}`,
+      kind: "publication",
+      title: title || pubCode || "Official IRS Publication",
+      section: tag || "Forms & desk aids",
+      text,
+      url: "/files/",
+      taxYear: row.tax_year ? Number(row.tax_year) : null,
+      effectiveFrom: null,
+      asOf: toIsoDate(row.published_on),
+      primarySources: officialUrl.startsWith("https://")
+        ? [{ label: pubCode || title, url: officialUrl }]
+        : [],
+      boost: 1.12,
     });
   }
 

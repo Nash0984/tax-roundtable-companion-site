@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useRoute, useSearch } from "wouter";
 import {
   BookOpen,
@@ -26,14 +27,16 @@ import {
   Status,
 } from "@/components/content-ui";
 import {
+  ApiRequestError,
+  fetchUnifiedSearch,
   FILE_TAGS,
   formatDate,
   formatTaxYearsRange,
   plain,
   submitErrataReport,
   submitGuideHelpful,
-  textMatch,
   topicNameFromList,
+  type AssistantEvidenceItemData,
   type LiveGuide,
   type SiteBootstrapData,
 } from "@/lib/site-data";
@@ -635,38 +638,14 @@ export function PrintGuidePage() {
   );
 }
 
-function guideSearchableText(guide: LiveGuide): string {
-  const sectionText = guide.sections.flatMap((section) => [
-    section.heading,
-    ...section.blocks.map((block) =>
-      block.kind === "paragraph"
-        ? block.text
-        : block.kind === "steps"
-          ? block.items.join(" ")
-          : `${block.caption} ${block.columns.join(" ")} ${block.rows.flat().join(" ")}`,
-    ),
-  ]);
-  const optionText = (guide.options ?? []).flatMap((option) => [
-    option.title,
-    option.bestFor,
-    option.whatToDo,
-    option.downside,
-  ]);
-  const sourceText = guide.sources.flatMap((source) => [source.label, source.why]);
-  return [
-    guide.title,
-    guide.summary,
-    guide.shortAnswer,
-    guide.scope,
-    guide.sourceLine,
-    guide.atYourSite,
-    guide.references.join(" "),
-    guide.keywords.join(" "),
-    ...sectionText,
-    ...optionText,
-    ...sourceText,
-  ].join(" ");
-}
+const SEARCH_KIND_LABEL: Record<AssistantEvidenceItemData["kind"], string> = {
+  tax_parameter: "Tax year number",
+  shared_rule: "Shared rule",
+  guide: "How-to guide",
+  correction: "Pub correction",
+  publication: "Form & desk aid",
+  irs_publication_chunk: "Official IRS publication",
+};
 
 function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
   const search = useSearch();
@@ -679,47 +658,18 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
     rawYear === "all" || (rawYear && validYears.has(rawYear)) ? rawYear : defaultYear;
   const yearLabel =
     year === "all" ? formatTaxYearsRange(data.taxSeasons) : `${year} returns`;
+  const taxYearFilter = year === "all" ? undefined : Number(year);
 
-  const guides = data.guides.filter(
-    (guide) =>
-      (year === "all" || String(guide.taxYear) === year) &&
-      q &&
-      textMatch(guideSearchableText(guide), q),
-  );
-  const corrections = q
-    ? data.corrections.filter((item) =>
-        textMatch(
-          `${item.publication} ${item.page} ${item.alsoAffects} ${item.whatIsWrong} ${item.whatToDoInstead} ${item.primarySources.map((source) => source.label).join(" ")}`,
-          q,
-        ),
-      )
-    : [];
-  const files = q
-    ? data.files.filter(
-        (file) =>
-          Boolean(safeHttpsHref(file.externalUrl || "")) &&
-          textMatch(`${file.title} ${file.tag} ${file.note}`, q),
-      )
-    : [];
-  const links = q
-    ? data.links.filter(
-        (link) =>
-          Boolean(safeHttpsHref(link.url)) &&
-          textMatch(`${link.title} ${link.description}`, q),
-      )
-    : [];
-  const parameters = q
-    ? data.parameters.filter(
-        (param) =>
-          (year === "all" || String(param.taxYear) === year) &&
-          textMatch(
-            `${param.label} ${param.parameterKey} ${param.valueText} ${param.authorityCitation} ${param.notes} ${param.taxYear}`,
-            q,
-          ),
-      )
-    : [];
-  const hits =
-    guides.length + corrections.length + files.length + links.length + parameters.length;
+  const searchQuery = useQuery({
+    queryKey: ["unified-search", q, taxYearFilter ?? "all"],
+    queryFn: () => fetchUnifiedSearch({ q, taxYear: taxYearFilter, limit: 15 }),
+    enabled: Boolean(q) && !containsPersonalDetails(q),
+    staleTime: 30_000,
+    retry: 1,
+  });
+
+  const isPrivacyBlocked = Boolean(q) && containsPersonalDetails(q);
+  const results = searchQuery.data?.results ?? [];
 
   return (
     <SiteShell>
@@ -727,112 +677,87 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
         <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Search" }]} />
         {!q ? (
           <>
-            <h1>Search the site</h1>
+            <h1>Search everything</h1>
+            <p className="lead">
+              Search across effective-dated tax parameters, how-to guides, verified Pub corrections,
+              forms, and official IRS publication pages in plain English.
+            </p>
             <div className="card">
               <SearchForm key="empty" label="Search" />
             </div>
           </>
-        ) : hits ? (
+        ) : isPrivacyBlocked ? (
+          <>
+            <h1>Personal details removed from search</h1>
+            <div className="alert alert-warn" role="alert" data-testid="status-search-results">
+              Remove any taxpayer ID (SSN, ITIN, EIN), email address, or phone number before
+              searching.
+            </div>
+            <div className="card stack-gap">
+              <SearchForm key={q} label="Search again" />
+            </div>
+          </>
+        ) : searchQuery.isLoading ? (
+          <>
+            <h1>Searching verified sources...</h1>
+            <div className="alert" data-testid="status-search-results">
+              Searching tax parameters, guides, Pub corrections, forms, and official IRS publication
+              pages for <strong>{q}</strong>.
+            </div>
+          </>
+        ) : searchQuery.isError ? (
+          <>
+            <h1>Search unavailable</h1>
+            <div className="alert alert-warn" role="alert" data-testid="status-search-results">
+              {searchQuery.error instanceof ApiRequestError
+                ? searchQuery.error.message
+                : "Could not reach the search server. Try again in a moment."}
+            </div>
+            <div className="card stack-gap">
+              <SearchForm key={q} label="Search again" defaultValue={q} />
+            </div>
+          </>
+        ) : results.length > 0 ? (
           <>
             <h1>Search results</h1>
             <div className="alert" data-testid="status-search-results">
-              Results for <strong>{q}</strong>, {yearLabel}.
+              Found <strong>{results.length}</strong>{" "}
+              {results.length === 1 ? "match" : "matches"} for <strong>{q}</strong> ({yearLabel})
+              across verified guides, tax parameters, forms, and official IRS publications.{" "}
+              <Link href={`/assistant/?q=${encodeURIComponent(q)}`}>
+                Open in grounded Q&amp;A
+              </Link>
             </div>
-            {parameters.length > 0 && (
-              <section>
-                <h2>Tax year numbers &amp; thresholds</h2>
-                <div className="card">
-                  <ul className="ulist">
-                    {parameters.map((param) => (
-                      <li key={param.id}>
-                        <span>
-                          <strong>{param.label}</strong> ({param.taxYear}):{" "}
-                          <span className="mono">{param.valueText}</span> —{" "}
-                          {param.authorityUrl ? (
-                            <External href={param.authorityUrl}>
-                              {param.authorityCitation}
-                            </External>
-                          ) : (
-                            param.authorityCitation
-                          )}
-                        </span>
-                        <Badge tone="b-blue">TY {param.taxYear}</Badge>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </section>
-            )}
-            {guides.length > 0 && (
-              <section>
-                <h2>How-to guides</h2>
-                <ul className="glist">
-                  {guides.map((guide) => (
-                    <GuideCard key={guide.slug} guide={guide} />
+
+            <ol className="sources" data-testid="list-unified-search-results">
+              {results.map((item) => (
+                <li key={item.id}>
+                  <p>
+                    <strong>
+                      {item.title} — {item.section}
+                    </strong>{" "}
+                    <span className="tag">{SEARCH_KIND_LABEL[item.kind]}</span>
+                  </p>
+                  <p>{item.text}</p>
+                  <p className="assistant-steps">
+                    {item.taxYear ? `Tax Year ${item.taxYear}` : "Evergreen"}
+                    {item.effectiveFrom ? ` · Effective ${item.effectiveFrom}` : ""}
+                    {item.asOf ? ` · Verified ${item.asOf}` : ""}
+                  </p>
+                  {item.url && item.url.startsWith("/") && (
+                    <p>
+                      <Link href={item.url}>Open on this site</Link>
+                    </p>
+                  )}
+                  {item.primarySources.map((source) => (
+                    <p key={source.url}>
+                      <External href={source.url}>{source.label}</External>
+                    </p>
                   ))}
-                </ul>
-              </section>
-            )}
-            {corrections.length > 0 && (
-              <section>
-                <h2>Pub corrections</h2>
-                <div className="card">
-                  <ul className="ulist">
-                    {corrections.map((item) => (
-                      <li key={item.id}>
-                        <span>
-                          <Link href="/errata/">
-                            <span className="mono">{item.publication}</span> {item.page}
-                          </Link>
-                          : {plain(item.whatIsWrong)}
-                        </span>
-                        <Status status={item.status} />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </section>
-            )}
-            {files.length > 0 && (
-              <section>
-                <h2>Forms &amp; desk aids</h2>
-                <ul className="flist">
-                  {files.map((file) => {
-                    const externalUrl = safeHttpsHref(file.externalUrl || "");
-                    return (
-                      <li className="fitem" key={file.id}>
-                        <FileText />
-                        <div className="f-body">
-                          <h3>
-                            <External href={externalUrl}>{file.title}</External>
-                          </h3>
-                          <p>{file.note}</p>
-                        </div>
-                        <Badge tone="b-gray">{file.tag}</Badge>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            )}
-            {links.length > 0 && (
-              <section>
-                <h2>Start here &amp; external links</h2>
-                <ul className="flist">
-                  {links.map((link) => (
-                    <li className="fitem" key={link.id}>
-                      <FolderOpen />
-                      <div className="f-body">
-                        <h3>
-                          <External href={link.url}>{plain(link.title)}</External>
-                        </h3>
-                        {link.description && <p>{link.description}</p>}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
+                </li>
+              ))}
+            </ol>
+
             <div className="card stack-gap">
               <SearchForm key={q} label="Search again" defaultValue={q} />
             </div>
@@ -843,11 +768,17 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
               Nothing found for ‘{q}’ in {yearLabel}.
             </h1>
             <p className="lead">
-              Try a form number, a Pub page such as C-3, or a reject code such as IND-181-01.
+              Try a form number, a Pub page such as C-3, a reject code such as IND-181-01, or a
+              plain-English tax question.
             </p>
-            <Link className="btn btn-outline" href="/errata/">
-              Check Pub corrections
-            </Link>
+            <div className="btn-row">
+              <Link className="btn btn-outline" href="/errata/">
+                Check Pub corrections
+              </Link>
+              <Link className="btn btn-outline" href={`/assistant/?q=${encodeURIComponent(q)}`}>
+                Ask in grounded Q&amp;A
+              </Link>
+            </div>
             <div className="card stack-gap">
               <SearchForm key={q} label="Search again" defaultValue={q} />
             </div>

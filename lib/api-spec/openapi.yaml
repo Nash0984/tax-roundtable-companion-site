@@ -82,6 +82,59 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /search:
+    get:
+      operationId: searchCorpus
+      tags: [assistant]
+      summary: Unified natural-language search across all verified site and IRS sources
+      description: Runs the same hybrid PostgreSQL retrieval engine used by the grounded assistant across effective-dated tax parameters, published guides, verified Pub corrections, official IRS forms/publications, and all ingested IRS publication pages.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 500
+        - name: taxYear
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 2020
+            maximum: 2035
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+      responses:
+        "200":
+          description: Ranked unified search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponse"
+        "400":
+          description: Invalid or empty search query
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Query rejected because it appears to contain personal or taxpayer-identifying details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -195,7 +248,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [tax_parameter, shared_rule, guide, correction, irs_publication_chunk]
+          enum: [tax_parameter, shared_rule, guide, correction, publication, irs_publication_chunk]
         title:
           type: string
         section:
@@ -271,6 +324,24 @@ components:
         verification:
           $ref: "#/components/schemas/AssistantVerification"
         evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantEvidenceItem"
+    SearchResponse:
+      type: object
+      required:
+        - query
+        - taxYear
+        - total
+        - results
+      properties:
+        query:
+          type: string
+        taxYear:
+          type: ["integer", "null"]
+        total:
+          type: integer
+        results:
           type: array
           items:
             $ref: "#/components/schemas/AssistantEvidenceItem"

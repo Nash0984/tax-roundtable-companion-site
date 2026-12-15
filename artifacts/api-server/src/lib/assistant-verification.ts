@@ -11,7 +11,13 @@
 export interface EvidenceRecord {
   label: string;
   id: string;
-  kind: "tax_parameter" | "shared_rule" | "guide" | "correction" | "irs_publication_chunk";
+  kind:
+    | "tax_parameter"
+    | "shared_rule"
+    | "guide"
+    | "correction"
+    | "publication"
+    | "irs_publication_chunk";
   title: string;
   section: string;
   text: string;

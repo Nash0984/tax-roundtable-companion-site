@@ -1,6 +1,6 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { Breadcrumbs, External, SiteDataGate, SiteShell } from "@/components/content-ui";
 import { containsPersonalDetails } from "@/privacy/find-taxpayer-id-numbers";
 import {
@@ -22,6 +22,7 @@ const EVIDENCE_KIND_LABEL: Record<AssistantEvidenceItemData["kind"], string> = {
   shared_rule: "Shared rule record",
   guide: "Published VITA/TCE guide",
   correction: "Verified Pub correction",
+  publication: "Forms & desk aids",
   irs_publication_chunk: "Official IRS publication page",
 };
 
@@ -65,10 +66,24 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
     [data.prompts],
   );
 
-  const [question, setQuestion] = useState("");
+  const searchString = useSearch();
+  const initialQuery = useMemo(() => {
+    const params = new URLSearchParams(searchString);
+    return (params.get("q") ?? "").trim();
+  }, [searchString]);
+  const ranInitialQuery = useRef("");
+
+  const [question, setQuestion] = useState(initialQuery);
   const [history, setHistory] = useState<Turn[]>([]);
   const [warning, setWarning] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (initialQuery && ranInitialQuery.current !== initialQuery) {
+      ranInitialQuery.current = initialQuery;
+      void ask(initialQuery);
+    }
+  }, [initialQuery]);
 
   async function ask(value = question) {
     const text = value.trim();

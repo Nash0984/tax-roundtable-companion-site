@@ -4,6 +4,8 @@ import {
   AskAssistantBody,
   AskAssistantResponse,
   GetAssistantStatusResponse,
+  SearchCorpusQueryParams,
+  SearchCorpusResponse,
 } from "@workspace/api-zod";
 import { containsPersonalDetails } from "../lib/privacy";
 import {
@@ -43,6 +45,51 @@ function handleAssistantDbError(res: Response, err: unknown): void {
     code: "DB_ERROR",
   });
 }
+
+router.get("/search", async (req, res): Promise<void> => {
+  const parsed = SearchCorpusQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Please enter a search query between 1 and 500 characters.",
+      code: "INVALID_QUERY",
+    });
+    return;
+  }
+
+  const query = parsed.data.q.trim();
+  if (!query) {
+    res.status(400).json({
+      error: "Please enter a search query first.",
+      code: "INVALID_QUERY",
+    });
+    return;
+  }
+
+  if (containsPersonalDetails(query)) {
+    req.log.warn({ code: "PRIVACY_BLOCKED" }, "Search rejected query containing personal details");
+    res.status(422).json({
+      error:
+        "This looks like an SSN, ITIN, EIN, email address, or phone number. Remove personal details before searching.",
+      code: "PRIVACY_BLOCKED",
+    });
+    return;
+  }
+
+  try {
+    const limit = parsed.data.limit ?? 15;
+    const { evidence } = await retrieveGroundedEvidence(query, parsed.data.taxYear, limit);
+    const payload = SearchCorpusResponse.parse({
+      query,
+      taxYear: parsed.data.taxYear ?? null,
+      total: evidence.length,
+      results: evidence,
+    });
+    res.json(payload);
+  } catch (err) {
+    req.log.error({ err }, "Failed to execute unified search");
+    handleAssistantDbError(res, err);
+  }
+});
 
 router.get("/assistant/status", async (req, res): Promise<void> => {
   try {

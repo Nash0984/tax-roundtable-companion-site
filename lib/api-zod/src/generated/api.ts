@@ -73,7 +73,51 @@ export const AskAssistantResponse = zod.object({
   "evidence": zod.array(zod.object({
   "label": zod.string(),
   "id": zod.string(),
-  "kind": zod.enum(['tax_parameter', 'shared_rule', 'guide', 'correction', 'irs_publication_chunk']),
+  "kind": zod.enum(['tax_parameter', 'shared_rule', 'guide', 'correction', 'publication', 'irs_publication_chunk']),
+  "title": zod.string(),
+  "section": zod.string(),
+  "text": zod.string(),
+  "url": zod.string().nullable(),
+  "taxYear": zod.int().nullable(),
+  "effectiveFrom": zod.string().nullable(),
+  "asOf": zod.string(),
+  "primarySources": zod.array(zod.object({
+  "label": zod.string(),
+  "url": zod.string()
+}))
+}))
+})
+
+
+/**
+ * Runs the same hybrid PostgreSQL retrieval engine used by the grounded assistant across effective-dated tax parameters, published guides, verified Pub corrections, official IRS forms/publications, and all ingested IRS publication pages.
+ * @summary Unified natural-language search across all verified site and IRS sources
+ */
+export const searchCorpusQueryQMin = 1;
+export const searchCorpusQueryQMax = 500;
+
+export const searchCorpusQueryTaxYearMin = 2020;
+export const searchCorpusQueryTaxYearMax = 2035;
+
+export const searchCorpusQueryLimitMin = 1;
+export const searchCorpusQueryLimitMax = 30;
+
+
+
+export const SearchCorpusQueryParams = zod.object({
+  "q": zod.coerce.string().min(searchCorpusQueryQMin).max(searchCorpusQueryQMax),
+  "taxYear": zod.coerce.number().int().min(searchCorpusQueryTaxYearMin).max(searchCorpusQueryTaxYearMax).optional(),
+  "limit": zod.coerce.number().int().min(searchCorpusQueryLimitMin).max(searchCorpusQueryLimitMax).optional()
+})
+
+export const SearchCorpusResponse = zod.object({
+  "query": zod.string(),
+  "taxYear": zod.int().nullable(),
+  "total": zod.int(),
+  "results": zod.array(zod.object({
+  "label": zod.string(),
+  "id": zod.string(),
+  "kind": zod.enum(['tax_parameter', 'shared_rule', 'guide', 'correction', 'publication', 'irs_publication_chunk']),
   "title": zod.string(),
   "section": zod.string(),
   "text": zod.string(),
