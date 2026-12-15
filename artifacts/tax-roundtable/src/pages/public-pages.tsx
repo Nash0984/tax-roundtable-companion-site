@@ -32,6 +32,7 @@ import {
   FILE_TAGS,
   formatDate,
   formatTaxYearsRange,
+  getSearchAskLabel,
   plain,
   submitErrataReport,
   submitGuideHelpful,
@@ -724,8 +725,8 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
               Found <strong>{results.length}</strong>{" "}
               {results.length === 1 ? "match" : "matches"} for <strong>{q}</strong> ({yearLabel})
               across verified guides, tax parameters, forms, and official IRS publications.{" "}
-              <Link href={`/assistant/?q=${encodeURIComponent(q)}`}>
-                Open in grounded Q&amp;A
+              <Link href={`/ask/?q=${encodeURIComponent(q)}`}>
+                Open in {getSearchAskLabel(data.settings)}
               </Link>
             </div>
 
@@ -775,8 +776,8 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
               <Link className="btn btn-outline" href="/errata/">
                 Check Pub corrections
               </Link>
-              <Link className="btn btn-outline" href={`/assistant/?q=${encodeURIComponent(q)}`}>
-                Ask in grounded Q&amp;A
+              <Link className="btn btn-outline" href={`/ask/?q=${encodeURIComponent(q)}`}>
+                Ask in {getSearchAskLabel(data.settings)}
               </Link>
             </div>
             <div className="card stack-gap">

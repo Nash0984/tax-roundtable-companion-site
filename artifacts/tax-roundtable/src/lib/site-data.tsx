@@ -103,6 +103,12 @@ export interface SyncStateRecord {
   lastError: string;
 }
 
+export interface SiteSettingRecord {
+  settingKey: string;
+  valueText: string;
+  description: string;
+}
+
 export interface ModeratorApiData {
   isSample: boolean;
   source: string;
@@ -113,6 +119,7 @@ export interface ModeratorApiData {
   topicSignals: (TopicSignalRow & { subgroupName?: string; topSubTags?: string[] })[];
   suggestions: GuideSuggestion[];
   syncState: SyncStateRecord[];
+  siteSettings?: SiteSettingRecord[];
 }
 
 export class ApiRequestError extends Error {
@@ -247,6 +254,43 @@ export async function askGroundedAssistant(payload: {
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export function getSearchAskLabel(settings?: Record<string, string>): string {
+  if (settings?.dear_brad_mode === "true") return "Dear Brad";
+  return settings?.search_tab_label?.trim() || "Search";
+}
+
+export async function updateDearBradMode(
+  enabled: boolean,
+): Promise<{ enabled: boolean; label: string }> {
+  const result = await fetchJson<{ enabled: boolean; label: string }>(
+    "api/site/settings/dear-brad",
+    {
+      method: "POST",
+      body: JSON.stringify({ enabled }),
+    },
+  );
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["site-bootstrap"] }),
+    queryClient.invalidateQueries({ queryKey: ["site-moderator"] }),
+  ]);
+  return result;
+}
+
+export async function updateSiteSetting(
+  settingKey: string,
+  valueText: string,
+): Promise<SiteSettingRecord> {
+  const result = await fetchJson<SiteSettingRecord>("api/site/settings", {
+    method: "POST",
+    body: JSON.stringify({ settingKey, valueText }),
+  });
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["site-bootstrap"] }),
+    queryClient.invalidateQueries({ queryKey: ["site-moderator"] }),
+  ]);
+  return result;
 }
 
 export async function submitGuideHelpful(

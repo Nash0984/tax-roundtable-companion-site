@@ -1,30 +1,43 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link } from "wouter";
-import { formatDate, plain, useSiteData, type LiveGuide, type SiteBootstrapData } from "@/lib/site-data";
+import {
+  formatDate,
+  getSearchAskLabel,
+  plain,
+  useSiteData,
+  type LiveGuide,
+  type SiteBootstrapData,
+} from "@/lib/site-data";
 
 export function SiteShell({ children, section = "none" }: { children: ReactNode; section?: string }) {
   const [open, setOpen] = useState(false);
   const { data } = useSiteData();
   const settings = data?.settings ?? {};
-  const siteTitle = settings.site_title || "Free Tax Prep Roundtable";
+  const siteTitle = settings.site_name || settings.site_title || "Free Tax Prep Roundtable";
   const siteTagline = settings.site_tagline || "For VITA and TCE volunteers";
   const peerBarText =
+    settings.peer_bar_notice ||
     settings.peer_bar_text ||
     "Volunteer resource for VITA and TCE programs. Not an official IRS website.";
   const footerDisclaimer =
+    settings.footer_notice ||
     settings.footer_disclaimer ||
     "Written for VITA and TCE volunteers. Not an official IRS website.";
-  const groupsIoUrl = safeHttpsHref(settings.groups_io_url || "");
+  const groupsIoUrl = safeHttpsHref(
+    settings.community_discussion_url || settings.groups_io_url || "",
+  );
   const groupsIoLabel = settings.groups_io_label || "Ask other volunteers on Groups.io";
   const contentAsOf = data?.contentAsOf ?? "";
+
+  const searchAskLabel = getSearchAskLabel(settings);
 
   const nav = [
     { label: "Home", href: "/", id: "home" },
     { label: "How-to guides", href: "/guides/", id: "guides" },
     { label: "Pub corrections", href: "/errata/", id: "errata" },
     { label: "Forms & desk aids", href: "/files/", id: "files" },
-    { label: "Ask the guides", href: "/assistant/", id: "assistant" },
+    { label: searchAskLabel, href: "/ask/", id: "assistant" },
   ];
 
   return (

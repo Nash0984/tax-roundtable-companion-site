@@ -7,6 +7,7 @@ import {
   ApiRequestError,
   askGroundedAssistant,
   fetchAssistantStatus,
+  getSearchAskLabel,
   type AssistantAnswerData,
   type AssistantEvidenceItemData,
   type SiteBootstrapData,
@@ -121,12 +122,13 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
   }
 
   const status = statusQuery.data;
+  const pageTitle = getSearchAskLabel(data.settings);
 
   return (
     <SiteShell section="assistant">
       <div className="wrap page">
-        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Ask the guides" }]} />
-        <h1>Ask the guides</h1>
+        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: pageTitle }]} />
+        <h1>{pageTitle}</h1>
         <p className="lead">
           Grounded tax and VITA reference answers backed by effective-dated tax parameters,
           published guides, verified Pub corrections, and a provider-neutral LLM adapter. Questions

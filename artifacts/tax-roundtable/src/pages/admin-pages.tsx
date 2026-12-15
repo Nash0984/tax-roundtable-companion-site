@@ -1,6 +1,150 @@
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Badge, Breadcrumbs, SiteShell, Status } from "@/components/content-ui";
-import { formatDate, plain, useModeratorData } from "@/lib/site-data";
+import {
+  ApiRequestError,
+  formatDate,
+  plain,
+  updateDearBradMode,
+  updateSiteSetting,
+  useModeratorData,
+  type SiteSettingRecord,
+} from "@/lib/site-data";
+
+function SiteSettingsEditor({ settings }: { settings: SiteSettingRecord[] }) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+
+  useEffect(() => {
+    const next: Record<string, string> = {};
+    for (const item of settings) {
+      next[item.settingKey] = item.valueText;
+    }
+    setDrafts(next);
+  }, [settings]);
+
+  const dearBradEnabled = drafts["dear_brad_mode"] === "true";
+  const editableSettings = settings.filter((item) => item.settingKey !== "dear_brad_mode");
+
+  async function toggleDearBrad() {
+    setSavingKey("dear_brad_mode");
+    setFeedback(null);
+    try {
+      const result = await updateDearBradMode(!dearBradEnabled);
+      setDrafts((curr) => ({ ...curr, dear_brad_mode: result.enabled ? "true" : "false" }));
+      setFeedback({
+        kind: "ok",
+        text: `Navigation and search page label is now "${result.label}".`,
+      });
+    } catch (err) {
+      setFeedback({
+        kind: "err",
+        text: err instanceof ApiRequestError ? err.message : "Could not update Dear Brad mode.",
+      });
+    } finally {
+      setSavingKey(null);
+    }
+  }
+
+  async function saveSetting(settingKey: string) {
+    const valueText = (drafts[settingKey] ?? "").trim();
+    if (!valueText) {
+      setFeedback({ kind: "err", text: `${settingKey} cannot be empty.` });
+      return;
+    }
+    setSavingKey(settingKey);
+    setFeedback(null);
+    try {
+      await updateSiteSetting(settingKey, valueText);
+      setFeedback({ kind: "ok", text: `Saved ${settingKey} to Neon.` });
+    } catch (err) {
+      setFeedback({
+        kind: "err",
+        text: err instanceof ApiRequestError ? err.message : `Could not save ${settingKey}.`,
+      });
+    } finally {
+      setSavingKey(null);
+    }
+  }
+
+  return (
+    <section className="card panel stack-gap" id="admin-site-settings">
+      <h2>Site settings (live in Neon)</h2>
+      <p className="muted">
+        Every label, banner, URL, and display option stored in Neon can be edited here without
+        changing code.
+      </p>
+
+      {feedback && (
+        <div
+          className={`alert ${feedback.kind === "ok" ? "alert-ok" : "alert-warn"}`}
+          role="status"
+          data-testid="status-admin-settings-feedback"
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      <div className="head-row stack-gap">
+        <div>
+          <strong>“Dear Brad” mode</strong>
+          <p className="small muted">
+            Toggle the navigation tab and page heading between{" "}
+            <span className="mono">{drafts["search_tab_label"] || "Search"}</span> and{" "}
+            <span className="mono">Dear Brad</span>.
+          </p>
+        </div>
+        <button
+          type="button"
+          className={dearBradEnabled ? "btn" : "btn btn-outline"}
+          data-testid="button-toggle-dear-brad"
+          disabled={savingKey === "dear_brad_mode"}
+          onClick={() => void toggleDearBrad()}
+        >
+          {savingKey === "dear_brad_mode"
+            ? "Saving..."
+            : dearBradEnabled
+              ? "Dear Brad: ON (click to switch back)"
+              : "Dear Brad: OFF (click to enable)"}
+        </button>
+      </div>
+
+      <ul className="alist stack-gap">
+        {editableSettings.map((item) => (
+          <li key={item.settingKey}>
+            <label className="label" htmlFor={`setting-${item.settingKey}`}>
+              <span className="mono">{item.settingKey}</span>
+            </label>
+            {item.description && <p className="small muted">{item.description}</p>}
+            <div className="search-row">
+              <input
+                id={`setting-${item.settingKey}`}
+                data-testid={`input-setting-${item.settingKey}`}
+                className="input"
+                type="text"
+                maxLength={500}
+                value={drafts[item.settingKey] ?? ""}
+                onChange={(event) =>
+                  setDrafts((curr) => ({ ...curr, [item.settingKey]: event.target.value }))
+                }
+              />
+              <button
+                type="button"
+                className="btn btn-outline"
+                data-testid={`button-save-${item.settingKey}`}
+                disabled={savingKey === item.settingKey}
+                onClick={() => void saveSetting(item.settingKey)}
+              >
+                {savingKey === item.settingKey ? "Saving..." : "Save"}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export function AdminPage() {
   const { data, isLoading, error, refetch } = useModeratorData();
@@ -10,7 +154,7 @@ export function AdminPage() {
       <SiteShell>
         <div className="wrap page">
           <div className="card" role="status" aria-live="polite">
-            <p>Loading moderator desk from Neon…</p>
+            <p>Loading Admin from Neon…</p>
           </div>
         </div>
       </SiteShell>
@@ -22,7 +166,7 @@ export function AdminPage() {
       <SiteShell>
         <div className="wrap page">
           <div className="alert alert-warn" role="alert">
-            <strong>Could not load moderator desk.</strong>{" "}
+            <strong>Could not load Admin.</strong>{" "}
             {error?.message || "Neon database is unavailable."}
           </div>
           <p className="stack-gap">
@@ -45,13 +189,12 @@ export function AdminPage() {
     <SiteShell>
       <div className="wrap page">
         <div className="head-row">
-          <h1>Moderator desk</h1>
-          <Badge tone="b-blue">Live Neon view · Read-only</Badge>
+          <h1>Admin</h1>
+          <Badge tone="b-blue">Live Neon</Badge>
         </div>
-        <div className="alert alert-info" data-testid="status-admin-sample-data">
-          Showing live records from Neon. Moderator write actions require authentication, which is
-          not enabled yet.
-        </div>
+        {data.siteSettings && data.siteSettings.length > 0 && (
+          <SiteSettingsEditor settings={data.siteSettings} />
+        )}
         <section className="card panel stack-gap">
           <h2>Queue summary</h2>
           <ul className="plain">
@@ -157,7 +300,7 @@ export function AdminPage() {
           </ul>
         </section>
         <p className="stack-gap">
-          <Link href="/admin/sign-in/">Moderator sign-in information</Link>
+          <Link href="/admin/sign-in/">Admin sign-in information</Link>
         </p>
       </div>
     </SiteShell>
@@ -168,12 +311,11 @@ export function SignInPage() {
   return (
     <SiteShell>
       <div className="wrap page signin-box">
-        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Moderator sign-in" }]} />
-        <h1>Moderator sign-in</h1>
+        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Admin sign-in" }]} />
+        <h1>Admin sign-in</h1>
         <div className="alert alert-info">
-          Moderator authentication is not configured yet. The{" "}
-          <Link href="/admin/">moderator desk</Link> currently displays a read-only view of live
-          Neon records.
+          Admin authentication is not configured yet. Visit <Link href="/admin/">Admin</Link> to
+          manage live Neon site settings and review records.
         </div>
       </div>
     </SiteShell>

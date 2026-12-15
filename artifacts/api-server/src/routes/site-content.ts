@@ -372,33 +372,41 @@ router.get("/site/bootstrap", async (_req, res) => {
 router.get("/site/moderator", async (_req, res) => {
   try {
     const pool = getNeonPool();
-    const [guidesRes, correctionsRes, signalsRes, suggestionsRes, syncRes] = await Promise.all([
-      pool.query(
-        `SELECT *, (next_review_on IS NOT NULL AND next_review_on <= CURRENT_DATE) AS review_due
-         FROM guides
-         ORDER BY status ASC, updated_at DESC`,
-      ),
-      pool.query(
-        `SELECT *
-         FROM pub_corrections
-         ORDER BY reported_on DESC NULLS LAST, updated_at DESC`,
-      ),
-      pool.query(
-        `SELECT month, topic_area, subgroup_name, messages_count, named_references_count, possible_errors_count, top_sub_tags
-         FROM topic_signals
-         ORDER BY month DESC, messages_count DESC`,
-      ),
-      pool.query(
-        `SELECT id, month, topic_area, message_count, top_sub_tags, named_references, status, draft_outline, created_at
-         FROM guide_suggestions
-         ORDER BY created_at DESC`,
-      ),
-      pool.query(
-        `SELECT source_key, source_type, target_url, last_attempt_at, last_success_at, last_status, last_error
-         FROM sync_state
-         ORDER BY source_key ASC`,
-      ),
-    ]);
+    const [guidesRes, correctionsRes, signalsRes, suggestionsRes, syncRes, settingsRes] =
+      await Promise.all([
+        pool.query(
+          `SELECT *, (next_review_on IS NOT NULL AND next_review_on <= CURRENT_DATE) AS review_due
+           FROM guides
+           ORDER BY status ASC, updated_at DESC`,
+        ),
+        pool.query(
+          `SELECT *
+           FROM pub_corrections
+           ORDER BY reported_on DESC NULLS LAST, updated_at DESC`,
+        ),
+        pool.query(
+          `SELECT month, topic_area, subgroup_name, messages_count, named_references_count, possible_errors_count, top_sub_tags
+           FROM topic_signals
+           ORDER BY month DESC, messages_count DESC`,
+        ),
+        pool.query(
+          `SELECT id, month, topic_area, message_count, top_sub_tags, named_references, status, draft_outline, created_at
+           FROM guide_suggestions
+           ORDER BY created_at DESC`,
+        ),
+        pool.query(
+          `SELECT source_key, source_type, target_url, last_attempt_at, last_success_at, last_status, last_error
+           FROM sync_state
+           ORDER BY source_key ASC`,
+        ),
+        pool
+          .query(
+            `SELECT setting_key, value_text, description
+             FROM site_settings
+             ORDER BY setting_key ASC`,
+          )
+          .catch(() => ({ rows: [] })),
+      ]);
 
     const allGuides = guidesRes.rows.map(mapGuideRow);
     const publishedGuides = allGuides.filter((g) => g.status === "published");
@@ -444,6 +452,11 @@ router.get("/site/moderator", async (_req, res) => {
         lastSuccessAt: toIsoTimestamp(row.last_success_at),
         lastStatus: String(row.last_status ?? "idle"),
         lastError: String(row.last_error ?? ""),
+      })),
+      siteSettings: settingsRes.rows.map((row) => ({
+        settingKey: String(row.setting_key),
+        valueText: String(row.value_text ?? ""),
+        description: String(row.description ?? ""),
       })),
     });
   } catch (err) {
@@ -621,6 +634,99 @@ router.post("/errata/reports", async (req, res) => {
     });
   } catch (err) {
     handleDbError(res, err, "POST /api/errata/reports");
+  }
+});
+
+const siteSettingUpdateSchema = z.object({
+  settingKey: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/),
+  valueText: z.string().trim().min(1).max(500),
+});
+
+router.post("/site/settings", async (req, res) => {
+  const parsed = siteSettingUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Provide a valid settingKey and non-empty valueText (up to 500 characters).",
+      code: "INVALID_SETTING",
+    });
+    return;
+  }
+
+  const { settingKey, valueText } = parsed.data;
+  if (settingKey.endsWith("_url") && !valueText.startsWith("https://")) {
+    res.status(400).json({
+      error: "URL settings must start with https://",
+      code: "INVALID_URL",
+    });
+    return;
+  }
+  if (settingKey === "dear_brad_mode" && valueText !== "true" && valueText !== "false") {
+    res.status(400).json({
+      error: "dear_brad_mode must be 'true' or 'false'",
+      code: "INVALID_BOOLEAN",
+    });
+    return;
+  }
+
+  try {
+    const pool = getNeonPool();
+    const updated = await pool.query(
+      `UPDATE site_settings
+       SET value_text = $2, updated_at = now()
+       WHERE setting_key = $1
+       RETURNING setting_key, value_text, description`,
+      [settingKey, valueText],
+    );
+    if (updated.rowCount === 0) {
+      res.status(404).json({
+        error: `Unknown site setting: ${settingKey}`,
+        code: "SETTING_NOT_FOUND",
+      });
+      return;
+    }
+    const row = updated.rows[0];
+    res.json({
+      settingKey: String(row.setting_key),
+      valueText: String(row.value_text),
+      description: String(row.description ?? ""),
+    });
+  } catch (err) {
+    handleDbError(res, err, "POST /api/site/settings");
+  }
+});
+
+const dearBradBodySchema = z.object({
+  enabled: z.boolean(),
+});
+
+router.post("/site/settings/dear-brad", async (req, res) => {
+  const parsed = dearBradBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "enabled must be a boolean", code: "INVALID_BODY" });
+    return;
+  }
+
+  try {
+    const pool = getNeonPool();
+    const enabled = parsed.data.enabled;
+    await pool.query(
+      `INSERT INTO site_settings (setting_key, value_text, description, updated_at)
+       VALUES ('dear_brad_mode', $1, 'When true, displays the Search tab and page as Dear Brad.', now())
+       ON CONFLICT (setting_key) DO UPDATE SET
+         value_text = EXCLUDED.value_text,
+         updated_at = now()`,
+      [enabled ? "true" : "false"],
+    );
+    const labelRes = await pool.query(
+      `SELECT value_text FROM site_settings WHERE setting_key = 'search_tab_label' LIMIT 1`,
+    );
+    const defaultLabel = String(labelRes.rows[0]?.value_text ?? "Search").trim() || "Search";
+    res.json({
+      enabled,
+      label: enabled ? "Dear Brad" : defaultLabel,
+    });
+  } catch (err) {
+    handleDbError(res, err, "POST /api/site/settings/dear-brad");
   }
 });
 

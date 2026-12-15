@@ -4,9 +4,12 @@ import { AssistantPage } from "@/pages/assistant-page";
 import { AdminPage, SignInPage } from "@/pages/admin-pages";
 import { ErrataPage, FilesPage, GuideDetailPage, GuideIndexPage, HomePage, NotFoundPage, PrintGuidePage, SiteSearchPage } from "@/pages/public-pages";
 import { PUBLISHED } from "@/lib/sample-content";
+import { getSearchAskLabel, useSiteData } from "@/lib/site-data";
 
 export function RouteTable() {
   const [location] = useLocation();
+  const { data } = useSiteData();
+  const searchAskLabel = getSearchAskLabel(data?.settings);
   useEffect(() => {
     const slug = location.match(/^\/guides\/([^/]+)/)?.[1];
     const guide = slug ? PUBLISHED.find((item) => item.slug === slug) : undefined;
@@ -16,12 +19,12 @@ export function RouteTable() {
       : location.startsWith("/search") ? "Search"
       : location.startsWith("/errata") ? "Pub corrections"
       : location.startsWith("/files") ? "Forms & desk aids"
-      : location.startsWith("/assistant") ? "Ask the guides"
-      : location.startsWith("/admin/sign-in") ? "Moderator sign-in"
-      : location.startsWith("/admin") ? "Moderator desk"
+      : location.startsWith("/ask") || location.startsWith("/assistant") ? searchAskLabel
+      : location.startsWith("/admin/sign-in") ? "Admin sign-in"
+      : location.startsWith("/admin") ? "Admin"
       : location === "/" ? "Free Tax Prep Roundtable" : "Page not found";
     document.title = `${title} | Free Tax Prep Roundtable`;
-  }, [location]);
+  }, [location, searchAskLabel]);
   return <Switch>
     <Route path="/" component={HomePage}/>
     <Route path="/guides/" component={GuideIndexPage}/>
@@ -30,6 +33,7 @@ export function RouteTable() {
     <Route path="/search/" component={SiteSearchPage}/>
     <Route path="/errata/" component={ErrataPage}/>
     <Route path="/files/" component={FilesPage}/>
+    <Route path="/ask/" component={AssistantPage}/>
     <Route path="/assistant/" component={AssistantPage}/>
     <Route path="/admin/" component={AdminPage}/>
     <Route path="/admin/sign-in/" component={SignInPage}/>
