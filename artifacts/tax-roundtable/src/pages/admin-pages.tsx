@@ -288,64 +288,6 @@ export function AdminPage() {
             ))}
           </div>
         </section>
-        <section className="card panel stack-gap" id="desk-topic-signals">
-          <h2>Groups.io topic signals</h2>
-          <p className="muted">
-            Aggregate monthly counts mined read-only from Groups.io topics. No member names, email
-            addresses, or raw posts are stored.
-          </p>
-          {data.topicSignals.length ? (
-            <ul className="alist" data-testid="list-admin-topic-signals">
-              {data.topicSignals.map((signal) => (
-                <li key={`${signal.month}-${signal.topicArea}-${signal.subgroupName}`}>
-                  <p>
-                    <strong>{signal.month}</strong> · <span className="mono">{signal.topicArea}</span>{" "}
-                    ({signal.subgroupName}) — {signal.messages} messages
-                  </p>
-                  <p className="small muted">
-                    {signal.formsAndPublicationsNamed} IRS form/pub references ·{" "}
-                    {signal.possibleGuideErrors} possible pub error flags
-                    {signal.topSubTags?.length ? ` · Tags: ${signal.topSubTags.join(", ")}` : ""}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">
-              No topic signals mined yet. Run the read-only Groups.io topic miner with a personal
-              Groups.io API key to populate monthly topic counts.
-            </p>
-          )}
-        </section>
-        <section className="card panel stack-gap" id="desk-guide-suggestions">
-          <h2>Guide suggestions from topic signals</h2>
-          {data.suggestions.length ? (
-            <ul className="alist" data-testid="list-admin-guide-suggestions">
-              {data.suggestions.map((suggestion) => (
-                <li key={suggestion.id}>
-                  <p>
-                    <strong>{suggestion.month}</strong> ·{" "}
-                    <span className="mono">{suggestion.topicArea}</span> ({suggestion.messageCount}{" "}
-                    messages) · <Badge tone="b-blue">{suggestion.status}</Badge>
-                  </p>
-                  <p className="small muted">
-                    {suggestion.namedReferences.length
-                      ? `References: ${suggestion.namedReferences.join(", ")}`
-                      : "No specific IRS references extracted"}
-                    {suggestion.topSubTags.length
-                      ? ` · Tags: ${suggestion.topSubTags.join(", ")}`
-                      : ""}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">
-              No open guide suggestions yet. Topics appear here when a monthly count crosses the
-              suggestion threshold.
-            </p>
-          )}
-        </section>
         <section className="card panel stack-gap">
           <h2>Sync sources</h2>
           <ul className="plain">
