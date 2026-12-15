@@ -149,6 +149,63 @@ export function AdminPage() {
             ))}
           </div>
         </section>
+        <section className="card panel stack-gap" id="desk-topic-signals">
+          <h2>Groups.io topic signals</h2>
+          <p className="muted">
+            Aggregate monthly counts mined read-only from Groups.io subjects and short summaries in
+            memory. No member names, email addresses, or raw posts are stored. Showing the 20 most
+            recent monthly buckets ({data.topicSignals.length} total in Neon).
+          </p>
+          {data.topicSignals.length ? (
+            <ul className="alist" data-testid="list-admin-topic-signals">
+              {data.topicSignals.slice(0, 20).map((signal) => (
+                <li key={`${signal.month}-${signal.topicArea}-${signal.subgroupName}`}>
+                  <p>
+                    <strong>{signal.month}</strong> · <span className="mono">{signal.topicArea}</span>{" "}
+                    ({signal.subgroupName}) — {signal.messages} messages
+                  </p>
+                  <p className="small muted">
+                    {signal.formsAndPublicationsNamed} IRS form/pub references ·{" "}
+                    {signal.possibleGuideErrors} possible pub error flags
+                    {signal.topSubTags?.length ? ` · Tags: ${signal.topSubTags.join(", ")}` : ""}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">No topic signals mined yet.</p>
+          )}
+        </section>
+        <section className="card panel stack-gap" id="desk-guide-suggestions">
+          <h2>Guide suggestions from topic signals</h2>
+          <p className="muted">
+            Topics that crossed the monthly message threshold ({data.suggestions.length} total in
+            Neon; showing latest 15).
+          </p>
+          {data.suggestions.length ? (
+            <ul className="alist" data-testid="list-admin-guide-suggestions">
+              {data.suggestions.slice(0, 15).map((suggestion) => (
+                <li key={suggestion.id}>
+                  <p>
+                    <strong>{suggestion.month}</strong> ·{" "}
+                    <span className="mono">{suggestion.topicArea}</span> ({suggestion.messageCount}{" "}
+                    messages) · <Badge tone="b-blue">{suggestion.status}</Badge>
+                  </p>
+                  <p className="small muted">
+                    {suggestion.namedReferences.length
+                      ? `References: ${suggestion.namedReferences.join(", ")}`
+                      : "No specific IRS references extracted"}
+                    {suggestion.topSubTags.length
+                      ? ` · Tags: ${suggestion.topSubTags.join(", ")}`
+                      : ""}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">No open guide suggestions yet.</p>
+          )}
+        </section>
         <section className="card panel stack-gap">
           <h2>Sync sources</h2>
           <ul className="plain">
