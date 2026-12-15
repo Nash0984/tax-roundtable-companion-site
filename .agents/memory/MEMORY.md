@@ -1,1 +1,1 @@
-- [Deployment and database targets](deployment-and-database.md) — Neon (`NEON_DATABASE_URL`) is the sole database and Railway (`railway-live` branch) is the production host; keep GitHub `main` untouched.
+- [Deployment and database targets](deployment-and-database.md) — Neon (`NEON_DATABASE_URL`) is the sole database and Railway (`main` branch) is the production host.

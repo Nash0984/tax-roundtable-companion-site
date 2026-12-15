@@ -41,4 +41,4 @@ A live, Neon PostgreSQL-backed reference site for VITA and TCE volunteers, with 
 ## Gotchas
 
 - Pass `BASE_PATH` when running `vite build` from the shell; `PORT` is only required when starting `vite dev` or `vite preview` (managed workflows inject both automatically).
-- Do not edit `.migration-backup/` or push Replit monorepo commits onto the Vercel production `main` branch.
+- Do not edit `.migration-backup/`. Production deploys to Railway (`free-tax-prep-roundtable` / `tax-roundtable`) directly from the `main` branch.
