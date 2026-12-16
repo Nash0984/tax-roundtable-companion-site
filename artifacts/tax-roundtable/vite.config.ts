@@ -88,6 +88,24 @@ export default defineConfig(async ({ command }) => {
       dedupe: ['react', 'react-dom'],
     },
     root: path.resolve(import.meta.dirname),
+    css: {
+      preprocessorOptions: {
+        scss: {
+          loadPaths: [
+            path.resolve(import.meta.dirname, 'node_modules/@uswds/uswds/packages'),
+          ],
+          // USWDS 3.14.0 emits internal Sass deprecation notices that are upstream.
+          quietDeps: true,
+          silenceDeprecations: [
+            'legacy-js-api',
+            'import',
+            'global-builtin',
+            'color-functions',
+            'slash-div',
+          ],
+        },
+      },
+    },
     build: {
       outDir: path.resolve(import.meta.dirname, 'dist/public'),
       emptyOutDir: true,
