@@ -11,6 +11,8 @@ describe("privacy filter", () => {
   it("blocks SSNs, ITINs, EINs, emails, and phone numbers", () => {
     assert.equal(containsPersonalDetails("123-45-6789"), true);
     assert.equal(containsPersonalDetails("912-70-1234"), true);
+    assert.equal(containsPersonalDetails("912.70.1234"), true);
+    assert.equal(containsPersonalDetails("912701234"), true);
     assert.equal(containsPersonalDetails("12-3456789"), true);
     assert.equal(containsPersonalDetails("client@example.org"), true);
     assert.equal(containsPersonalDetails("555-234-5678"), true);

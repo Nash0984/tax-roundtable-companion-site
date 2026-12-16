@@ -63,7 +63,7 @@ describe("calendar and partner event routes", () => {
         };
       }
       if (sql.includes("FROM partner_events")) {
-        assert.match(sql, /WHERE status = 'approved'/);
+        assert.match(sql, /WHERE event\.status = 'approved'/);
         return {
           rowCount: 1,
           rows: [
@@ -226,6 +226,137 @@ describe("calendar and partner event routes", () => {
         assert.equal(created.organizationDomain, "brookings.edu");
         assert.equal(insertedParams?.[2], "brookings.edu");
         assert.equal(insertedParams?.[10], "user_member_1");
+      },
+    );
+  });
+
+  it("validates, stores, and publishes partner-supplied intended volunteer roles", async () => {
+    let roleInsertParams: unknown[] | undefined;
+    const query: MockPoolQuery = async (sql, params) => {
+      if (sql.includes("to_regclass('public.partner_event_roles')")) {
+        return {
+          rowCount: 1,
+          rows: [{ partner_event_roles_table: "partner_event_roles" }],
+        };
+      }
+      if (sql.includes("FROM training_roles") && sql.includes("ANY($1::text[])")) {
+        return { rowCount: 1, rows: [{ id: "preparer" }] };
+      }
+      if (sql.includes("WITH inserted AS")) {
+        roleInsertParams = params;
+        assert.match(sql, /INSERT INTO partner_event_roles/);
+        return {
+          rowCount: 1,
+          rows: [
+            {
+              id: "44444444-4444-4444-8444-444444444444",
+              title: params?.[0],
+              organization_name: params?.[1],
+              organization_domain: params?.[2],
+              description: params?.[3],
+              starts_at: params?.[4],
+              ends_at: params?.[5],
+              time_zone: params?.[6],
+              event_format: params?.[7],
+              location: params?.[8],
+              event_url: params?.[9],
+              status: "pending",
+              review_reason: "",
+              created_at: "2027-01-10T12:00:00.000Z",
+              reviewed_at: null,
+              intended_roles: ["Tax return preparer"],
+            },
+          ],
+        };
+      }
+      if (sql.includes("FROM tax_seasons")) {
+        return { rowCount: 0, rows: [] };
+      }
+      if (sql.includes("FROM partner_events AS event")) {
+        return {
+          rowCount: 1,
+          rows: [
+            {
+              id: "44444444-4444-4444-8444-444444444444",
+              title: "Partner Tax Skills Workshop",
+              organization_name: "Brookings Institution",
+              organization_domain: "brookings.edu",
+              description: "A partner learning session for volunteer return preparers.",
+              starts_at: "2027-03-01T15:00:00.000Z",
+              ends_at: "2027-03-01T16:00:00.000Z",
+              time_zone: "America/New_York",
+              event_format: "online",
+              location: "",
+              event_url: "https://www.brookings.edu/events/tax-briefing",
+              status: "approved",
+              created_at: "2027-01-10T12:00:00.000Z",
+              reviewed_at: "2027-01-11T12:00:00.000Z",
+              intended_roles: ["Tax return preparer"],
+            },
+          ],
+        };
+      }
+      if (sql.includes("FROM site_links")) {
+        return { rowCount: 1, rows: [{ url: "https://irs.gov/" }] };
+      }
+      return { rowCount: 0, rows: [] };
+    };
+
+    await withServer(
+      query,
+      {
+        getUserId: () => "user_member_2",
+        getVerifiedEmails: async () => ["analyst@brookings.edu"],
+        hasGroupsIoConfig: () => true,
+        lookupGroupsIoRole: async () => "member",
+        lookupModeratorRole: async () => null,
+      },
+      async (baseUrl) => {
+        const submission = await fetch(`${baseUrl}/api/partner-events`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: "Partner Tax Skills Workshop",
+            organizationName: "Brookings Institution",
+            description: "A partner learning session for volunteer return preparers.",
+            startsAt: "2027-03-01T15:00:00.000Z",
+            endsAt: "2027-03-01T16:00:00.000Z",
+            timeZone: "America/New_York",
+            format: "online",
+            location: "",
+            eventUrl: "https://www.brookings.edu/events/tax-briefing",
+            intendedRoleIds: ["preparer"],
+          }),
+        });
+        assert.equal(submission.status, 201);
+        const created = (await submission.json()) as { intendedRoles: string[] };
+        assert.deepEqual(created.intendedRoles, ["Tax return preparer"]);
+        assert.deepEqual(roleInsertParams?.[11], ["preparer"]);
+
+        const invalid = await fetch(`${baseUrl}/api/partner-events`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: "Partner Tax Skills Workshop",
+            organizationName: "Brookings Institution",
+            description: "A partner learning session for volunteer return preparers.",
+            startsAt: "2027-03-01T15:00:00.000Z",
+            endsAt: "2027-03-01T16:00:00.000Z",
+            timeZone: "America/New_York",
+            format: "online",
+            location: "",
+            eventUrl: "https://www.brookings.edu/events/tax-briefing",
+            intendedRoleIds: ["unknown-role"],
+          }),
+        });
+        assert.equal(invalid.status, 400);
+
+        const calendar = await fetch(`${baseUrl}/api/calendar`);
+        assert.equal(calendar.status, 200);
+        const calendarBody = (await calendar.json()) as {
+          partnerEvents: { intendedRoles: string[] }[];
+        };
+        assert.deepEqual(calendarBody.partnerEvents[0]?.intendedRoles, ["Tax return preparer"]);
       },
     );
   });

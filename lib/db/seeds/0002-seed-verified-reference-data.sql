@@ -371,8 +371,8 @@ ON CONFLICT (id) DO UPDATE SET
 
 INSERT INTO site_links (id, kind, title, url, description, sort_order, is_active)
 VALUES
-  ('pub-5683-vita-tce-scope', 'starter-link', 'Pub. 5683 — VITA/TCE partner and site coordinator handbook', 'https://www.irs.gov/pub/irs-pdf/p5683.pdf', 'Official IRS publication, revised October 2026.', 1, true),
-  ('taxslayer-practice-lab', 'starter-link', 'TaxSlayer VITA/TCE Practice Lab', 'https://vita.taxslayerpro.com/IRSTraining', 'Official practice environment for VITA/TCE volunteers. Not connected to this site.', 2, true),
+  ('pub-5683-vita-tce-scope', 'training', 'Pub. 5683 — VITA/TCE partner and site coordinator handbook', 'https://www.irs.gov/pub/irs-pdf/p5683.pdf', 'Official IRS publication, revised October 2026.', 13, true),
+  ('taxslayer-practice-lab', 'training', 'TaxSlayer VITA/TCE Practice Lab', 'https://vita.taxslayerpro.com/IRSTraining', 'Tax software practice environment for VITA/TCE volunteers. Use fictional information only; it is separate from this site.', 15, true),
   ('irs-volunteer-alerts', 'starter-link', 'IRS Quality and tax alerts for volunteer programs', 'https://www.irs.gov/individuals/quality-and-tax-alerts-for-irs-volunteer-programs', 'Official IRS page for current and prior volunteer alerts; currently lists VTA 2027-01.', 3, true),
   ('irs-vita-tce-grants', 'starter-link', 'IRS VITA and TCE grants', 'https://www.irs.gov/individuals/irs-vita-and-tce-grants', 'Official IRS grant program information.', 4, true),
   ('taxslayer-support', 'starter-link', 'TaxSlayer VITA/TCE Springboard', 'https://vita.taxslayerpro.com/', 'Official support portal and knowledge base. The publicly linked Pro Desktop guide is from 2024; confirm the current edition in the portal.', 5, true),
@@ -412,10 +412,14 @@ ON CONFLICT (id) DO UPDATE SET
 INSERT INTO site_settings (setting_key, value_text, description)
 VALUES
   ('site_name', 'Free Tax Prep Roundtable', 'Main site title displayed in header and metadata.'),
-  ('site_tagline', 'For VITA and TCE volunteers', 'Header subtitle.'),
+  ('site_title', 'Free Tax Prep Roundtable', 'Main site title displayed in the header and page metadata.'),
+  ('site_tagline', 'A volunteer guide for free tax preparation programs', 'Header subtitle.'),
   ('community_discussion_url', 'https://taxroundtable.groups.io/g/main', 'Groups.io community link.'),
-  ('peer_bar_notice', 'Volunteer resource for VITA and TCE programs. Not an official IRS website.', 'Top announcement bar text.'),
-  ('footer_notice', 'Written for VITA and TCE volunteers. Not an official IRS website.', 'Footer disclaimer text.'),
+  ('groups_io_url', 'https://taxroundtable.groups.io/g/main', 'Volunteer discussion group link.'),
+  ('peer_bar_notice', 'Free Tax Prep Roundtable is an independent learning and reference resource for VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. It supports volunteers; it does not prepare taxpayer returns and is not an official IRS website.', 'Top announcement bar text.'),
+  ('peer_bar_text', 'Free Tax Prep Roundtable is an independent learning and reference resource for VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. It supports volunteers; it does not prepare taxpayer returns and is not an official IRS website.', 'Top announcement bar text.'),
+  ('footer_notice', 'For VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. The Roundtable does not prepare taxpayer returns and is not an official IRS website.', 'Footer disclaimer text.'),
+  ('footer_disclaimer', 'For VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. The Roundtable does not prepare taxpayer returns and is not an official IRS website.', 'Footer disclaimer text.'),
   ('content_as_of', '2026-12-13', 'ISO date of latest primary-source verification.')
 ON CONFLICT (setting_key) DO UPDATE SET
   value_text = EXCLUDED.value_text,

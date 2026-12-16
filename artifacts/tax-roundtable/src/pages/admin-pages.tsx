@@ -10,7 +10,7 @@ export function AdminPage() {
       <SiteShell>
         <div className="wrap page">
           <div className="card" role="status" aria-live="polite">
-            <p>Loading moderator desk from Neon…</p>
+            <p>Loading the current moderator reference view…</p>
           </div>
         </div>
       </SiteShell>
@@ -50,11 +50,11 @@ export function AdminPage() {
       <div className="wrap page">
         <div className="head-row">
           <h1>Moderator desk</h1>
-          <Badge tone="b-blue">Live Neon view · Read-only</Badge>
+          <Badge tone="b-blue">Current reference view · Read-only</Badge>
         </div>
         <div className="alert alert-info" data-testid="status-admin-sample-data">
-          Showing live records from Neon. Moderator write actions require authentication, which is
-          not enabled yet.
+          This reference desk is read-only. Verified partner moderators can approve or reject event
+          submissions in the separate event-review queue.
         </div>
         <Link className="admin-events-cta" href="/admin/events/">
           <span><strong>Partner event submissions</strong><small>Open the approval queue for partner calendar events.</small></span>
@@ -70,7 +70,7 @@ export function AdminPage() {
             </li>
             <li>
               <a href="#desk-drafts">
-                {drafts.length} draft {drafts.length === 1 ? "guide" : "guides"} in Neon
+                {drafts.length} draft {drafts.length === 1 ? "guide" : "guides"} in the reference library
               </a>
             </li>
             <li>
@@ -156,9 +156,9 @@ export function AdminPage() {
         <section className="card panel stack-gap" id="desk-topic-signals">
           <h2>Groups.io topic signals</h2>
           <p className="muted">
-            Aggregate monthly counts mined read-only from Groups.io subjects and short summaries in
-            memory. No member names, email addresses, or raw posts are stored. Showing the 20 most
-            recent monthly buckets ({data.topicSignals.length} total in Neon).
+            Monthly topic counts are calculated from Groups.io subject lines and short summaries.
+            The app stores aggregate counts, not member names, email addresses, or raw post text.
+            Showing the 20 most recent monthly groups ({data.topicSignals.length} total).
           </p>
           {data.topicSignals.length ? (
             <ul className="alist" data-testid="list-admin-topic-signals">
@@ -181,10 +181,10 @@ export function AdminPage() {
           )}
         </section>
         <section className="card panel stack-gap" id="desk-guide-suggestions">
-          <h2>Guide suggestions from topic signals</h2>
+          <h2>Possible guide needs</h2>
           <p className="muted">
-            Topics that crossed the monthly message threshold ({data.suggestions.length} total in
-            Neon; showing latest 15).
+            Themes that crossed the monthly discussion threshold ({data.suggestions.length} total;
+            showing the latest 15). These are suggestions for review, not approved guides.
           </p>
           {data.suggestions.length ? (
             <ul className="alist" data-testid="list-admin-guide-suggestions">
@@ -211,7 +211,7 @@ export function AdminPage() {
           )}
         </section>
         <section className="card panel stack-gap">
-          <h2>Sync sources</h2>
+          <h2>Reference update sources</h2>
           <ul className="plain">
             {data.syncState.map((sync) => (
               <li key={sync.sourceKey}>
@@ -239,7 +239,8 @@ export function SignInPage() {
           <h1>Moderator sign-in</h1>
           <p className="lead">
             Sign in with the email address subscribed to the Free Tax Prep Roundtable Groups.io
-            group. Moderator and owner roles are verified server-side.
+            group. The system checks your group membership and moderator role before allowing event
+            review.
           </p>
         </div>
         <section className="signin-info-card">
@@ -251,7 +252,7 @@ export function SignInPage() {
               event submissions. The read-only reference desk remains available below.
             </p>
             <div className="btn-row">
-              <Link className="btn" href="/sign-in">Sign in with Clerk</Link>
+              <Link className="btn" href="/sign-in">Continue to sign in</Link>
               <Link className="btn btn-outline" href="/admin/events/">Open event review queue</Link>
               <Link className="btn btn-outline" href="/admin/">Open the read-only desk</Link>
             </div>

@@ -20,6 +20,7 @@ import {
   GuideCard,
   GuideContent,
   InlineText,
+  PrepReferenceSubnav,
   safeHttpsHref,
   SiteDataGate,
   SiteShell,
@@ -38,7 +39,22 @@ import {
   type LiveGuide,
   type SiteBootstrapData,
 } from "@/lib/site-data";
-import { containsPersonalDetails } from "@/privacy/find-taxpayer-id-numbers";
+import {
+  containsPersonalDetails,
+  TAXPAYER_ID_FORM_MESSAGE,
+  TAXPAYER_ID_SEARCH_MESSAGE,
+} from "@/privacy/find-taxpayer-id-numbers";
+
+const SITE_OPS_TOPIC_IDS = new Set([
+  "grants-compliance-and-spec",
+  "site-ops-events-and-admin",
+]);
+
+const SITE_OPS_GUIDE_TOPICS = new Set([
+  "grants-compliance-and-spec",
+  "site-ops-events-and-admin",
+  "virtual-diy-and-scope",
+]);
 
 const ICON_MAP: Record<string, LucideIcon> = {
   Check,
@@ -64,7 +80,7 @@ function SearchForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (containsPersonalDetails(value)) {
-      setError("Remove any taxpayer ID, email address, or phone number before searching.");
+      setError(TAXPAYER_ID_SEARCH_MESSAGE);
       return;
     }
     setError("");
@@ -112,18 +128,24 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
   const groupsIoLabel = data.settings.groups_io_label || "Ask other volunteers on Groups.io";
   const locatorLink = data.links.find((item) => item.id === "irs-vita-tce-site-locator");
   const locatorHref = locatorLink ? safeHttpsHref(locatorLink.url) : "";
+  const activeSeason = data.taxSeasons.find((season) => season.isActive);
 
   return (
     <SiteShell section="home">
       <section className="hero">
         <div className="wrap">
           <p className="hero-badge">
-            <Badge tone="b-blue">Tax year {data.activeTaxYear} returns</Badge>
+            <Badge tone="b-blue">
+              Tax year {data.activeTaxYear}
+              {activeSeason ? ` · ${activeSeason.filingSeasonYear} filing season` : ""}
+            </Badge>
           </p>
-          <h1>Find the answer for the return in front of you</h1>
+          <h1>A volunteer reference for free tax preparation</h1>
           <p className="lead">
-            Short how-to guides from IRS sources, corrections to IRS training pubs, and forms and
-            desk aids for your VITA or TCE site.
+            VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) programs
+            provide free tax preparation. This independent Roundtable supports their volunteers
+            with practical guides and IRS sources; it does not prepare taxpayer returns or schedule
+            site visits.
           </p>
           <SearchForm large />
           <h2 className="tasks-h">What do you need to do right now?</h2>
@@ -168,13 +190,16 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
         <div className="grid grid-topics">
           {data.topics.map((topic) => {
             const count = data.guides.filter((guide) => guide.topicArea === topic.id).length;
+            const topicHref = SITE_OPS_TOPIC_IDS.has(topic.id)
+              ? `/site-ops/#${topic.id}`
+              : `/guides/?topic=${topic.id}&year=all`;
             return (
               <article className="card topic" key={topic.id}>
                 <span className="t-ic">
                   <BookOpen size={22} />
                 </span>
                 <h3>
-                  <Link href={`/guides/?topic=${topic.id}&year=all`}>{topic.name}</Link>
+                  <Link href={topicHref}>{topic.name}</Link>
                 </h3>
                 <p>{topic.description}</p>
                 <p className="count" data-testid={`text-topic-count-${topic.id}`}>
@@ -187,8 +212,8 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
       </section>
       <section className="wrap section">
         <div className="head-row">
-          <h2>Newest how-to guides</h2>
-          <Link href="/guides/">See all how-to guides</Link>
+          <h2>Newest reference guides</h2>
+          <Link href="/guides/">Open Tax Prep Reference</Link>
         </div>
         <ul className="glist glist-2">
           {newest.map((guide) => (
@@ -252,8 +277,9 @@ function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
   const year =
     rawYear === "all" || (rawYear && validYears.has(rawYear)) ? rawYear : defaultYear;
 
+  const prepTopics = data.topics.filter((item) => !SITE_OPS_TOPIC_IDS.has(item.id));
   const rawTopic = params.get("topic") ?? "";
-  const topic = data.topics.some((item) => item.id === rawTopic) ? rawTopic : "";
+  const topic = prepTopics.some((item) => item.id === rawTopic) ? rawTopic : "";
   const refs = [...new Set(data.guides.flatMap((guide) => guide.references))].sort((a, b) =>
     a.localeCompare(b, undefined, { numeric: true }),
   );
@@ -283,6 +309,7 @@ function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
 
   const shown = data.guides.filter(
     (guide) =>
+      !SITE_OPS_TOPIC_IDS.has(guide.topicArea) &&
       (year === "all" || String(guide.taxYear) === year) &&
       (!topic || guide.topicArea === topic) &&
       (!reference || guide.references.includes(reference)) &&
@@ -292,13 +319,20 @@ function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
 
   return (
     <SiteShell section="guides">
-      <div className="wrap page">
-        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "How-to guides" }]} />
-        <h1>How-to guides</h1>
-        <p className="lead">
-          Each guide answers one question you would ask at the desk. It links to the IRS source and
-          says what to do at your site.
-        </p>
+      <section className="section-intro">
+        <div className="wrap">
+          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Tax Prep Reference" }]} />
+          <p className="eyebrow">Return preparation &amp; IRS sources</p>
+          <h1>Tax Prep Reference</h1>
+          <p className="lead">
+            Return-preparation guides, e-file reject fixes, IRS forms, and publication corrections
+            for answering questions at the desk. Looking for Quality Site Requirements (QSR),
+            grants, or site setup? Visit <Link href="/site-ops/">Site Operations</Link>.
+          </p>
+          <PrepReferenceSubnav active="guides" />
+        </div>
+      </section>
+      <div className="wrap page section-body">
         <div className="browse">
           <form className="card filter-card" onSubmit={(event) => event.preventDefault()}>
             <h2 className="sr-only">Narrow the guides</h2>
@@ -333,8 +367,8 @@ function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
                   value={topic}
                   onChange={(event) => updateFilters({ topic: event.target.value })}
                 >
-                  <option value="">All topics</option>
-                  {data.topics.map((item) => (
+                  <option value="">All return-prep topics</option>
+                  {prepTopics.map((item) => (
                     <option value={item.id} key={item.id}>
                       {item.name}
                     </option>
@@ -583,7 +617,7 @@ function PrintGuidePageContent({ data }: { data: SiteBootstrapData }) {
   const siteTitle = data.settings.site_title || "Free Tax Prep Roundtable";
   const footerDisclaimer =
     data.settings.footer_disclaimer ||
-    "Written for VITA and TCE volunteers. Not an official IRS website.";
+    "For VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. The Roundtable does not prepare taxpayer returns and is not an official IRS website.";
 
   return (
     <SiteShell section="guides">
@@ -931,8 +965,7 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
       setNotice({
         kind: "error",
         title: "Submission blocked for taxpayer privacy",
-        message:
-          "Remove any taxpayer ID (SSN, ITIN, or EIN), email address, or phone number before submitting.",
+        message: TAXPAYER_ID_FORM_MESSAGE,
         code: "PII_BLOCKED",
       });
       return;
@@ -969,14 +1002,26 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
   }
 
   return (
-    <SiteShell section="errata">
-      <div className="wrap page">
-        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Pub corrections" }]} />
-        <h1>Pub corrections</h1>
-        <p className="lead">
-          Check whether a page in an IRS training pub, such as Pub 4012, is wrong before you rely
-          on it.
-        </p>
+    <SiteShell section="guides">
+      <section className="section-intro">
+        <div className="wrap">
+          <Breadcrumbs
+            trail={[
+              { label: "Home", href: "/" },
+              { label: "Tax Prep Reference", href: "/guides/" },
+              { label: "Pub corrections" },
+            ]}
+          />
+          <p className="eyebrow">Tax Prep Reference</p>
+          <h1>Pub corrections</h1>
+          <p className="lead">
+            Check whether a page in an IRS volunteer publication, such as Pub 4012, has a verified
+            correction before relying on it during return preparation or review.
+          </p>
+          <PrepReferenceSubnav active="errata" />
+        </div>
+      </section>
+      <div className="wrap page section-body">
         {verifiedCount === 0 && (
           <div className="alert alert-warn">
             <strong>Source-checked entries only.</strong> Current entries are checked against cited
@@ -990,7 +1035,7 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
         </p>
         <div className="tbl-wrap">
           <table className="tbl stack">
-            <caption>Publication corrections tracked in the live reference database.</caption>
+            <caption>Publication corrections being checked against current IRS sources.</caption>
             <thead>
               <tr>
                 {[
@@ -1063,8 +1108,10 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
         <section className="formbox" id="report-correction">
           <h2>Report a correction</h2>
           <div className="alert alert-info">
-            Reports are saved to the moderator queue for verification against an IRS source before
-            appearing on the public page.
+            The publication, page, description, and optional IRS source link are saved for moderator
+            review. A report appears publicly only after source verification. Do not include
+            taxpayer or client details. The automatic filter checks common taxpayer-ID, email, and
+            phone patterns; it does not reliably identify names or addresses.
           </div>
           {notice && (
             <div
@@ -1122,7 +1169,8 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
                 onChange={(event) => setWhat(event.target.value)}
               />
               <p className="hint">
-                Describe the error only. Never include taxpayer names, SSNs or ITINs.
+                Describe the publication error only. Never include taxpayer or client details;
+                automatic checks do not reliably identify names or addresses.
               </p>
             </div>
             <div className="field">
@@ -1156,7 +1204,7 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
 
 export function ErrataPage() {
   return (
-    <SiteDataGate section="errata">{(data) => <ErrataPageContent data={data} />}</SiteDataGate>
+    <SiteDataGate section="guides">{(data) => <ErrataPageContent data={data} />}</SiteDataGate>
   );
 }
 
@@ -1164,60 +1212,54 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
   const [tag, setTag] = useState(new URLSearchParams(window.location.search).get("tag") ?? "");
   const eligibleFiles = data.files.filter((file) => Boolean(safeHttpsHref(file.externalUrl || "")));
   const files = eligibleFiles.filter((file) => !tag || file.tag === tag);
-  const starter = data.links.filter(
-    (link) => link.kind === "starter-link" && Boolean(safeHttpsHref(link.url)),
-  );
   const tools = data.links.filter(
     (link) => link.kind === "tool" && Boolean(safeHttpsHref(link.url)),
   );
 
   return (
-    <SiteShell section="files">
-      <div className="wrap page">
-        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Forms & desk aids" }]} />
-        <h1>Forms &amp; desk aids</h1>
-        <p className="lead">Desk aids, checklists, tools and links to use at your site.</p>
+    <SiteShell section="guides">
+      <section className="section-intro">
+        <div className="wrap">
+          <Breadcrumbs
+            trail={[
+              { label: "Home", href: "/" },
+              { label: "Tax Prep Reference", href: "/guides/" },
+              { label: "Forms & IRS pubs" },
+            ]}
+          />
+          <p className="eyebrow">Tax Prep Reference</p>
+          <h1>Forms &amp; IRS pubs</h1>
+          <p className="lead">
+            Official IRS forms, publications, and return-prep desk aids linked directly to their
+            primary sources. Looking for grant and coordinator links? Visit{" "}
+            <Link href="/site-ops/">Site Operations</Link>.
+          </p>
+          <PrepReferenceSubnav active="files" />
+        </div>
+      </section>
+      <div className="wrap page section-body">
         <div className="alert alert-info">
           External IRS publications link directly to their official source; no copy is stored in
           this app.
         </div>
-        <div className="grid grid-2 files-top">
-          {starter.length > 0 && (
-            <section className="card">
-              <h2>Start here</h2>
-              <ul className="plain">
-                {starter.map((item) => (
-                  <li key={item.id}>
-                    <External href={item.url}>{plain(item.title)}</External>
-                    {item.description && (
-                      <p className="small muted" style={{ marginTop: 4, marginBottom: 0 }}>
-                        {item.description}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {tools.length > 0 && (
-            <section className="card">
-              <h2>Tools</h2>
-              <ul className="flist">
-                {tools.map((item) => (
-                  <li className="fitem" key={item.id}>
-                    <FolderOpen />
-                    <div className="f-body">
-                      <h3>
-                        <External href={item.url}>{plain(item.title)}</External>
-                      </h3>
-                      <p>{item.description}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
+        {tools.length > 0 && (
+          <section className="card files-top">
+            <h2>Official IRS tools</h2>
+            <ul className="flist">
+              {tools.map((item) => (
+                <li className="fitem" key={item.id}>
+                  <FolderOpen />
+                  <div className="f-body">
+                    <h3>
+                      <External href={item.url}>{plain(item.title)}</External>
+                    </h3>
+                    <p>{item.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section className="card files-card">
           <h2>Desk aids and checklists</h2>
           <fieldset className="seg">
@@ -1288,7 +1330,111 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
 
 export function FilesPage() {
   return (
-    <SiteDataGate section="files">{(data) => <FilesPageContent data={data} />}</SiteDataGate>
+    <SiteDataGate section="guides">{(data) => <FilesPageContent data={data} />}</SiteDataGate>
+  );
+}
+
+function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
+  const siteOpsTopics = data.topics.filter((topic) => SITE_OPS_GUIDE_TOPICS.has(topic.id));
+  const coordinatorLinks = data.links.filter(
+    (link) =>
+      (link.kind === "starter-link" ||
+        link.id === "pub-5683-vita-tce-scope" ||
+        link.id === "irs-partner-volunteer-center") &&
+      Boolean(safeHttpsHref(link.url)),
+  );
+  const uniqueCoordinatorLinks = coordinatorLinks.filter(
+    (link, idx) => coordinatorLinks.findIndex((item) => item.id === link.id) === idx,
+  );
+
+  return (
+    <SiteShell section="site-ops">
+      <section className="section-intro">
+        <div className="wrap">
+          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Site Operations" }]} />
+          <p className="eyebrow">Coordinators, QSR &amp; program operations</p>
+          <h1>Site Operations</h1>
+          <p className="lead">
+            Quality Site Requirements (QSR), SPEC (Stakeholder Partnerships, Education and
+            Communication) grants, intake procedures, virtual site models, and coordinator
+            references—separated from day-to-day return preparation.
+          </p>
+        </div>
+      </section>
+      <div className="wrap page section-body">
+        <div className="grid grid-2 files-top">
+          <section className="card">
+            <h2>Coordinator &amp; program links</h2>
+            {uniqueCoordinatorLinks.length > 0 ? (
+              <ul className="plain">
+                {uniqueCoordinatorLinks.map((item) => (
+                  <li key={item.id}>
+                    <External href={item.url}>{plain(item.title)}</External>
+                    {item.description && (
+                      <p className="small muted" style={{ marginTop: 4, marginBottom: 0 }}>
+                        {item.description}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">No coordinator links are listed yet.</p>
+            )}
+          </section>
+          <section className="card">
+            <h2>Related volunteer areas</h2>
+            <ul className="plain">
+              <li>
+                <Link href="/training/">Learn &amp; Certify — Site Coordinator path</Link>
+                <p className="small muted" style={{ marginTop: 4, marginBottom: 0 }}>
+                  Review Site Coordinator Training requirements, universal standards, and IRS
+                  certification links.
+                </p>
+              </li>
+              <li>
+                <Link href="/calendar/">Tax-season calendar &amp; partner events</Link>
+                <p className="small muted" style={{ marginTop: 4, marginBottom: 0 }}>
+                  Check federal filing dates or submit an upcoming partner learning event for
+                  moderator review.
+                </p>
+              </li>
+              <li>
+                <Link href="/guides/">Tax Prep Reference</Link>
+                <p className="small muted" style={{ marginTop: 4, marginBottom: 0 }}>
+                  Switch to return-preparation guides, IRS forms, and publication corrections.
+                </p>
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        {siteOpsTopics.map((topic) => {
+          const guides = data.guides.filter((guide) => guide.topicArea === topic.id);
+          return (
+            <section className="section" id={topic.id} key={topic.id}>
+              <h2>{topic.name}</h2>
+              <p className="muted">{topic.description}</p>
+              {guides.length > 0 ? (
+                <ul className="glist glist-2">
+                  {guides.map((guide) => (
+                    <GuideCard key={guide.slug} guide={guide} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted">No published guides in this area yet.</p>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </SiteShell>
+  );
+}
+
+export function SiteOpsPage() {
+  return (
+    <SiteDataGate section="site-ops">{(data) => <SiteOpsPageContent data={data} />}</SiteDataGate>
   );
 }
 

@@ -81,12 +81,31 @@ export interface TrainingStepResource {
   id: string;
   title: string;
   url: string;
+  description: string;
+  sourceType: "official_irs" | "partner" | "software" | "other";
+  topic: string;
+  taxYear: number | null;
 }
 
 export interface TrainingStepRecord {
   id: string;
   title: string;
   description: string;
+  topic: string;
+  stage: "universal" | "role-orientation" | "task-learning" | "practice" | "self-check" | "certification" | "handoff";
+  isUniversal: boolean;
+  taxYear: number | null;
+  resources: TrainingStepResource[];
+}
+
+export interface TrainingRoleRecord {
+  id: string;
+  title: string;
+  duties: string;
+  certificationGuidance: string;
+  guideLabel: string;
+  guideHref: string;
+  steps: TrainingStepRecord[];
   resources: TrainingStepResource[];
 }
 
@@ -131,6 +150,8 @@ export interface SiteBootstrapData {
   correctionsSync: CorrectionsSyncStatus;
   links: SiteLink[];
   trainingSteps: TrainingStepRecord[];
+  trainingReady: boolean;
+  trainingRoles: TrainingRoleRecord[];
   trainingTracks: TrainingTrackRecord[];
   prompts: SitePromptRecord[];
   settings: Record<string, string>;
@@ -287,6 +308,7 @@ export interface PartnerCalendarEvent {
   format: "online" | "in_person" | "hybrid";
   location: string | null;
   eventUrl: string;
+  intendedRoles: string[];
   status: "pending" | "approved" | "rejected";
   reviewReason?: string;
   createdAt: string;
@@ -316,6 +338,7 @@ export interface PartnerEventInput {
   format: "online" | "in_person" | "hybrid";
   location: string;
   eventUrl: string;
+  intendedRoleIds: string[];
 }
 
 export interface EventReviewInput {

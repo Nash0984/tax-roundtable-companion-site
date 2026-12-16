@@ -14,7 +14,7 @@ describe("formatApiError", () => {
     assert.equal(formatted.code, "PII_BLOCKED");
     assert.equal(formatted.retryable, false);
     assert.match(formatted.title, /privacy/i);
-    assert.match(formatted.message, /SSN, ITIN, or EIN/);
+    assert.match(formatted.message, /does not reliably identify names, addresses/);
   });
 
   it("maps INVALID_ERRATA_REPORT with fieldErrors details into readable field names", () => {
@@ -69,7 +69,7 @@ describe("formatApiError", () => {
     );
     assert.equal(unconfiguredBootstrap.retryable, false);
     assert.equal(unconfiguredBootstrap.code, "DB_NOT_CONFIGURED");
-    assert.match(unconfiguredBootstrap.message, /not configured/i);
+    assert.match(unconfiguredBootstrap.message, /not connected/i);
 
     const dbErrErrata = formatApiError(
       new ApiRequestError("Could not read from Neon", 500, "DB_ERROR"),
@@ -84,7 +84,7 @@ describe("formatApiError", () => {
       "bootstrap",
     );
     assert.equal(dbErrBootstrap.retryable, true);
-    assert.match(dbErrBootstrap.message, /Retry/);
+    assert.match(dbErrBootstrap.message, /try again/i);
   });
 
   it("maps assistant error codes and network errors cleanly", () => {
@@ -93,7 +93,7 @@ describe("formatApiError", () => {
       "assistant",
     );
     assert.equal(privacy.retryable, false);
-    assert.match(privacy.message, /before asking/i);
+    assert.match(privacy.message, /does not reliably identify names, addresses/i);
 
     const network = formatApiError(new TypeError("Failed to fetch"), "bootstrap");
     assert.equal(network.retryable, true);

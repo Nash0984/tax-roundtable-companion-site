@@ -14,13 +14,15 @@ export function looksLikeTaxpayerIdNumber(text: string): boolean {
   return TAXPAYER_ID_PATTERNS.some((pattern) => pattern.test(text));
 }
 
-export const TAXPAYER_ID_SEARCH_MESSAGE = "This looks like an SSN, ITIN or EIN. Remove it before you search.";
-export const TAXPAYER_ID_FORM_MESSAGE = "This looks like an SSN, ITIN or EIN. Remove it before you send this form.";
+export const TAXPAYER_ID_SEARCH_MESSAGE =
+  "A common taxpayer-ID, email, or phone pattern was flagged. The filter does not reliably identify names, addresses, or every sensitive detail; do not search with taxpayer information.";
+export const TAXPAYER_ID_FORM_MESSAGE =
+  "A common taxpayer-ID, email, or phone pattern was flagged. The filter does not reliably identify names, addresses, or every sensitive detail; do not send taxpayer information.";
 
 const EMAIL_PATTERN = /[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}[A-Za-z]{2,24}/;
 const PHONE_PATTERN = /(?:\(\d{3}\)\s?|(?<!\d)\d{3}[-. ])\d{3}[-. ]\d{4}(?!\d)/;
 
-/** For text members type into a form: SSN, ITIN, EIN, email address or phone number. */
+/** Checks common taxpayer-ID, email, and phone patterns; it does not identify names or addresses. */
 export function containsPersonalDetails(text: string): boolean {
   return looksLikeTaxpayerIdNumber(text) || EMAIL_PATTERN.test(text) || PHONE_PATTERN.test(text);
 }

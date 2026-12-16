@@ -39,7 +39,7 @@ function handleAssistantDbError(res: Response, err: unknown): void {
     return;
   }
   res.status(503).json({
-    error: "Could not read tax rules and reference sources from the database.",
+    error: "Current IRS and volunteer references could not be loaded. Try again shortly.",
     code: "DB_ERROR",
   });
 }
@@ -90,7 +90,7 @@ router.post("/assistant/ask", async (req, res): Promise<void> => {
     req.log.warn({ code: "PRIVACY_BLOCKED" }, "Assistant rejected question containing personal details");
     res.status(422).json({
       error:
-        "This looks like an SSN, ITIN, EIN, email address, or phone number. Remove personal details before asking.",
+        "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details. This filter does not reliably identify names, addresses, or every sensitive detail.",
       code: "PRIVACY_BLOCKED",
     });
     return;

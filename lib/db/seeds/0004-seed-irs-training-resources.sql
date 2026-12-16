@@ -54,7 +54,7 @@ VALUES
     'training',
     'Pub. 4961 — VITA/TCE Volunteer Standards of Conduct (Ethics Training)',
     'https://www.irs.gov/pub/irs-pdf/p4961.pdf',
-    'Required annual ethics training for every VITA and TCE volunteer before serving at a site.',
+    'Official IRS study material for the Volunteer Standards of Conduct. All volunteers must pass the annual VSC test and sign Form 13615 before serving.',
     6,
     true
   ),
@@ -63,7 +63,7 @@ VALUES
     'training',
     'Pub. 5101 — Intake/Interview and Quality Review Training',
     'https://www.irs.gov/pub/irs-pdf/p5101.pdf',
-    'Required annual training covering Form 13614-C intake, taxpayer interviews, and quality review procedures.',
+    'Official IRS training for volunteers whose assigned duties require Intake/Interview and Quality Review certification.',
     7,
     true
   ),
@@ -90,7 +90,7 @@ VALUES
     'training',
     'TaxSlayer VITA/TCE Practice Lab',
     'https://vita.taxslayerpro.com/IRSTraining',
-    'Official practice environment for VITA/TCE volunteers. Not connected to this site.',
+    'Tax software practice environment for VITA/TCE volunteers. Use fictional information only; it is separate from this site.',
     10,
     true
   ),

@@ -29,6 +29,7 @@ import {
   usePartnerEventQueue,
   reviewPartnerEvent,
   submitPartnerEvent,
+  useSiteData,
   type PartnerCalendarEvent,
   type TaxSeasonRecord,
 } from "@/lib/site-data";
@@ -147,6 +148,11 @@ function EventCard({ event }: { event: PartnerEvent }) {
         <h3>{event.title}</h3>
         <p className="calendar-org">{event.organizationName}</p>
         <p>{event.description}</p>
+        {event.intendedRoles.length > 0 && (
+          <p className="calendar-event-audience">
+            <strong>Intended for:</strong> {event.intendedRoles.join(", ")}
+          </p>
+        )}
         <div className="calendar-event-foot">
           {event.location && <span><MapPin size={15} aria-hidden="true" />{event.location}</span>}
           {eventHref && <External href={eventHref}>Event details</External>}
@@ -259,10 +265,12 @@ const EMPTY_FORM = {
   format: "online" as "online" | "in_person" | "hybrid",
   location: "",
   eventUrl: "",
+  intendedRoleIds: [] as string[],
 };
 
 export function CalendarSubmitPage() {
   const { signOut } = useClerk();
+  const { data: siteData } = useSiteData();
   const access = usePartnerAccess();
   const verified = Boolean(access.data?.verifiedMember);
   const role = access.data?.role;
@@ -366,7 +374,36 @@ export function CalendarSubmitPage() {
               <div className="form-intro"><span className="form-step">01</span><div><h2>Event details</h2><p>Keep the listing clear enough for a volunteer to decide if it is relevant.</p></div></div>
               <div className="field"><label className="label" htmlFor="event-title">Event title</label><input className="input" id="event-title" required maxLength={140} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
               <div className="field"><label className="label" htmlFor="event-org">Partner organization</label><input className="input" id="event-org" required maxLength={120} value={form.organizationName} onChange={(e) => setForm({ ...form, organizationName: e.target.value })} /><p className="hint">Verified domain: <span className="mono">{access.data?.organizationDomain}</span></p></div>
-              <div className="field"><label className="label" htmlFor="event-description">What will participants learn?</label><textarea className="input" id="event-description" required maxLength={1200} rows={4} aria-describedby="event-description-hint" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /><p className="hint" id="event-description-hint">This text becomes public if approved. Do not include taxpayer details or private attendee information.</p></div>
+              <div className="field"><label className="label" htmlFor="event-description">What will participants learn?</label><textarea className="input" id="event-description" required maxLength={1200} rows={4} aria-describedby="event-description-hint" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /><p className="hint" id="event-description-hint">This text becomes public if approved. Do not include taxpayer or client details, or private attendee information. Automatic checks flag common taxpayer ID, email, and phone patterns; they do not reliably recognize names or addresses.</p></div>
+              <fieldset className="field role-audience-field" aria-describedby="event-roles-hint">
+                <legend className="label">Who is this event for? (optional)</legend>
+                <p className="hint" id="event-roles-hint">Choose every volunteer role the partner says the event serves. These labels appear with approved events.</p>
+                {siteData?.trainingRoles.length ? (
+                  <div className="role-audience-options">
+                    {siteData.trainingRoles.map((trainingRole) => (
+                      <label className="role-audience-option" key={trainingRole.id}>
+                        <input
+                          type="checkbox"
+                          name="intendedRoleIds"
+                          value={trainingRole.id}
+                          checked={form.intendedRoleIds.includes(trainingRole.id)}
+                          onChange={(event) =>
+                            setForm({
+                              ...form,
+                              intendedRoleIds: event.target.checked
+                                ? [...form.intendedRoleIds, trainingRole.id]
+                                : form.intendedRoleIds.filter((id) => id !== trainingRole.id),
+                            })
+                          }
+                        />
+                        <span>{trainingRole.title}</span>
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="hint">Role labels are temporarily unavailable. You can submit the event without them.</p>
+                )}
+              </fieldset>
               <fieldset className="field format-field"><legend className="label">Event format</legend><div className="format-options">
                 {(["online", "in_person", "hybrid"] as const).map((item) => <label key={item} className={`format-choice${form.format === item ? " selected" : ""}`}><input type="radio" name="format" value={item} checked={form.format === item} onChange={() => setForm({ ...form, format: item })} /><span>{item === "online" ? <Monitor size={17} aria-hidden="true" /> : item === "in_person" ? <MapPin size={17} aria-hidden="true" /> : <UsersRound size={17} aria-hidden="true" />}{formatLabel(item)}</span></label>)}
               </div></fieldset>
@@ -392,7 +429,7 @@ export function CalendarSubmitPage() {
                 </button>
               </div>
               <div className="my-events"><div className="head-row"><h2>Your submissions</h2><span className="small muted">{role ? `Access: ${role}` : ""}</span></div>
-                {mine.isLoading ? <p className="muted">Loading your submissions…</p> : mine.error ? <div className="inline-error" role="alert">Your submission history could not load. <button className="linkbtn" type="button" onClick={() => void mine.refetch()}>Retry</button></div> : mine.data?.length ? <ul className="submission-list">{mine.data.map((item: PartnerEvent) => <li key={item.id}><strong>{item.title}</strong><span className={`submission-status status-${item.status}`}>{item.status}</span><span className="small muted">{formatDate(item.createdAt)}</span>{item.status === "rejected" && <p className="small muted">{item.reviewReason ? `Moderator note: ${item.reviewReason}` : "This listing was not approved. Review the submission details before submitting an updated event."}</p>}</li>)}</ul> : <div className="mini-empty">You have not submitted an event yet.</div>}
+                {mine.isLoading ? <p className="muted">Loading your submissions…</p> : mine.error ? <div className="inline-error" role="alert">Your submission history could not load. <button className="linkbtn" type="button" onClick={() => void mine.refetch()}>Retry</button></div> : mine.data?.length ? <ul className="submission-list">{mine.data.map((item: PartnerEvent) => <li key={item.id}><strong>{item.title}</strong><span className={`submission-status status-${item.status}`}>{item.status}</span><span className="small muted">{formatDate(item.createdAt)}</span>{item.intendedRoles.length > 0 && <span className="small muted">Intended for: {item.intendedRoles.join(", ")}</span>}{item.status === "rejected" && <p className="small muted">{item.reviewReason ? `Moderator note: ${item.reviewReason}` : "This listing was not approved. Review the submission details before submitting an updated event."}</p>}</li>)}</ul> : <div className="mini-empty">You have not submitted an event yet.</div>}
               </div>
             </aside>
           </div>
@@ -505,6 +542,7 @@ export function AdminEventsPage() {
                 <article className="review-card" key={event.id}>
                   <div className="review-card-top"><span className="submission-status status-pending">Pending review</span><span className="small muted">Submitted {formatDate(event.createdAt)}</span></div>
                   <h2>{event.title}</h2><p className="calendar-org">{event.organizationName} · {event.organizationDomain}</p><p>{event.description}</p>
+                  {event.intendedRoles.length > 0 && <p><strong>Intended for:</strong> {event.intendedRoles.join(", ")}</p>}
                   <dl className="review-facts">
                     <div><dt>When</dt><dd>{formatDateTime(event.startsAt, event.timeZone)} – {formatDateTime(event.endsAt, event.timeZone)}</dd></div>
                     <div><dt>Format</dt><dd>{formatLabel(event.format)}{event.location ? ` · ${event.location}` : ""}</dd></div>

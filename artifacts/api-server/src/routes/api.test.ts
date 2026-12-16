@@ -209,6 +209,9 @@ describe("API server endpoints", () => {
 
     it("returns resolved guides, corrections, prompts, and metadata", async () => {
       stubNeonQueries(async (sql) => {
+        if (sql.includes("to_regclass('public.training_roles')")) {
+          return { rows: [{ training_roles_table: "training_roles" }] };
+        }
         if (sql.includes("AS content_as_of")) {
           return { rows: [{ content_as_of: "2026-02-05" }] };
         }
@@ -360,11 +363,45 @@ describe("API server endpoints", () => {
                 id: "ethics-intake",
                 title: "Complete ethics training",
                 description: "Complete annual training.",
+                topic: "ethics-and-privacy",
+                stage: "universal",
+                is_universal: true,
+                tax_year: null,
                 resources: [
                   {
                     id: "irs-pub-4961-ethics",
                     title: "Pub. 4961",
                     url: "https://www.irs.gov/pub/irs-pdf/p4961.pdf",
+                    description: "Annual VSC test.",
+                    sourceType: "official_irs",
+                    topic: "ethics-and-privacy",
+                    taxYear: null,
+                  },
+                ],
+              },
+            ],
+          };
+        }
+        if (sql.trimStart().startsWith("SELECT role.id")) {
+          return {
+            rows: [
+              {
+                id: "preparer",
+                title: "Tax return preparer",
+                duties: "Prepare assigned returns.",
+                certification_guidance: "Tax-law certification is required.",
+                guide_label: "Browse tax guides",
+                guide_href: "/guides/?topic=tax-law-and-forms",
+                step_ids: ["ethics-intake"],
+                resources: [
+                  {
+                    id: "irs-pub-5166-certification",
+                    title: "IRS Pub. 5166",
+                    url: "https://www.irs.gov/pub/irs-pdf/p5166.pdf",
+                    description: "IRS requirements.",
+                    sourceType: "official_irs",
+                    topic: "certification-and-site-quality",
+                    taxYear: 2026,
                   },
                 ],
               },
@@ -429,7 +466,30 @@ describe("API server endpoints", () => {
         trainingSteps: {
           id: string;
           title: string;
-          resources: { id: string; title: string; url: string }[];
+          topic: string;
+          stage: string;
+          isUniversal: boolean;
+          taxYear: number | null;
+          resources: {
+            id: string;
+            title: string;
+            url: string;
+            description: string;
+            sourceType: string;
+            topic: string;
+            taxYear: number | null;
+          }[];
+        }[];
+        trainingReady: boolean;
+        trainingRoles: {
+          id: string;
+          title: string;
+          duties: string;
+          certificationGuidance: string;
+          guideLabel: string;
+          guideHref: string;
+          steps: { id: string }[];
+          resources: { id: string; sourceType: string }[];
         }[];
         trainingTracks: { id: string; title: string; guideHref: string }[];
         prompts: { label: string }[];
@@ -451,11 +511,40 @@ describe("API server endpoints", () => {
         id: "ethics-intake",
         title: "Complete ethics training",
         description: "Complete annual training.",
+        topic: "ethics-and-privacy",
+        stage: "universal",
+        isUniversal: true,
+        taxYear: null,
         resources: [
           {
             id: "irs-pub-4961-ethics",
             title: "Pub. 4961",
             url: "https://www.irs.gov/pub/irs-pdf/p4961.pdf",
+            description: "Annual VSC test.",
+            sourceType: "official_irs",
+            topic: "ethics-and-privacy",
+            taxYear: null,
+          },
+        ],
+      });
+      assert.equal(body.trainingReady, true);
+      assert.deepEqual(body.trainingRoles[0], {
+        id: "preparer",
+        title: "Tax return preparer",
+        duties: "Prepare assigned returns.",
+        certificationGuidance: "Tax-law certification is required.",
+        guideLabel: "Browse tax guides",
+        guideHref: "/guides/?topic=tax-law-and-forms",
+        steps: [body.trainingSteps[0]],
+        resources: [
+          {
+            id: "irs-pub-5166-certification",
+            title: "IRS Pub. 5166",
+            url: "https://www.irs.gov/pub/irs-pdf/p5166.pdf",
+            description: "IRS requirements.",
+            sourceType: "official_irs",
+            topic: "certification-and-site-quality",
+            taxYear: 2026,
           },
         ],
       });
@@ -807,7 +896,7 @@ describe("API server endpoints", () => {
         assert.equal(res.status, 400, `Expected 400 PII_BLOCKED for payload ${JSON.stringify(payload)}`);
         const body = (await res.json()) as { code: string; error: string };
         assert.equal(body.code, "PII_BLOCKED");
-        assert.match(body.error, /SSN, ITIN, EIN/);
+        assert.match(body.error, /does not reliably identify names, addresses/);
       }
 
       assert.equal(recorded.length, 0);
@@ -929,6 +1018,8 @@ describe("API server endpoints", () => {
     it("rejects questions containing personal details with 422 PRIVACY_BLOCKED", async () => {
       for (const question of [
         "Can taxpayer 123-45-6789 claim EITC?",
+        "Could taxpayer 123.45.6789 claim EITC?",
+        "Does 123456789 qualify?",
         "Does EIN 12-3456789 qualify?",
         "Send answer to preparer@example.org",
         "My phone is 555-234-5678, can they file HoH?",

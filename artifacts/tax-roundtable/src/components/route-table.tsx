@@ -15,6 +15,7 @@ import {
   HomePage,
   NotFoundPage,
   PrintGuidePage,
+  SiteOpsPage,
   SiteSearchPage,
 } from "@/pages/public-pages";
 import { useSiteData } from "@/lib/site-data";
@@ -66,17 +67,19 @@ export function RouteTable() {
       location.startsWith("/guides") && guide
         ? `${location.includes("/print/") ? "Print: " : ""}${guide.title}`
         : location.startsWith("/guides")
-          ? "How-to guides"
-          : location.startsWith("/search")
-            ? "Search"
-            : location.startsWith("/errata")
-              ? "Pub corrections"
-              : location.startsWith("/files")
-                ? "Forms & desk aids"
-                : location.startsWith("/training")
-                  ? "Training & certification"
-                  : location.startsWith("/assistant")
-                  ? "Ask the guides"
+          ? "Tax Prep Reference"
+          : location.startsWith("/site-ops")
+            ? "Site Operations"
+            : location.startsWith("/search")
+              ? "Search"
+              : location.startsWith("/errata")
+                ? "Pub corrections"
+                : location.startsWith("/files")
+                  ? "Forms & IRS pubs"
+                  : location.startsWith("/training")
+                    ? "Learn & Certify"
+                    : location.startsWith("/assistant")
+                      ? "Ask"
                   : location.startsWith("/calendar/submit")
                     ? "Submit a partner event"
                     : location.startsWith("/calendar")
@@ -104,6 +107,7 @@ export function RouteTable() {
       <Route path="/guides/" component={GuideIndexPage} />
       <Route path="/guides/:slug/print/" component={PrintGuidePage} />
       <Route path="/guides/:slug/" component={GuideDetailPage} />
+      <Route path="/site-ops/" component={SiteOpsPage} />
       <Route path="/search/" component={SiteSearchPage} />
       <Route path="/errata/" component={ErrataPage} />
       <Route path="/files/" component={FilesPage} />

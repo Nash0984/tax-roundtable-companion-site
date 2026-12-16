@@ -123,7 +123,7 @@ export function formatApiError(
         return {
           title: "Submission blocked for taxpayer privacy",
           message:
-            "Remove any taxpayer ID (SSN, ITIN, or EIN), email address, or phone number before submitting.",
+            "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details. This filter does not reliably identify names, addresses, or every sensitive detail.",
           retryable: false,
           code,
         };
@@ -132,7 +132,7 @@ export function formatApiError(
         return {
           title: "Question blocked for taxpayer privacy",
           message:
-            "Remove any taxpayer ID (SSN, ITIN, or EIN), email address, or phone number before asking.",
+            "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details. This filter does not reliably identify names, addresses, or every sensitive detail.",
           retryable: false,
           code,
         };
@@ -201,20 +201,20 @@ export function formatApiError(
       case "DB_NOT_CONFIGURED": {
         const messageByContext: Record<ApiErrorContext, string> = {
           bootstrap:
-            "The live tax reference database is not configured on this server yet. Contact a site administrator to connect the database, then retry.",
+            "Current reference information is not connected to this site yet. Contact a site administrator, then try again.",
           moderator:
-            "The live reference database is not configured on this server yet, so moderator records cannot be loaded. Contact a site administrator to connect the database.",
+            "Current moderator records are not available yet. Contact a site administrator.",
           errata:
-            "Your report could not be saved because the reference database is not configured on this server yet. Contact a site administrator.",
+            "Your report could not be saved because the reference service is not available. Contact a site administrator.",
           helpful:
-            "Your feedback could not be saved because the reference database is not configured on this server yet.",
+            "Your feedback could not be saved because the reference service is not available.",
           assistant:
-            "The assistant cannot look up live tax rules because the reference database is not configured on this server yet.",
+            "The assistant cannot check current tax references because the reference service is not available.",
           general:
-            "The reference database is not configured on this server yet. Contact a site administrator.",
+            "The reference service is not available. Contact a site administrator.",
         };
         return {
-          title: "Reference database is not connected",
+          title: "Current reference information is not connected",
           message: messageByContext[context],
           retryable: false,
           code,
@@ -223,26 +223,26 @@ export function formatApiError(
 
       case "DB_ERROR": {
         const titleByContext: Record<ApiErrorContext, string> = {
-          bootstrap: "Reference data is temporarily unreachable",
-          moderator: "Moderator desk is temporarily unreachable",
+          bootstrap: "Current reference information is temporarily unavailable",
+          moderator: "Moderator desk is temporarily unavailable",
           errata: "Could not save correction report right now",
           helpful: "Could not save feedback right now",
-          assistant: "Reference database is temporarily unreachable",
-          general: "Reference database is temporarily unreachable",
+          assistant: "Current reference information is temporarily unavailable",
+          general: "Current reference information is temporarily unavailable",
         };
         const messageByContext: Record<ApiErrorContext, string> = {
           bootstrap:
-            "The live reference database could not be reached right now. Wait a moment and select Retry.",
+            "The current reference information could not be loaded. Wait a moment and try again.",
           moderator:
-            "Could not load moderator records from the database right now. Wait a moment and select Retry.",
+            "The moderator desk could not load its current reference information. Wait a moment and try again.",
           errata:
-            "The reference database is temporarily unreachable, so your report was not saved. Keep your text and try submitting again in a moment.",
+            "Your report was not saved. Keep your text and try submitting again in a moment.",
           helpful:
-            "The reference database is temporarily unreachable, so your feedback was not saved. Try again in a moment.",
+            "Your feedback was not saved. Try again in a moment.",
           assistant:
-            "The assistant could not reach the reference database right now. Try your question again in a moment.",
+            "The assistant could not load current reference information. Try again in a moment.",
           general:
-            "The live reference database is temporarily unreachable. Wait a moment and try again.",
+            "The reference service is temporarily unavailable. Wait a moment and try again.",
         };
         return {
           title: titleByContext[context],

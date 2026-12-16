@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle,
   ArrowUpRight,
   BookOpen,
-  CalendarDays,
-  CheckCircle2,
+  Check,
+  CircleHelp,
+  ClipboardCheck,
   ExternalLink,
-  FileText,
   GraduationCap,
   ShieldCheck,
 } from "lucide-react";
@@ -14,421 +13,530 @@ import { Link } from "wouter";
 import {
   Breadcrumbs,
   External,
-  SiteDataGate,
   SiteShell,
   safeHttpsHref,
 } from "@/components/content-ui";
-import { plain, type SiteBootstrapData } from "@/lib/site-data";
-import type { SiteLink } from "@/site-content/site-content-types";
+import {
+  plain,
+  useSiteData,
+  type SiteBootstrapData,
+  type TrainingRoleRecord,
+  type TrainingStepRecord,
+  type TrainingStepResource,
+} from "@/lib/site-data";
 import {
   parseCompletedTrainingSteps,
   toggleCompletedTrainingStep,
 } from "./training-progress";
 
-const TRAINING_PROGRESS_KEY = "free-tax-prep-roundtable:training-progress:v1";
+const PROGRESS_KEY = "free-tax-prep-roundtable:training-progress:v1";
 
-function readTrainingProgress(key: string, validIds: string[]): string[] {
+function readProgress(year: number, validIds: string[]) {
   try {
-    return parseCompletedTrainingSteps(window.localStorage.getItem(key), validIds);
+    return parseCompletedTrainingSteps(
+      window.localStorage.getItem(`${PROGRESS_KEY}:${year}`),
+      validIds,
+    );
   } catch {
     return [];
   }
 }
 
-function TrainingProgress({
-  activeTaxYear,
-  completed,
-  steps,
+const sourceNames: Record<TrainingStepResource["sourceType"], string> = {
+  official_irs: "IRS",
+  partner: "Partner",
+  software: "Software",
+  other: "Other source",
+};
+
+const stageNames: Record<TrainingStepRecord["stage"], string> = {
+  universal: "Universal",
+  "role-orientation": "Role orientation",
+  "task-learning": "Task learning",
+  practice: "Practice",
+  "self-check": "Self-check",
+  certification: "Certification",
+  handoff: "Coordinator handoff",
+};
+
+function formatTopic(topic: string) {
+  return topic
+    .split("-")
+    .filter(Boolean)
+    .map((word) => word[0]?.toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function isIrsSource(url: string) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === "irs.gov" || host.endsWith(".irs.gov");
+  } catch {
+    return false;
+  }
+}
+
+function ResourceList({
+  resources,
+  className = "",
 }: {
-  activeTaxYear: number;
-  completed: string[];
-  steps: SiteBootstrapData["trainingSteps"];
+  resources: TrainingStepResource[];
+  className?: string;
 }) {
-  const nextStep = steps.find((step) => !completed.includes(step.id));
-  if (steps.length === 0) return null;
+  const usable = resources.filter((resource) => Boolean(safeHttpsHref(resource.url)));
+  if (!usable.length) return null;
   return (
-    <section className="training-progress" aria-labelledby="training-progress-heading">
-      <div className="training-progress-copy">
-        <p className="eyebrow">Your study checklist · Tax year {activeTaxYear}</p>
-        <h2 id="training-progress-heading">
-          {!nextStep
-            ? "Your study path is checked off"
-            : completed.length > 0
-              ? "Pick up where you left off"
-              : "Start your learning path"}
-        </h2>
-        <p className="training-progress-status" role="status" aria-live="polite">
-          {completed.length} of {steps.length} steps checked off on this device.
-        </p>
-        <label className="sr-only" htmlFor="training-progress-value">
-          Training checklist progress
-        </label>
-        <progress
-          className="training-progress-bar"
-          id="training-progress-value"
-          max={steps.length}
-          value={completed.length}
-        />
+    <ul className={`training-resources ${className}`}>
+      {usable.map((resource) => (
+        <li key={resource.id}>
+          <span className={`training-source training-source-${resource.sourceType}`}>
+            {sourceNames[resource.sourceType]}
+            {resource.taxYear ? ` · Tax year ${resource.taxYear}` : ""}
+          </span>
+          {resource.topic && <span className="training-resource-topic">{formatTopic(resource.topic)}</span>}
+          <External href={resource.url}>
+            {plain(resource.title)}
+            <ArrowUpRight size={14} aria-hidden="true" />
+            <span className="sr-only"> (opens in a new tab)</span>
+          </External>
+          {resource.description && <p>{plain(resource.description)}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function StepCard({
+  step,
+  number,
+  complete,
+  onToggle,
+}: {
+  step: TrainingStepRecord;
+  number: number;
+  complete: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <li className={`training-step${complete ? " is-complete" : ""}`} id={`training-step-${step.id}`}>
+      <span className="training-step-number" aria-hidden="true">
+        {complete ? <Check size={18} /> : String(number).padStart(2, "0")}
+      </span>
+      <div className="training-step-content">
+        <div className="training-step-meta">
+          <span>{stageNames[step.stage]}</span>
+          {step.topic && <span>{formatTopic(step.topic)}</span>}
+          {step.taxYear && <span>Tax year {step.taxYear}</span>}
+        </div>
+        <h4>{plain(step.title)}</h4>
+        {step.description && <p>{plain(step.description)}</p>}
+        <ResourceList resources={step.resources} />
+        <button
+          type="button"
+          className="training-check"
+          aria-pressed={complete}
+          onClick={onToggle}
+          data-testid={`button-training-step-${step.id}`}
+        >
+          {complete ? "Marked complete on this device" : "Mark this step complete"}
+        </button>
       </div>
-      <div className="training-progress-action">
-        {!nextStep ? (
-          <a className="btn btn-outline" href="#tracks-heading">
-            Review another certification track
-          </a>
-        ) : (
-          <a
-            className="btn"
-            href={`#training-step-${nextStep.id}`}
-            data-testid="link-continue-training"
-          >
-            Continue: {nextStep.title}
-          </a>
+    </li>
+  );
+}
+
+function RoleCard({
+  role,
+  selected,
+  onToggle,
+}: {
+  role: TrainingRoleRecord;
+  selected: boolean;
+  onToggle: () => void;
+}) {
+  const inputId = `training-role-${role.id}`;
+  return (
+    <label className={`training-role-option${selected ? " is-selected" : ""}`} htmlFor={inputId}>
+      <input
+        id={inputId}
+        type="checkbox"
+        checked={selected}
+        onChange={onToggle}
+        data-testid={`input-training-role-${role.id}`}
+      />
+      <span className="training-role-check" aria-hidden="true">{selected ? <Check size={16} /> : null}</span>
+      <span className="training-role-copy">
+        <strong>{plain(role.title)}</strong>
+        <span>{plain(role.duties)}</span>
+      </span>
+    </label>
+  );
+}
+
+function RolePath({
+  role,
+  completed,
+  onToggleStep,
+}: {
+  role: TrainingRoleRecord;
+  completed: string[];
+  onToggleStep: (id: string) => void;
+}) {
+  const roleSteps = role.steps.filter((step) => !step.isUniversal);
+  return (
+    <article className="training-role-path" aria-labelledby={`role-path-${role.id}`}>
+      <header className="training-role-path-head">
+        <div>
+          <p className="eyebrow">Selected role path</p>
+          <h3 id={`role-path-${role.id}`}>{plain(role.title)}</h3>
+          <p>{plain(role.duties)}</p>
+        </div>
+        <span className="training-role-mark" aria-hidden="true"><ClipboardCheck size={20} /></span>
+      </header>
+      <div className="training-guidance">
+        <div>
+          <span className="training-guidance-label"><ShieldCheck size={16} /> Certification guidance</span>
+          <p>{plain(role.certificationGuidance) || "Check current IRS role guidance and confirm requirements with your site coordinator."}</p>
+        </div>
+        {role.guideHref && role.guideLabel && (
+          <Link href={role.guideHref} className="training-guide-link">
+            {plain(role.guideLabel)} <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
         )}
-        {nextStep && (
-          <a className="training-progress-secondary" href="#tracks-heading">
-            Choose a certification track
-          </a>
-        )}
-        <p>
-          Saved only in this browser. This checklist does not verify certification or store exam
-          results.
-        </p>
       </div>
-    </section>
+      <ResourceList resources={role.resources} className="training-role-resources" />
+      <h4 className="training-subhead">Role and duty requirements</h4>
+      {roleSteps.length ? (
+        <ol className="training-step-list">
+          {roleSteps.map((step, index) => (
+            <StepCard
+              key={step.id}
+              step={step}
+              number={index + 1}
+              complete={completed.includes(step.id)}
+              onToggle={() => onToggleStep(step.id)}
+            />
+          ))}
+        </ol>
+      ) : (
+        <p className="training-no-steps">No role-specific steps are published for this role yet.</p>
+      )}
+      <p className="training-coordinator-note">
+        <CircleHelp size={17} aria-hidden="true" />
+        If a task, scope, or certification requirement is unclear, pause and ask your site coordinator.
+      </p>
+    </article>
   );
 }
 
 function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
-  const storageKey = `${TRAINING_PROGRESS_KEY}:${data.activeTaxYear}`;
-  const stepIds = useMemo(() => data.trainingSteps.map((step) => step.id), [data.trainingSteps]);
-  const [completed, setCompleted] = useState<string[]>(() =>
-    readTrainingProgress(storageKey, stepIds),
-  );
+  const activeSeason = data.taxSeasons.find((season) => season.isActive);
+  const allSteps = useMemo(() => {
+    const map = new Map<string, TrainingStepRecord>();
+    [...data.trainingSteps, ...data.trainingRoles.flatMap((role) => role.steps)].forEach((step) => {
+      if (!map.has(step.id)) map.set(step.id, step);
+    });
+    return [...map.values()];
+  }, [data.trainingRoles, data.trainingSteps]);
+  const orderedIds = useMemo(() => allSteps.map((step) => step.id), [allSteps]);
+  const [completed, setCompleted] = useState(() => readProgress(data.activeTaxYear, orderedIds));
+  const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
+  const universalSteps = allSteps.filter((step) => step.isUniversal);
+  const selectedRoles = data.trainingRoles.filter((role) => selectedRoleIds.includes(role.id));
 
   useEffect(() => {
-    const validCompleted = completed.filter((stepId) => stepIds.includes(stepId));
+    setCompleted(readProgress(data.activeTaxYear, orderedIds));
+  }, [data.activeTaxYear, orderedIds]);
+
+  useEffect(() => {
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(validCompleted));
+      window.localStorage.setItem(
+        `${PROGRESS_KEY}:${data.activeTaxYear}`,
+        JSON.stringify(completed.filter((id) => orderedIds.includes(id))),
+      );
     } catch {
-      // Progress remains usable for this visit if browser storage is unavailable.
+      // The checklist remains usable for this visit if storage is unavailable.
     }
-  }, [completed, storageKey, stepIds]);
+  }, [completed, data.activeTaxYear, orderedIds]);
 
   useEffect(() => {
     function syncProgress(event: StorageEvent) {
-      if (event.key === storageKey || event.key === null) {
-        setCompleted(
-          parseCompletedTrainingSteps(event.key === null ? null : event.newValue, stepIds),
-        );
+      const key = `${PROGRESS_KEY}:${data.activeTaxYear}`;
+      if (event.key === key || event.key === null) {
+        setCompleted(parseCompletedTrainingSteps(event.key === null ? null : event.newValue, orderedIds));
       }
     }
-
     window.addEventListener("storage", syncProgress);
     return () => window.removeEventListener("storage", syncProgress);
-  }, [storageKey, stepIds]);
+  }, [data.activeTaxYear, orderedIds]);
 
-  const trainingLinks = data.links.filter(
-    (item) => item.kind === "training" && Boolean(safeHttpsHref(item.url)),
-  );
-  const primaryTrainingResource = trainingLinks.find(
-    (item) => !item.url.toLowerCase().endsWith(".pdf"),
-  );
-  const trainingPortals = trainingLinks.filter(
-    (item) => !item.url.toLowerCase().endsWith(".pdf"),
-  );
-  const trainingPublications = trainingLinks.filter((item) =>
-    item.url.toLowerCase().endsWith(".pdf"),
-  );
+  const toggleStep = (stepId: string) =>
+    setCompleted((current) => toggleCompletedTrainingStep(current, stepId, orderedIds));
 
-  const certStarter = data.starterSets.find((starter) => starter.label === "Cert exam and guide updates");
-  const certGuidesCount = certStarter
-    ? data.guides.filter((guide) => guide.starterSets.includes(certStarter.label)).length
-    : 0;
-  const activeCorrectionsCount = data.corrections.filter((item) => item.showOnSite).length;
+  const referenceLinks = data.links.filter((link) => {
+    const search = `${link.title} ${link.url}`.toLowerCase();
+    return (
+      isIrsSource(link.url) &&
+      /vita|tce|role|publication 5166|pub.? 5166|publication 5451|pub.? 5451/.test(search)
+    );
+  }).filter((link) => Boolean(safeHttpsHref(link.url)));
+  const universalResources = universalSteps.flatMap((step) => step.resources);
+  const uniqueUniversalResources = universalResources.filter(
+    (resource, index) => universalResources.findIndex((item) => item.id === resource.id) === index,
+  );
+  const allResourceRecords = allSteps.flatMap((step) => step.resources)
+    .concat(data.trainingRoles.flatMap((role) => role.resources));
+  const allResources = allResourceRecords.filter(
+    (resource, index) => allResourceRecords.findIndex((item) => item.id === resource.id) === index,
+  );
+  const universalDone = universalSteps.filter((step) => completed.includes(step.id)).length;
 
   return (
     <SiteShell section="training">
-      <div className="calendar-intro">
-        <div className="wrap calendar-intro-grid">
-          <div>
-            <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Training" }]} />
-            <p className="eyebrow">Official IRS training &amp; certification</p>
-            <h1>Prepare for VITA and TCE certification.</h1>
-            <p className="lead">
-              Every official IRS e-learning course, practice lab, and certification exam in one
-              place—organized in the annual IRS certification sequence alongside Roundtable study
-              guides and Pub corrections.
-            </p>
-          </div>
-          <div className="calendar-stamp" aria-label="Annual certification requirement">
-            <GraduationCap size={20} aria-hidden="true" />
-            <strong>Required every filing season</strong>
-            <span>Ethics + Intake/QR + Tax Law on official IRS portals</span>
+      <div className="training-hero">
+        <div className="wrap training-hero-inner">
+          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Learn & Certify" }]} />
+          <div className="training-hero-layout">
+            <div>
+              <p className="eyebrow">Volunteer learning reference · Tax year {data.activeTaxYear}</p>
+              <h1>Know your role. Learn the work. Ask when scope is unclear.</h1>
+              <p className="lead">
+                A role-based reference for VITA and TCE volunteers, built from published IRS,
+                partner, and tax-software resources. Use it alongside your site’s current procedures.
+              </p>
+              <p className="training-year-note">
+                Tax year {data.activeTaxYear} is the year income was earned
+                {activeSeason
+                  ? `; ${activeSeason.filingSeasonYear} is the filing season when returns are prepared and filed.`
+                  : "."}
+              </p>
+            </div>
+            <aside className="training-boundary">
+              <GraduationCap size={22} aria-hidden="true" />
+              <strong>Reference, not certification</strong>
+              <p>Roundtable does not prepare returns, schedule appointments, issue certification, or track learner accounts.</p>
+            </aside>
           </div>
         </div>
       </div>
-
-      <div className="wrap page calendar-page">
-        <div className="alert alert-info">
-          <strong>External IRS portals only.</strong> Free Tax Prep Roundtable is not an official
-          IRS website and does not host certification exams or store volunteer test records. All
-          training links below go directly to official IRS or TaxSlayer VITA/TCE portals.
-        </div>
-
-        <TrainingProgress
-          activeTaxYear={data.activeTaxYear}
-          completed={completed}
-          steps={data.trainingSteps}
-        />
-
-        <section aria-labelledby="cert-path-heading" className="training-section">
-          <div className="calendar-controls">
+      <div className="wrap training-page">
+        {!data.trainingReady ? (
+          <section className="training-unavailable" role="status" aria-labelledby="training-unavailable-heading">
+            <div className="training-unavailable-mark"><BookOpen size={22} aria-hidden="true" /></div>
             <div>
-              <h2 id="cert-path-heading">Annual certification path</h2>
-              <p className="muted">
-                Follow the official IRS VITA/TCE certification sequence before your first shift.
+              <p className="eyebrow">Training reference unavailable</p>
+              <h2 id="training-unavailable-heading">This section is being updated.</h2>
+              <p>
+                Current role-based learning data has not been published yet. We are migrating this
+                reference; older learning statements are intentionally not shown as current guidance.
+                Check the IRS and your site coordinator for current requirements.
               </p>
+              {referenceLinks.length > 0 && (
+                <ul className="training-quick-links">
+                  {referenceLinks.map((link) => (
+                    <li key={link.id}><External href={link.url}>{plain(link.title)}</External></li>
+                  ))}
+                </ul>
+              )}
             </div>
-            {primaryTrainingResource && (
-              <a
-                className="btn"
-                href={safeHttpsHref(primaryTrainingResource.url)}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="button-open-link-and-learn"
-              >
-                Open {plain(primaryTrainingResource.title)}
-                <ArrowUpRight size={16} aria-hidden="true" />
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            )}
-          </div>
+          </section>
+        ) : (
+          <>
+            <div className="training-info-strip" role="note">
+              <span className="training-info-icon"><ShieldCheck size={18} aria-hidden="true" /></span>
+              <p><strong>Keep the source in view.</strong> IRS requirements and certification are official only when confirmed through IRS guidance and your site. Partner and software materials support learning; they do not replace IRS requirements.</p>
+            </div>
 
-          {data.trainingSteps.length > 0 ? (
-            <ol className="process-list">
-              {data.trainingSteps.map((step) => {
-                const isComplete = completed.includes(step.id);
-                return (
-                  <li
-                    className={`process-step${isComplete ? " is-complete" : ""}`}
-                    id={`training-step-${step.id}`}
-                    key={step.id}
-                  >
-                    <h3>{plain(step.title)}</h3>
-                    <p>{plain(step.description)}</p>
-                    {step.resources.length > 0 && (
-                      <div className="process-links">
-                        {step.resources.map((resource) => (
-                          <External href={resource.url} key={resource.id}>
-                            {plain(resource.title)}
-                          </External>
-                        ))}
-                      </div>
-                    )}
-                    <button
-                      className="training-step-toggle"
-                      type="button"
-                      aria-pressed={isComplete}
-                      onClick={() =>
-                        setCompleted((current) =>
-                          toggleCompletedTrainingStep(current, step.id, stepIds),
-                        )
-                      }
-                    >
-                      {isComplete ? "Completed on this device" : "Mark complete"}
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          ) : (
-            <div className="empty-panel">
-              <div>
-                <h3>No learning steps are published yet</h3>
-                <p>Training steps will appear here when they are added to the site.</p>
+            <section className="training-section" aria-labelledby="universal-heading">
+              <div className="training-section-heading">
+                <div>
+                  <p className="eyebrow">Start here · Applies across roles</p>
+                  <h2 id="universal-heading">Universal requirement and shared start</h2>
+                  <p>
+                    The annual Volunteer Standards of Conduct test and signed Form 13615 apply to
+                    every volunteer. Confirming your assigned duties is an orientation step, not an
+                    IRS certification; other training depends on the work you are assigned.
+                  </p>
+                </div>
+                {universalSteps.length > 0 && (
+                  <span className="training-progress-count">{universalDone} / {universalSteps.length} checked</span>
+                )}
               </div>
-            </div>
-          )}
-        </section>
-
-        <section aria-labelledby="tracks-heading" className="training-section">
-          <h2 id="tracks-heading">IRS certification tracks</h2>
-          <p className="muted" style={{ marginBottom: 20 }}>
-            Mirrors the course tracks on IRS Link &amp; Learn Taxes so volunteers know what each
-            level covers and which Roundtable guides match it.
-          </p>
-          {data.trainingTracks.length > 0 ? (
-            <div className="track-grid">
-              {data.trainingTracks.map((track) => (
-                <article className="track-card" key={track.id}>
-                  {track.kicker && <p className="calendar-kicker">{plain(track.kicker)}</p>}
-                  <h3>{plain(track.title)}</h3>
-                  <p>{plain(track.description)}</p>
-                  {track.guideHref && track.guideLabel && (
-                    <div className="track-card-foot">
-                      <Link href={track.guideHref}>{plain(track.guideLabel)}</Link>
-                    </div>
-                  )}
-                </article>
-              ))}
-            </div>
-          ) : (
-            <p className="muted">No certification tracks are published yet.</p>
-          )}
-        </section>
-
-        <section aria-labelledby="official-resources-heading" className="training-section">
-          <h2 id="official-resources-heading">Official IRS training resources</h2>
-          <p className="muted" style={{ marginBottom: 20 }}>
-            Every URL below is stored in the live reference database and points directly to IRS.gov,
-            VITA/TCE Central, or the official TaxSlayer Practice Lab.
-          </p>
-          <div className="grid grid-2">
-            <section className="card">
-              <h3>Training &amp; certification portals</h3>
-              <ul className="flist" data-testid="list-training-portals">
-                {trainingPortals.map((item) => (
-                  <li className="fitem" key={item.id}>
-                    <span className="f-ic" aria-hidden="true">
-                      <ExternalLink size={18} />
-                    </span>
-                    <div className="f-body">
-                      <h4>
-                        <External href={item.url}>{plain(item.title)}</External>
-                      </h4>
-                      {item.description && <p>{item.description}</p>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              {universalSteps.length ? (
+                <>
+                  <ol className="training-step-list training-universal-list">
+                    {universalSteps.map((step, index) => (
+                      <StepCard
+                        key={step.id}
+                        step={step}
+                        number={index + 1}
+                        complete={completed.includes(step.id)}
+                        onToggle={() => toggleStep(step.id)}
+                      />
+                    ))}
+                  </ol>
+                  <ResourceList resources={uniqueUniversalResources} className="training-universal-resources" />
+                </>
+              ) : (
+                <div className="training-empty">
+                  <p>No universal steps are published yet. Check the IRS and your site coordinator for current requirements.</p>
+                </div>
+              )}
             </section>
 
-            <section className="card">
-              <h3>Official IRS training publications (PDF)</h3>
-              <ul className="flist" data-testid="list-training-publications">
-                {trainingPublications.map((item) => (
-                  <li className="fitem" key={item.id}>
-                    <span className="f-ic" aria-hidden="true">
-                      <FileText size={18} />
-                    </span>
-                    <div className="f-body">
-                      <h4>
-                        <External href={item.url}>{plain(item.title)}</External>
-                      </h4>
-                      {item.description && <p>{item.description}</p>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+            <section className="training-section training-role-selector" aria-labelledby="roles-heading">
+              <div className="training-section-heading">
+                <div>
+                  <p className="eyebrow">Build your learning view</p>
+                  <h2 id="roles-heading">Which duties will you take on?</h2>
+                  <p>Select every role that applies. Paths combine without changing your checklist for other roles.</p>
+                </div>
+                <span className="training-role-count">{selectedRoles.length} selected</span>
+              </div>
+              {data.trainingRoles.length ? (
+                <div className="training-role-options" role="group" aria-label="Select all volunteer roles that apply">
+                  {data.trainingRoles.map((role) => (
+                    <RoleCard
+                      key={role.id}
+                      role={role}
+                      selected={selectedRoleIds.includes(role.id)}
+                      onToggle={() => setSelectedRoleIds((current) =>
+                        current.includes(role.id)
+                          ? current.filter((id) => id !== role.id)
+                          : [...current, role.id],
+                      )}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="training-empty">
+                  <p>No role paths are published yet. Use current IRS guidance and ask your coordinator before taking on a duty.</p>
+                </div>
+              )}
             </section>
-          </div>
-        </section>
 
-        <section aria-labelledby="best-practices-heading" className="training-section">
-          <h2 id="best-practices-heading">Study &amp; quality-review best practices</h2>
-          <div className="alert alert-warn" style={{ marginBottom: 20 }}>
-            <p>
-              <strong>
-                <AlertTriangle
-                  size={16}
-                  aria-hidden="true"
-                  style={{ display: "inline", verticalAlign: "-2px", marginRight: 6 }}
-                />
-                Check Pub corrections before taking the open-book exam.
-              </strong>{" "}
-              IRS training publications occasionally carry prior-year thresholds or typos. Review
-              our {activeCorrectionsCount} active{" "}
-              <Link href="/errata/">Pub corrections</Link> before relying on a printed table in
-              Pub. 4012 or Pub. 4491.
-            </p>
-          </div>
+            <section className="training-section" aria-labelledby="paths-heading">
+              <div className="training-section-heading">
+                <div>
+                  <p className="eyebrow">Your selected duties</p>
+                  <h2 id="paths-heading">Role learning paths</h2>
+                </div>
+              </div>
+              {selectedRoles.length ? (
+                <div className="training-role-paths">
+                  {selectedRoles.map((role) => (
+                    <RolePath
+                      key={role.id}
+                      role={role}
+                      completed={completed}
+                      onToggleStep={toggleStep}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="training-empty training-empty-select">
+                  <span className="training-empty-mark"><ClipboardCheck size={22} aria-hidden="true" /></span>
+                  <div>
+                    <h3>Select one or more roles to see duty-specific learning.</h3>
+                    <p>Role paths can be combined. Universal requirements remain separate above.</p>
+                  </div>
+                </div>
+              )}
+            </section>
 
-          <div className="grid grid-2">
-            <div className="card">
-              <h3>Quality-review habits to practice early</h3>
-              <ul className="plain">
-                <li>
-                  <strong>Always verify current-year limits against IRS sources</strong> — never
-                  rely on memorized thresholds from a prior filing season.
-                </li>
-                <li>
-                  <strong>Confirm filing status and dependents first</strong> — review Form 13614-C
-                  answers with the taxpayer before entering income documents.
-                </li>
-                <li>
-                  <strong>Double-check scope before starting</strong> — confirm every form on the
-                  return matches your certification level and site scope.
-                </li>
-                <li>
-                  <strong>Verify credits, adjustments, and carryforwards</strong> — check Schedule 1
-                  adjustments, Child Tax Credit, EIC, education credits, and prior-year carryovers.
-                </li>
-              </ul>
-            </div>
+            <section className="training-section training-sources" aria-labelledby="sources-heading">
+              <div className="training-section-heading">
+                <div>
+                  <p className="eyebrow">Verify each claim at its source</p>
+                  <h2 id="sources-heading">IRS, partner &amp; software references</h2>
+                  <p>Resources below come from the published training data. Their source type and tax year are labeled where provided.</p>
+                </div>
+              </div>
+              {referenceLinks.length > 0 && (
+                <div className="training-reference-links">
+                  <h3>IRS role guidance and core publications</h3>
+                  <ul className="training-quick-links">
+                    {referenceLinks.map((link) => (
+                      <li key={link.id}>
+                        <External href={link.url}>{plain(link.title)} <ExternalLink size={14} aria-hidden="true" /></External>
+                        {link.description && <p>{plain(link.description)}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {allResources.length > 0 ? (
+                <ResourceList resources={allResources} className="training-all-resources" />
+              ) : (
+                <div className="training-empty">
+                  <p>No role resources have been published here yet. Use current IRS guidance and ask a coordinator when a source or duty is unclear.</p>
+                </div>
+              )}
+              <p className="training-disclaimer">
+                A Roundtable checklist is a personal reference only. Marking a step does not represent official IRS training, exam completion, certification, or site authorization.
+              </p>
+            </section>
 
-            <div className="card">
-              <h3>Roundtable study companions</h3>
-              <ul className="flist">
-                <li className="fitem">
-                  <span className="f-ic" aria-hidden="true">
-                    <BookOpen size={18} />
-                  </span>
-                  <div className="f-body">
-                    <h4>
-                      <Link href="/guides/?starter=Cert+exam+and+guide+updates&year=all">
-                        Cert exam and guide updates ({certGuidesCount}{" "}
-                        {certGuidesCount === 1 ? "guide" : "guides"})
-                      </Link>
-                    </h4>
-                    <p>Short desk guides written around common certification and season-change questions.</p>
+            {data.trainingTracks.length > 0 && (
+              <section className="training-section training-tracks" aria-labelledby="tracks-heading">
+                <div className="training-section-heading">
+                  <div>
+                    <p className="eyebrow">Official requirements are determined by IRS</p>
+                    <h2 id="tracks-heading">Certification reference</h2>
+                    <p>Use role guidance and the official IRS training route for the selected tax year. This site does not issue or verify certifications.</p>
                   </div>
-                </li>
-                <li className="fitem">
-                  <span className="f-ic" aria-hidden="true">
-                    <ShieldCheck size={18} />
-                  </span>
-                  <div className="f-body">
-                    <h4>
-                      <Link href="/errata/">Pub corrections ({activeCorrectionsCount} active)</Link>
-                    </h4>
-                    <p>Known Pub. 4012 and training-material errors checked against IRS primary sources.</p>
-                  </div>
-                </li>
-                <li className="fitem">
-                  <span className="f-ic" aria-hidden="true">
-                    <CalendarDays size={18} />
-                  </span>
-                  <div className="f-body">
-                    <h4>
-                      <Link href="/calendar/">Tax-season calendar &amp; partner trainings</Link>
-                    </h4>
-                    <p>IRS filing-season dates alongside moderator-approved partner training webinars.</p>
-                  </div>
-                </li>
-                <li className="fitem">
-                  <span className="f-ic" aria-hidden="true">
-                    <CheckCircle2 size={18} />
-                  </span>
-                  <div className="f-body">
-                    <h4>
-                      <Link href="/files/">Forms &amp; desk aids</Link>
-                    </h4>
-                    <p>Current IRS publications, volunteer alerts, and site-coordinator links.</p>
-                  </div>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
+                </div>
+                <div className="training-track-list">
+                  {data.trainingTracks.map((track) => (
+                    <article className="training-track" key={track.id}>
+                      {track.kicker && <span>{plain(track.kicker)}</span>}
+                      <h3>{plain(track.title)}</h3>
+                      <p>{plain(track.description)}</p>
+                      {track.guideHref && track.guideLabel && (
+                        <Link href={track.guideHref}>{plain(track.guideLabel)} <ArrowUpRight size={15} aria-hidden="true" /></Link>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+            <footer className="training-local-note">
+              <span><Check size={17} aria-hidden="true" /></span>
+              <p>Checklist marks are stored only in this browser for tax year {data.activeTaxYear}. Selecting roles does not save a profile or change progress for another role. No account or learner tracking is created.</p>
+            </footer>
+          </>
+        )}
       </div>
     </SiteShell>
   );
 }
 
 export function TrainingPage() {
-  return (
-    <SiteDataGate section="training">
-      {(data) => <TrainingPageContent key={data.activeTaxYear} data={data} />}
-    </SiteDataGate>
-  );
+  const { data, isLoading, error, refetch } = useSiteData();
+  if (isLoading && !data) {
+    return (
+      <SiteShell section="training">
+        <div className="wrap training-loading" aria-label="Loading training reference">
+          <div className="training-skeleton training-skeleton-title" />
+          <div className="training-skeleton" />
+          <div className="training-skeleton training-skeleton-card" />
+          <div className="training-skeleton training-skeleton-card" />
+        </div>
+      </SiteShell>
+    );
+  }
+  if (error && !data) {
+    return (
+      <SiteShell section="training">
+        <div className="wrap training-error" role="alert">
+          <p className="eyebrow">Training reference</p>
+          <h1>We couldn’t load the current learning data.</h1>
+          <p>Please try again. For current requirements, check IRS guidance or ask your site coordinator.</p>
+          <button type="button" className="btn" onClick={refetch} data-testid="button-retry-training">Try again</button>
+        </div>
+      </SiteShell>
+    );
+  }
+  if (!data) return null;
+  return <TrainingPageContent key={data.activeTaxYear} data={data} />;
 }

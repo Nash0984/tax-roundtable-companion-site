@@ -6,6 +6,8 @@ describe("containsPersonalDetails", () => {
   it("detects SSN/ITIN, EIN, email addresses, and phone numbers", () => {
     assert.equal(containsPersonalDetails("Client SSN is 123-45-6789"), true);
     assert.equal(containsPersonalDetails("Spaced ITIN 900 12 3456"), true);
+    assert.equal(containsPersonalDetails("Dotted number 900.12.3456"), true);
+    assert.equal(containsPersonalDetails("Unseparated number 900123456"), true);
     assert.equal(containsPersonalDetails("Employer EIN 12-3456789"), true);
     assert.equal(containsPersonalDetails("Email me at volunteer@example.org"), true);
     assert.equal(containsPersonalDetails("Call (555) 123-4567 for follow-up"), true);
@@ -23,5 +25,9 @@ describe("containsPersonalDetails", () => {
       containsPersonalDetails("Rev. Proc. 2025-32 and IRC 152(d) rules"),
       false,
     );
+  });
+
+  it("does not identify names or street addresses", () => {
+    assert.equal(containsPersonalDetails("Jane Doe, 123 Main Street, Springfield"), false);
   });
 });

@@ -32,7 +32,7 @@ function handleDbError(res: Response, err: unknown, context: string) {
   }
   logger.error({ err, context }, "Database request failed");
   res.status(500).json({
-    error: "Could not read from or write to the Neon database. Check server logs for details.",
+    error: "The live calendar service could not complete this request. Try again shortly.",
     code: "DB_ERROR",
   });
 }
@@ -55,6 +55,27 @@ function isValidHttpsUrl(raw: string): boolean {
   }
 }
 
+async function hasPartnerEventRoleSchema(pool: ReturnType<typeof getNeonPool>) {
+  const result = await pool.query(
+    `SELECT to_regclass('public.partner_event_roles') AS partner_event_roles_table`,
+  );
+  return Boolean(result.rows[0]?.partner_event_roles_table);
+}
+
+function intendedRolesProjection(eventAlias: string, roleSchemaReady: boolean) {
+  if (!roleSchemaReady) return "ARRAY[]::text[] AS intended_roles";
+  return `COALESCE(
+    ARRAY(
+      SELECT role.title
+      FROM partner_event_roles AS event_role
+      JOIN training_roles AS role ON role.id = event_role.role_id
+      WHERE event_role.event_id = ${eventAlias}.id
+      ORDER BY role.sort_order, role.title
+    ),
+    ARRAY[]::text[]
+  ) AS intended_roles`;
+}
+
 function mapPartnerEventRow(
   row: Record<string, unknown>,
   options: { includeReviewReason?: boolean } = {},
@@ -71,6 +92,9 @@ function mapPartnerEventRow(
     format: String(row.event_format) as "online" | "in_person" | "hybrid",
     location: row.location ? String(row.location) : null,
     eventUrl: String(row.event_url),
+    intendedRoles: Array.isArray(row.intended_roles)
+      ? row.intended_roles.map(String)
+      : [],
     status: String(row.status) as "pending" | "approved" | "rejected",
     createdAt: toIsoTimestamp(row.created_at) ?? "",
     reviewedAt: toIsoTimestamp(row.reviewed_at),
@@ -117,6 +141,23 @@ const partnerEventSubmissionSchema = z
       .trim()
       .max(500)
       .refine(isValidHttpsUrl, { message: "Event link must be a valid https:// URL." }),
+    intendedRoleIds: z
+      .array(
+        z.enum([
+          "preparer",
+          "quality-reviewer",
+          "site-coordinator",
+          "greeter-screener-client-facilitator",
+          "instructor",
+          "interpreter-translator",
+          "technology-coordinator",
+          "volunteer-coordinator-recruiter",
+          "marketing-volunteer",
+          "tax-coach-self-preparation",
+        ]),
+      )
+      .max(10)
+      .default([]),
   })
   .superRefine((data, ctx) => {
     if (new Date(data.endsAt).getTime() <= new Date(data.startsAt).getTime()) {
@@ -131,6 +172,13 @@ const partnerEventSubmissionSchema = z
         code: z.ZodIssueCode.custom,
         path: ["location"],
         message: "Location is required for in-person and hybrid events.",
+      });
+    }
+    if (new Set(data.intendedRoleIds).size !== data.intendedRoleIds.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["intendedRoleIds"],
+        message: "Choose each intended volunteer role only once.",
       });
     }
   });
@@ -164,6 +212,7 @@ export function createCalendarRouter(
   router.get("/calendar", async (_req, res) => {
     try {
       const pool = resolvePool();
+      const roleSchemaReady = await hasPartnerEventRoleSchema(pool);
       const [seasonsRes, eventsRes, locatorRes] = await Promise.all([
         pool.query(
           `SELECT tax_year, filing_season_year, is_active, season_opens_on, filing_deadline_on, annual_review_on, notes
@@ -171,12 +220,14 @@ export function createCalendarRouter(
            ORDER BY tax_year DESC`,
         ),
         pool.query(
-          `SELECT id, title, organization_name, organization_domain, description,
-                  starts_at, ends_at, time_zone, event_format, location, event_url,
-                  status, created_at, reviewed_at
-           FROM partner_events
-           WHERE status = 'approved'
-           ORDER BY starts_at ASC, created_at ASC`,
+          `SELECT event.id, event.title, event.organization_name, event.organization_domain,
+                  event.description, event.starts_at, event.ends_at, event.time_zone,
+                  event.event_format, event.location, event.event_url, event.status,
+                  event.created_at, event.reviewed_at,
+                  ${intendedRolesProjection("event", roleSchemaReady)}
+           FROM partner_events AS event
+           WHERE event.status = 'approved'
+           ORDER BY event.starts_at ASC, event.created_at ASC`,
         ),
         pool.query(
           `SELECT url
@@ -242,13 +293,16 @@ export function createCalendarRouter(
         return;
       }
 
+      const roleSchemaReady = await hasPartnerEventRoleSchema(pool);
       const result = await pool.query(
-        `SELECT id, title, organization_name, organization_domain, description,
-                starts_at, ends_at, time_zone, event_format, location, event_url,
-                status, review_reason, created_at, reviewed_at
-         FROM partner_events
-         WHERE submitter_user_id = $1
-         ORDER BY created_at DESC`,
+        `SELECT event.id, event.title, event.organization_name, event.organization_domain,
+                event.description, event.starts_at, event.ends_at, event.time_zone,
+                event.event_format, event.location, event.event_url, event.status,
+                event.review_reason, event.created_at, event.reviewed_at,
+                ${intendedRolesProjection("event", roleSchemaReady)}
+         FROM partner_events AS event
+         WHERE event.submitter_user_id = $1
+         ORDER BY event.created_at DESC`,
         [access.userId],
       );
 
@@ -288,38 +342,90 @@ export function createCalendarRouter(
       }
 
       const data = parsed.data;
+      const roleSchemaReady = await hasPartnerEventRoleSchema(pool);
+      if (!roleSchemaReady && data.intendedRoleIds.length > 0) {
+        res.status(503).json({
+          error: "Volunteer role labels are not available until the learning-content update is applied.",
+          code: "ROLE_LABELS_NOT_READY",
+        });
+        return;
+      }
+      if (data.intendedRoleIds.length > 0) {
+        const rolesRes = await pool.query(
+          `SELECT id
+           FROM training_roles
+           WHERE id = ANY($1::text[]) AND is_active = true`,
+          [data.intendedRoleIds],
+        );
+        if (rolesRes.rowCount !== data.intendedRoleIds.length) {
+          res.status(400).json({
+            error: "Choose roles from the current volunteer role list.",
+            code: "INVALID_PARTNER_EVENT_ROLES",
+          });
+          return;
+        }
+      }
       const combinedText = `${data.title} ${data.organizationName} ${data.description} ${data.location} ${data.eventUrl}`;
       if (containsPersonalDetails(combinedText)) {
         res.status(400).json({
           error:
-            "Remove any taxpayer ID (SSN, ITIN, EIN), email address, or phone number before submitting.",
+            "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details; this filter does not reliably identify names, addresses, or every sensitive detail.",
           code: "PII_BLOCKED",
         });
         return;
       }
 
+      const insertValues = [
+        data.title,
+        data.organizationName,
+        access.organizationDomain,
+        data.description,
+        data.startsAt,
+        data.endsAt,
+        data.timeZone,
+        data.format,
+        data.format === "online" ? "" : data.location,
+        data.eventUrl,
+        access.userId,
+      ];
       const insertRes = await pool.query(
-        `INSERT INTO partner_events (
-           title, organization_name, organization_domain, description,
-           starts_at, ends_at, time_zone, event_format, location, event_url,
-           status, submitter_user_id
-         ) VALUES ($1, $2, $3, $4, $5::timestamptz, $6::timestamptz, $7, $8, $9, $10, 'pending', $11)
-         RETURNING id, title, organization_name, organization_domain, description,
-                   starts_at, ends_at, time_zone, event_format, location, event_url,
-                   status, review_reason, created_at, reviewed_at`,
-        [
-          data.title,
-          data.organizationName,
-          access.organizationDomain,
-          data.description,
-          data.startsAt,
-          data.endsAt,
-          data.timeZone,
-          data.format,
-          data.format === "online" ? "" : data.location,
-          data.eventUrl,
-          access.userId,
-        ],
+        roleSchemaReady
+          ? `WITH inserted AS (
+           INSERT INTO partner_events (
+             title, organization_name, organization_domain, description,
+             starts_at, ends_at, time_zone, event_format, location, event_url,
+             status, submitter_user_id
+           )
+           VALUES ($1, $2, $3, $4, $5::timestamptz, $6::timestamptz, $7, $8, $9, $10, 'pending', $11)
+           RETURNING *
+         ),
+         inserted_roles AS (
+           INSERT INTO partner_event_roles (event_id, role_id)
+           SELECT inserted.id, selected.role_id
+           FROM inserted
+           CROSS JOIN unnest($12::text[]) AS selected(role_id)
+           RETURNING event_id, role_id
+         )
+         SELECT inserted.*,
+                COALESCE(
+                  ARRAY(
+                    SELECT role.title
+                    FROM inserted_roles AS event_role
+                    JOIN training_roles AS role ON role.id = event_role.role_id
+                    WHERE event_role.event_id = inserted.id
+                    ORDER BY role.sort_order, role.title
+                  ),
+                  ARRAY[]::text[]
+                ) AS intended_roles
+         FROM inserted`
+          : `INSERT INTO partner_events (
+               title, organization_name, organization_domain, description,
+               starts_at, ends_at, time_zone, event_format, location, event_url,
+               status, submitter_user_id
+             )
+             VALUES ($1, $2, $3, $4, $5::timestamptz, $6::timestamptz, $7, $8, $9, $10, 'pending', $11)
+             RETURNING *, ARRAY[]::text[] AS intended_roles`,
+        roleSchemaReady ? [...insertValues, data.intendedRoleIds] : insertValues,
       );
 
       res.status(201).json(
@@ -349,14 +455,17 @@ export function createCalendarRouter(
         return;
       }
 
+      const roleSchemaReady = await hasPartnerEventRoleSchema(pool);
       const result = await pool.query(
-        `SELECT id, title, organization_name, organization_domain, description,
-                starts_at, ends_at, time_zone, event_format, location, event_url,
-                status, review_reason, created_at, reviewed_at
-         FROM partner_events
+        `SELECT event.id, event.title, event.organization_name, event.organization_domain,
+                event.description, event.starts_at, event.ends_at, event.time_zone,
+                event.event_format, event.location, event.event_url, event.status,
+                event.review_reason, event.created_at, event.reviewed_at,
+                ${intendedRolesProjection("event", roleSchemaReady)}
+         FROM partner_events AS event
          ORDER BY
-           CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END ASC,
-           created_at ASC`,
+           CASE event.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END ASC,
+           event.created_at ASC`,
       );
 
       res.json(result.rows.map((row) => mapPartnerEventRow(row, { includeReviewReason: true })));
@@ -407,24 +516,46 @@ export function createCalendarRouter(
       if (reason && containsPersonalDetails(reason)) {
         res.status(400).json({
           error:
-            "Remove any taxpayer ID (SSN, ITIN, EIN), email address, or phone number from the review note.",
+            "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details; this filter does not reliably identify names, addresses, or every sensitive detail.",
           code: "PII_BLOCKED",
         });
         return;
       }
 
       const nextStatus = decision === "approve" ? "approved" : "rejected";
+      const roleSchemaReady = await hasPartnerEventRoleSchema(pool);
       const updateRes = await pool.query(
-        `UPDATE partner_events
-         SET status = $2,
-             reviewed_by_user_id = $3,
-             reviewed_at = now(),
-             review_reason = $4,
-             updated_at = now()
-         WHERE id = $1 AND status = 'pending'
-         RETURNING id, title, organization_name, organization_domain, description,
-                   starts_at, ends_at, time_zone, event_format, location, event_url,
-                   status, review_reason, created_at, reviewed_at`,
+        roleSchemaReady
+          ? `WITH updated AS (
+           UPDATE partner_events
+           SET status = $2,
+               reviewed_by_user_id = $3,
+               reviewed_at = now(),
+               review_reason = $4,
+               updated_at = now()
+           WHERE id = $1 AND status = 'pending'
+           RETURNING *
+         )
+         SELECT event.*,
+                COALESCE(
+                  ARRAY(
+                    SELECT role.title
+                    FROM partner_event_roles AS event_role
+                    JOIN training_roles AS role ON role.id = event_role.role_id
+                    WHERE event_role.event_id = event.id
+                    ORDER BY role.sort_order, role.title
+                  ),
+                  ARRAY[]::text[]
+                ) AS intended_roles
+         FROM updated AS event`
+          : `UPDATE partner_events
+             SET status = $2,
+                 reviewed_by_user_id = $3,
+                 reviewed_at = now(),
+                 review_reason = $4,
+                 updated_at = now()
+             WHERE id = $1 AND status = 'pending'
+             RETURNING *, ARRAY[]::text[] AS intended_roles`,
         [eventId, nextStatus, access.userId, decision === "reject" ? reason : ""],
       );
 

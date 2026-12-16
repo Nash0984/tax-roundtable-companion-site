@@ -30,7 +30,7 @@ function handleDbError(res: Response, err: unknown, context: string) {
   }
   logger.error({ err, context }, "Database request failed");
   res.status(500).json({
-    error: "Could not read from the Neon database. Check server logs for details.",
+    error: "The live reference service could not complete this request. Try again shortly.",
     code: "DB_ERROR",
   });
 }
@@ -191,6 +191,10 @@ function resolveDeep<T>(
 router.get("/site/bootstrap", async (_req, res) => {
   try {
     const pool = getNeonPool();
+    const trainingSchemaRes = await pool.query(
+      `SELECT to_regclass('public.training_roles') AS training_roles_table`,
+    );
+    const hasTrainingRoleSchema = Boolean(trainingSchemaRes.rows[0]?.training_roles_table);
     const [
       seasonsRes,
       topicsRes,
@@ -250,16 +254,31 @@ router.get("/site/bootstrap", async (_req, res) => {
          ORDER BY tax_year DESC, publication_label ASC, page ASC`,
       ),
       pool.query(
-        `SELECT id, kind, title, url, description
-         FROM site_links
+        `SELECT id, kind, title, url, description,
+                to_jsonb(site_link)->>'source_type' AS source_type,
+                to_jsonb(site_link)->>'topic' AS topic,
+                NULLIF(to_jsonb(site_link)->>'tax_year', '')::integer AS tax_year
+         FROM site_links AS site_link
          WHERE is_active = true
          ORDER BY sort_order ASC, title ASC`,
       ),
       pool.query(
         `SELECT step.id, step.title, step.description,
+                COALESCE(to_jsonb(step)->>'topic', 'general') AS topic,
+                COALESCE(to_jsonb(step)->>'stage', 'task-learning') AS stage,
+                COALESCE((to_jsonb(step)->>'is_universal')::boolean, false) AS is_universal,
+                NULLIF(to_jsonb(step)->>'tax_year', '')::integer AS tax_year,
                 COALESCE(
                   json_agg(
-                    json_build_object('id', link.id, 'title', link.title, 'url', link.url)
+                    json_build_object(
+                      'id', link.id,
+                      'title', link.title,
+                      'url', link.url,
+                      'description', link.description,
+                      'sourceType', COALESCE(to_jsonb(link)->>'source_type', 'other'),
+                      'topic', COALESCE(to_jsonb(link)->>'topic', 'general'),
+                      'taxYear', NULLIF(to_jsonb(link)->>'tax_year', '')::integer
+                    )
                     ORDER BY step_resource.sort_order, link.title
                   ) FILTER (WHERE link.id IS NOT NULL),
                   '[]'::json
@@ -301,6 +320,44 @@ router.get("/site/bootstrap", async (_req, res) => {
          ) AS content_as_of`,
       ),
     ]);
+
+    const trainingRolesRes = hasTrainingRoleSchema
+      ? await pool.query(
+          `SELECT role.id, role.title, role.duties, role.certification_guidance,
+                  role.guide_label, role.guide_href,
+                  ARRAY(
+                    SELECT role_step.step_id
+                    FROM training_role_steps AS role_step
+                    JOIN training_steps AS step ON step.id = role_step.step_id
+                    WHERE role_step.role_id = role.id AND step.is_active = true
+                    ORDER BY role_step.sort_order, step.sort_order, step.id
+                  ) AS step_ids,
+                  COALESCE(
+                    (
+                      SELECT json_agg(
+                        json_build_object(
+                          'id', link.id,
+                          'title', link.title,
+                          'url', link.url,
+                          'description', link.description,
+                          'sourceType', COALESCE(to_jsonb(link)->>'source_type', 'other'),
+                          'topic', COALESCE(to_jsonb(link)->>'topic', 'general'),
+                          'taxYear', NULLIF(to_jsonb(link)->>'tax_year', '')::integer
+                        )
+                        ORDER BY role_resource.sort_order, link.title
+                      )
+                      FROM training_role_resources AS role_resource
+                      JOIN site_links AS link
+                        ON link.id = role_resource.site_link_id AND link.is_active = true
+                      WHERE role_resource.role_id = role.id
+                    ),
+                    '[]'::json
+                  ) AS resources
+           FROM training_roles AS role
+           WHERE role.is_active = true
+           ORDER BY role.sort_order, role.id`,
+        )
+      : { rows: [] };
 
     const taxSeasons = seasonsRes.rows.map((row) => ({
       taxYear: Number(row.tax_year),
@@ -358,6 +415,47 @@ router.get("/site/bootstrap", async (_req, res) => {
     const sheetSync = syncRes.rows.find((row) => row.source_type === "sheet_sync");
     const contentAsOf = toIsoDate(freshnessRes.rows[0]?.content_as_of) || new Date().toISOString().slice(0, 10);
 
+    const trainingSteps = trainingStepsRes.rows.map((row) => {
+      let resources: unknown[] = [];
+      if (Array.isArray(row.resources)) {
+        resources = row.resources;
+      } else if (typeof row.resources === "string") {
+        try {
+          const parsed: unknown = JSON.parse(row.resources);
+          if (Array.isArray(parsed)) resources = parsed;
+        } catch {
+          resources = [];
+        }
+      }
+
+      return {
+        id: String(row.id),
+        title: String(row.title),
+        description: String(row.description ?? ""),
+        topic: String(row.topic ?? "general"),
+        stage: String(row.stage ?? "task-learning"),
+        isUniversal: Boolean(row.is_universal),
+        taxYear: row.tax_year !== null && row.tax_year !== undefined ? Number(row.tax_year) : null,
+        resources: resources
+          .filter((resource): resource is Record<string, unknown> =>
+            Boolean(resource && typeof resource === "object"),
+          )
+          .map((resource) => ({
+            id: String(resource.id ?? ""),
+            title: String(resource.title ?? ""),
+            url: String(resource.url ?? ""),
+            description: String(resource.description ?? ""),
+            sourceType: String(resource.sourceType ?? "other"),
+            topic: String(resource.topic ?? "general"),
+            taxYear:
+              resource.taxYear !== null && resource.taxYear !== undefined
+                ? Number(resource.taxYear)
+                : null,
+          })),
+      };
+    });
+    const trainingStepsById = new Map(trainingSteps.map((step) => [step.id, step]));
+
     res.json({
       isSample: false,
       source: "neon",
@@ -388,8 +486,13 @@ router.get("/site/bootstrap", async (_req, res) => {
         title: String(row.title),
         url: String(row.url),
         description: String(row.description ?? ""),
+        sourceType: String(row.source_type ?? "other"),
+        topic: String(row.topic ?? "general"),
+        taxYear: row.tax_year !== null && row.tax_year !== undefined ? Number(row.tax_year) : null,
       })),
-      trainingSteps: trainingStepsRes.rows.map((row) => {
+      trainingSteps,
+      trainingReady: trainingRolesRes.rows.length > 0,
+      trainingRoles: trainingRolesRes.rows.map((row) => {
         let resources: unknown[] = [];
         if (Array.isArray(row.resources)) {
           resources = row.resources;
@@ -402,19 +505,34 @@ router.get("/site/bootstrap", async (_req, res) => {
           }
         }
 
+        const roleResources = resources
+          .filter((resource): resource is Record<string, unknown> =>
+            Boolean(resource && typeof resource === "object"),
+          )
+          .map((resource) => ({
+            id: String(resource.id ?? ""),
+            title: String(resource.title ?? ""),
+            url: String(resource.url ?? ""),
+            description: String(resource.description ?? ""),
+            sourceType: String(resource.sourceType ?? "other"),
+            topic: String(resource.topic ?? "general"),
+            taxYear:
+              resource.taxYear !== null && resource.taxYear !== undefined
+                ? Number(resource.taxYear)
+                : null,
+          }));
+        const stepIds: string[] = Array.isArray(row.step_ids) ? row.step_ids.map(String) : [];
         return {
           id: String(row.id),
           title: String(row.title),
-          description: String(row.description ?? ""),
-          resources: resources
-            .filter((resource): resource is Record<string, unknown> =>
-              Boolean(resource && typeof resource === "object"),
-            )
-            .map((resource) => ({
-              id: String(resource.id ?? ""),
-              title: String(resource.title ?? ""),
-              url: String(resource.url ?? ""),
-            })),
+          duties: String(row.duties ?? ""),
+          certificationGuidance: String(row.certification_guidance ?? ""),
+          guideLabel: String(row.guide_label ?? ""),
+          guideHref: String(row.guide_href ?? ""),
+          steps: stepIds
+            .map((stepId: string) => trainingStepsById.get(stepId))
+            .filter((step): step is NonNullable<typeof step> => step !== undefined),
+          resources: roleResources,
         };
       }),
       trainingTracks: trainingTracksRes.rows.map((row) => ({
@@ -659,7 +777,7 @@ router.post("/errata/reports", async (req, res) => {
   if (containsPersonalDetails(`${publication} ${page} ${whatIsWrong} ${primarySourceUrl}`)) {
     res.status(400).json({
       error:
-        "Remove any taxpayer ID (SSN, ITIN, EIN), email address, or phone number before submitting.",
+        "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details; this filter does not reliably identify names, addresses, or every sensitive detail.",
       code: "PII_BLOCKED",
     });
     return;

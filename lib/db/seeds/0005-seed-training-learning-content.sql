@@ -5,29 +5,29 @@ INSERT INTO training_steps (id, title, description, sort_order, is_active)
 VALUES
   (
     'ethics-intake',
-    'Complete required ethics and intake training',
-    'Every VITA and TCE volunteer must complete the annual Volunteer Standards of Conduct and Intake/Interview & Quality Review training before serving.',
+    'Complete the annual Volunteer Standards of Conduct test',
+    'Every VITA/TCE volunteer must pass the annual Volunteer Standards of Conduct test and sign and date Form 13615 before serving. Intake/Interview and Quality Review requirements depend on assigned duties.',
     1,
     true
   ),
   (
     'tax-law',
-    'Study your tax-law track in Link & Learn Taxes',
-    'Work through the self-paced IRS lessons and skill workouts for your role. Use the course index to find the Basic, Advanced, Military, International, and Foreign Student lessons, and keep Pub. 4491 and Pub. 4012 available as references.',
+    'Study the tax-law track required for your assigned duties',
+    'Use current IRS Link & Learn lessons and skill workouts when your assigned duties involve tax-law work. The required course level depends on the work you perform and the returns within your site scope.',
     2,
     true
   ),
   (
     'practice-lab',
-    'Practice hands-on in the Tax Software Practice Lab',
-    'Prepare sample returns in the VITA/TCE Practice Lab to build familiarity with intake sheets, income entry, credits, and quality-review checks before the exam.',
+    'Practice in the official software training environment',
+    'Use the VITA/TCE Practice Lab with fictional information to learn software entry, diagnostics, and review steps. Do not use real taxpayer records in practice.',
     3,
     true
   ),
   (
     'certification',
-    'Complete certification tests and sign Form 13615',
-    'Use VITA/TCE Central to complete the required certification tests, follow the current passing-score instructions, and download and sign your Volunteer Standards of Conduct Agreement for your site coordinator.',
+    'Complete the certification tests assigned to your duties',
+    'Use VITA/TCE Central for the tests required by your assigned duties. Follow current IRS instructions for the test level and sign Form 13615 after passing the annual Volunteer Standards of Conduct test.',
     4,
     true
   )
@@ -35,7 +35,6 @@ ON CONFLICT (id) DO UPDATE SET
   title = EXCLUDED.title,
   description = EXCLUDED.description,
   sort_order = EXCLUDED.sort_order,
-  is_active = EXCLUDED.is_active,
   updated_at = now();
 
 INSERT INTO training_step_resources (step_id, site_link_id, sort_order)
@@ -86,13 +85,13 @@ VALUES
   ),
   (
     'site-leadership',
-    'Site leadership & quality review',
-    'Site Coordinator & Quality Reviewer',
-    'Quality Site Requirements, Form 13614-C intake review, independent second-person quality review, software setup, and volunteer certification tracking.',
-    'Browse coordinator guides',
-    '/guides/?starter=New+coordinator+starter&year=all',
+    'Retired: use role-based learning paths',
+    'Retired: use role-based learning paths',
+    'This older combined track is no longer published. Site coordinator and quality reviewer duties have separate role-based learning paths.',
+    '',
+    '',
     4,
-    true
+    false
   )
 ON CONFLICT (id) DO UPDATE SET
   kicker = EXCLUDED.kicker,
@@ -101,5 +100,8 @@ ON CONFLICT (id) DO UPDATE SET
   guide_label = EXCLUDED.guide_label,
   guide_href = EXCLUDED.guide_href,
   sort_order = EXCLUDED.sort_order,
-  is_active = EXCLUDED.is_active,
   updated_at = now();
+
+UPDATE training_tracks
+SET is_active = false, updated_at = now()
+WHERE id = 'site-leadership';
