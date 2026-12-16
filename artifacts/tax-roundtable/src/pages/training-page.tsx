@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -19,36 +20,130 @@ import {
 } from "@/components/content-ui";
 import { plain, type SiteBootstrapData } from "@/lib/site-data";
 import type { SiteLink } from "@/site-content/site-content-types";
+import {
+  parseCompletedTrainingSteps,
+  toggleCompletedTrainingStep,
+} from "./training-progress";
 
-function findLink(links: SiteLink[], id: string): SiteLink | undefined {
-  return links.find((item) => item.id === id && Boolean(safeHttpsHref(item.url)));
+const TRAINING_PROGRESS_KEY = "free-tax-prep-roundtable:training-progress:v1";
+
+function readTrainingProgress(key: string, validIds: string[]): string[] {
+  try {
+    return parseCompletedTrainingSteps(window.localStorage.getItem(key), validIds);
+  } catch {
+    return [];
+  }
+}
+
+function TrainingProgress({
+  activeTaxYear,
+  completed,
+  steps,
+}: {
+  activeTaxYear: number;
+  completed: string[];
+  steps: SiteBootstrapData["trainingSteps"];
+}) {
+  const nextStep = steps.find((step) => !completed.includes(step.id));
+  if (steps.length === 0) return null;
+  return (
+    <section className="training-progress" aria-labelledby="training-progress-heading">
+      <div className="training-progress-copy">
+        <p className="eyebrow">Your study checklist · Tax year {activeTaxYear}</p>
+        <h2 id="training-progress-heading">
+          {!nextStep
+            ? "Your study path is checked off"
+            : completed.length > 0
+              ? "Pick up where you left off"
+              : "Start your learning path"}
+        </h2>
+        <p className="training-progress-status" role="status" aria-live="polite">
+          {completed.length} of {steps.length} steps checked off on this device.
+        </p>
+        <label className="sr-only" htmlFor="training-progress-value">
+          Training checklist progress
+        </label>
+        <progress
+          className="training-progress-bar"
+          id="training-progress-value"
+          max={steps.length}
+          value={completed.length}
+        />
+      </div>
+      <div className="training-progress-action">
+        {!nextStep ? (
+          <a className="btn btn-outline" href="#tracks-heading">
+            Review another certification track
+          </a>
+        ) : (
+          <a
+            className="btn"
+            href={`#training-step-${nextStep.id}`}
+            data-testid="link-continue-training"
+          >
+            Continue: {nextStep.title}
+          </a>
+        )}
+        {nextStep && (
+          <a className="training-progress-secondary" href="#tracks-heading">
+            Choose a certification track
+          </a>
+        )}
+        <p>
+          Saved only in this browser. This checklist does not verify certification or store exam
+          results.
+        </p>
+      </div>
+    </section>
+  );
 }
 
 function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
+  const storageKey = `${TRAINING_PROGRESS_KEY}:${data.activeTaxYear}`;
+  const stepIds = useMemo(() => data.trainingSteps.map((step) => step.id), [data.trainingSteps]);
+  const [completed, setCompleted] = useState<string[]>(() =>
+    readTrainingProgress(storageKey, stepIds),
+  );
+
+  useEffect(() => {
+    const validCompleted = completed.filter((stepId) => stepIds.includes(stepId));
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(validCompleted));
+    } catch {
+      // Progress remains usable for this visit if browser storage is unavailable.
+    }
+  }, [completed, storageKey, stepIds]);
+
+  useEffect(() => {
+    function syncProgress(event: StorageEvent) {
+      if (event.key === storageKey || event.key === null) {
+        setCompleted(
+          parseCompletedTrainingSteps(event.key === null ? null : event.newValue, stepIds),
+        );
+      }
+    }
+
+    window.addEventListener("storage", syncProgress);
+    return () => window.removeEventListener("storage", syncProgress);
+  }, [storageKey, stepIds]);
+
   const trainingLinks = data.links.filter(
     (item) => item.kind === "training" && Boolean(safeHttpsHref(item.url)),
   );
-  const practiceLab = findLink(data.links, "taxslayer-practice-lab");
-  const pub5683 = findLink(data.links, "pub-5683-vita-tce-scope");
+  const primaryTrainingResource = trainingLinks.find(
+    (item) => !item.url.toLowerCase().endsWith(".pdf"),
+  );
+  const trainingPortals = trainingLinks.filter(
+    (item) => !item.url.toLowerCase().endsWith(".pdf"),
+  );
+  const trainingPublications = trainingLinks.filter((item) =>
+    item.url.toLowerCase().endsWith(".pdf"),
+  );
 
-  const linkAndLearn = findLink(trainingLinks, "irs-link-and-learn-taxes");
-  const vitaTceCentral = findLink(trainingLinks, "irs-vita-tce-central");
-  const pub4961 = findLink(trainingLinks, "irs-pub-4961-ethics");
-  const pub5101 = findLink(trainingLinks, "irs-pub-5101-intake-qr");
-  const pub4491 = findLink(trainingLinks, "irs-pub-4491-training-guide");
-
-  const trainingPortals = [
-    ...trainingLinks.filter((item) => !item.url.toLowerCase().endsWith(".pdf")),
-    ...(practiceLab ? [practiceLab] : []),
-  ];
-  const trainingPublications = [
-    ...trainingLinks.filter((item) => item.url.toLowerCase().endsWith(".pdf")),
-    ...(pub5683 ? [pub5683] : []),
-  ];
-
-  const certGuidesCount = data.guides.filter((guide) =>
-    guide.starterSets.includes("Cert exam and guide updates"),
-  ).length;
+  const certStarter = data.starterSets.find((starter) => starter.label === "Cert exam and guide updates");
+  const certGuidesCount = certStarter
+    ? data.guides.filter((guide) => guide.starterSets.includes(certStarter.label)).length
+    : 0;
   const activeCorrectionsCount = data.corrections.filter((item) => item.showOnSite).length;
 
   return (
@@ -80,6 +175,12 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
           training links below go directly to official IRS or TaxSlayer VITA/TCE portals.
         </div>
 
+        <TrainingProgress
+          activeTaxYear={data.activeTaxYear}
+          completed={completed}
+          steps={data.trainingSteps}
+        />
+
         <section aria-labelledby="cert-path-heading" className="training-section">
           <div className="calendar-controls">
             <div>
@@ -88,78 +189,66 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
                 Follow the official IRS VITA/TCE certification sequence before your first shift.
               </p>
             </div>
-            {linkAndLearn && (
+            {primaryTrainingResource && (
               <a
                 className="btn"
-                href={safeHttpsHref(linkAndLearn.url)}
+                href={safeHttpsHref(primaryTrainingResource.url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="button-open-link-and-learn"
               >
-                Open Link &amp; Learn Taxes
+                Open {plain(primaryTrainingResource.title)}
                 <ArrowUpRight size={16} aria-hidden="true" />
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
             )}
           </div>
 
-          <ol className="process-list">
-            <li className="process-step">
-              <h3>Complete required ethics and intake training</h3>
-              <p>
-                Every VITA and TCE volunteer—greeters, intake specialists, preparers, quality
-                reviewers, and coordinators—must complete Volunteer Standards of Conduct (Ethics)
-                and Intake/Interview &amp; Quality Review training each filing season.
-              </p>
-              <div className="process-links">
-                {pub4961 && <External href={pub4961.url}>Pub. 4961 (Ethics Training)</External>}
-                {pub5101 && (
-                  <External href={pub5101.url}>Pub. 5101 (Intake/Interview &amp; QR)</External>
-                )}
+          {data.trainingSteps.length > 0 ? (
+            <ol className="process-list">
+              {data.trainingSteps.map((step) => {
+                const isComplete = completed.includes(step.id);
+                return (
+                  <li
+                    className={`process-step${isComplete ? " is-complete" : ""}`}
+                    id={`training-step-${step.id}`}
+                    key={step.id}
+                  >
+                    <h3>{plain(step.title)}</h3>
+                    <p>{plain(step.description)}</p>
+                    {step.resources.length > 0 && (
+                      <div className="process-links">
+                        {step.resources.map((resource) => (
+                          <External href={resource.url} key={resource.id}>
+                            {plain(resource.title)}
+                          </External>
+                        ))}
+                      </div>
+                    )}
+                    <button
+                      className="training-step-toggle"
+                      type="button"
+                      aria-pressed={isComplete}
+                      onClick={() =>
+                        setCompleted((current) =>
+                          toggleCompletedTrainingStep(current, step.id, stepIds),
+                        )
+                      }
+                    >
+                      {isComplete ? "Completed on this device" : "Mark complete"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <div className="empty-panel">
+              <div>
+                <h3>No learning steps are published yet</h3>
+                <p>Training steps will appear here when they are added to the site.</p>
               </div>
-            </li>
-
-            <li className="process-step">
-              <h3>Study your tax-law track in Link &amp; Learn Taxes</h3>
-              <p>
-                Work through the self-paced IRS lessons and skill workouts for your role (Basic,
-                Advanced, or specialty tracks) in English or Spanish, using Pub. 4491 and Pub. 4012
-                as open-book references.
-              </p>
-              <div className="process-links">
-                {linkAndLearn && <External href={linkAndLearn.url}>IRS Link &amp; Learn Taxes</External>}
-                {pub4491 && <External href={pub4491.url}>Pub. 4491 (Training Guide)</External>}
-              </div>
-            </li>
-
-            <li className="process-step">
-              <h3>Practice hands-on in the Tax Software Practice Lab</h3>
-              <p>
-                Prepare sample returns in the official TaxSlayer VITA/TCE Practice Lab to build
-                muscle memory on intake sheets, W-2/1099 entry, credits, and quality-review checks
-                before taking the exam.
-              </p>
-              <div className="process-links">
-                {practiceLab && (
-                  <External href={practiceLab.url}>TaxSlayer VITA/TCE Practice Lab</External>
-                )}
-              </div>
-            </li>
-
-            <li className="process-step">
-              <h3>Pass your open-book exam and sign Form 13615 in VITA/TCE Central</h3>
-              <p>
-                Complete your certification tests in VITA/TCE Central (IRS requires 80% or higher to
-                pass), then download and sign your Volunteer Standards of Conduct Agreement (Form
-                13615) for your site coordinator.
-              </p>
-              <div className="process-links">
-                {vitaTceCentral && (
-                  <External href={vitaTceCentral.url}>VITA/TCE Central (Certification Portal)</External>
-                )}
-              </div>
-            </li>
-          </ol>
+            </div>
+          )}
         </section>
 
         <section aria-labelledby="tracks-heading" className="training-section">
@@ -168,59 +257,24 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
             Mirrors the course tracks on IRS Link &amp; Learn Taxes so volunteers know what each
             level covers and which Roundtable guides match it.
           </p>
-          <div className="track-grid">
-            <article className="track-card">
-              <p className="calendar-kicker">Core preparer</p>
-              <h3>Basic</h3>
-              <p>
-                Filing basics, filing status, dependents, wages, interest, retirement and Social
-                Security income, standard deduction, EIC, Child Tax Credit, and education credits.
-              </p>
-              <div className="track-card-foot">
-                <Link href="/guides/?topic=tax-law-and-forms">Browse tax law guides</Link>
-              </div>
-            </article>
-
-            <article className="track-card">
-              <p className="calendar-kicker">Full-scope preparer</p>
-              <h3>Advanced</h3>
-              <p>
-                Everything in Basic plus in-scope Schedule C self-employment, capital gains,
-                Premium Tax Credit, Health Savings Accounts, and amended or prior-year returns.
-              </p>
-              <div className="track-card-foot">
-                <Link href="/guides/?topic=virtual-diy-and-scope&year=all">Check VITA/TCE scope</Link>
-              </div>
-            </article>
-
-            <article className="track-card">
-              <p className="calendar-kicker">Specialty modules</p>
-              <h3>Military, International &amp; Foreign Student</h3>
-              <p>
-                Military income and adjustments, foreign tax credit, residency status, nonresident
-                income, tax treaties, and Individual Taxpayer Identification Numbers (ITINs).
-              </p>
-              <div className="track-card-foot">
-                <Link href="/guides/?topic=itin-caa-and-immigrant-support&year=all">
-                  ITIN &amp; specialty guides
-                </Link>
-              </div>
-            </article>
-
-            <article className="track-card">
-              <p className="calendar-kicker">Site leadership &amp; QR</p>
-              <h3>Site Coordinator &amp; Quality Reviewer</h3>
-              <p>
-                Quality Site Requirements, Form 13614-C intake review, independent second-person
-                quality review, software setup, and volunteer certification tracking.
-              </p>
-              <div className="track-card-foot">
-                <Link href="/guides/?starter=New+coordinator+starter&year=all">
-                  New coordinator starter
-                </Link>
-              </div>
-            </article>
-          </div>
+          {data.trainingTracks.length > 0 ? (
+            <div className="track-grid">
+              {data.trainingTracks.map((track) => (
+                <article className="track-card" key={track.id}>
+                  {track.kicker && <p className="calendar-kicker">{plain(track.kicker)}</p>}
+                  <h3>{plain(track.title)}</h3>
+                  <p>{plain(track.description)}</p>
+                  {track.guideHref && track.guideLabel && (
+                    <div className="track-card-foot">
+                      <Link href={track.guideHref}>{plain(track.guideLabel)}</Link>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">No certification tracks are published yet.</p>
+          )}
         </section>
 
         <section aria-labelledby="official-resources-heading" className="training-section">
@@ -374,7 +428,7 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
 export function TrainingPage() {
   return (
     <SiteDataGate section="training">
-      {(data) => <TrainingPageContent data={data} />}
+      {(data) => <TrainingPageContent key={data.activeTaxYear} data={data} />}
     </SiteDataGate>
   );
 }

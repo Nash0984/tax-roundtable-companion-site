@@ -77,6 +77,28 @@ export interface SitePromptRecord {
   iconName: string;
 }
 
+export interface TrainingStepResource {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface TrainingStepRecord {
+  id: string;
+  title: string;
+  description: string;
+  resources: TrainingStepResource[];
+}
+
+export interface TrainingTrackRecord {
+  id: string;
+  kicker: string;
+  title: string;
+  description: string;
+  guideLabel: string;
+  guideHref: string;
+}
+
 export interface LiveCorrection extends Correction {
   publicationId?: string | null;
   taxYear: number;
@@ -108,6 +130,8 @@ export interface SiteBootstrapData {
   corrections: LiveCorrection[];
   correctionsSync: CorrectionsSyncStatus;
   links: SiteLink[];
+  trainingSteps: TrainingStepRecord[];
+  trainingTracks: TrainingTrackRecord[];
   prompts: SitePromptRecord[];
   settings: Record<string, string>;
 }

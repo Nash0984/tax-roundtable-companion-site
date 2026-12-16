@@ -48,6 +48,15 @@ describe("sample site content validation", () => {
     const badLink = readSiteLink({ id: "bad", title: "Bad", kind: "starter-link", url: "javascript:alert(1)", description: "" });
     assert.equal(badLink?.url, "");
 
+    const trainingLink = readSiteLink({
+      id: "course",
+      title: "Course",
+      kind: "training",
+      url: "https://apps.irs.gov/app/vita/",
+      description: "",
+    });
+    assert.equal(trainingLink?.kind, "training");
+
     const badFile = readSharedFile({ id: "bad-file", title: "Bad File", tag: "Evergreen", externalUrl: "http://example.com/a.pdf" });
     assert.equal(badFile?.externalUrl, undefined);
   });

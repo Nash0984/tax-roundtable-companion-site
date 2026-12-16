@@ -32,12 +32,21 @@ VALUES
     true
   ),
   (
+    'irs-link-learn-course-index',
+    'training',
+    'Link & Learn Taxes course index',
+    'https://apps.irs.gov/app/vita/sitemap.jsp',
+    'IRS course catalog organized by Basic, Advanced, Military, International, and Foreign Student tracks, with individual lessons, workouts, and certification tests.',
+    4,
+    true
+  ),
+  (
     'irs-partner-volunteer-center',
     'training',
     'IRS Partner and Volunteer Resource Center',
     'https://www.irs.gov/individuals/partner-and-volunteer-resource-center',
     'Official IRS hub for site coordinators, quality site requirements, outreach materials, and partner guidance.',
-    4,
+    5,
     true
   ),
   (
@@ -46,7 +55,7 @@ VALUES
     'Pub. 4961 — VITA/TCE Volunteer Standards of Conduct (Ethics Training)',
     'https://www.irs.gov/pub/irs-pdf/p4961.pdf',
     'Required annual ethics training for every VITA and TCE volunteer before serving at a site.',
-    5,
+    6,
     true
   ),
   (
@@ -55,7 +64,7 @@ VALUES
     'Pub. 5101 — Intake/Interview and Quality Review Training',
     'https://www.irs.gov/pub/irs-pdf/p5101.pdf',
     'Required annual training covering Form 13614-C intake, taxpayer interviews, and quality review procedures.',
-    6,
+    7,
     true
   ),
   (
@@ -64,7 +73,7 @@ VALUES
     'Pub. 4491 — VITA/TCE Training Guide',
     'https://www.irs.gov/pub/irs-pdf/p4491.pdf',
     'Comprehensive official IRS training textbook covering Basic, Advanced, Military, and International tax-law lessons.',
-    7,
+    8,
     true
   ),
   (
@@ -73,7 +82,25 @@ VALUES
     'Pub. 5192 — Ten Key Points for Communicating with People with Disabilities',
     'https://www.irs.gov/pub/irs-pdf/p5192.pdf',
     'Official IRS accessibility communication guide linked from Link & Learn Taxes.',
-    8,
+    9,
+    true
+  ),
+  (
+    'taxslayer-practice-lab',
+    'training',
+    'TaxSlayer VITA/TCE Practice Lab',
+    'https://vita.taxslayerpro.com/IRSTraining',
+    'Official practice environment for VITA/TCE volunteers. Not connected to this site.',
+    10,
+    true
+  ),
+  (
+    'pub-5683-vita-tce-scope',
+    'training',
+    'Pub. 5683 — VITA/TCE partner and site coordinator handbook',
+    'https://www.irs.gov/pub/irs-pdf/p5683.pdf',
+    'Official IRS publication, revised October 2026.',
+    11,
     true
   )
 ON CONFLICT (id) DO UPDATE SET

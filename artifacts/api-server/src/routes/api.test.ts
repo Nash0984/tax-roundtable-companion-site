@@ -353,6 +353,38 @@ describe("API server endpoints", () => {
         if (sql.includes("FROM site_links")) {
           return { rows: [] };
         }
+        if (sql.includes("FROM training_steps")) {
+          return {
+            rows: [
+              {
+                id: "ethics-intake",
+                title: "Complete ethics training",
+                description: "Complete annual training.",
+                resources: [
+                  {
+                    id: "irs-pub-4961-ethics",
+                    title: "Pub. 4961",
+                    url: "https://www.irs.gov/pub/irs-pdf/p4961.pdf",
+                  },
+                ],
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM training_tracks")) {
+          return {
+            rows: [
+              {
+                id: "basic",
+                kicker: "Core preparer",
+                title: "Basic",
+                description: "Basic certification track.",
+                guide_label: "Browse tax guides",
+                guide_href: "/guides/?topic=tax-law-and-forms",
+              },
+            ],
+          };
+        }
         if (sql.includes("FROM site_prompts")) {
           return {
             rows: [
@@ -394,6 +426,12 @@ describe("API server endpoints", () => {
         contentAsOf: string;
         guides: { title: string; summary: string; shortAnswer: string; helpful: { yes: number; no: number } }[];
         corrections: { whatIsWrong: string; whatToDoInstead: string }[];
+        trainingSteps: {
+          id: string;
+          title: string;
+          resources: { id: string; title: string; url: string }[];
+        }[];
+        trainingTracks: { id: string; title: string; guideHref: string }[];
         prompts: { label: string }[];
         correctionsSync: { lastAttemptSucceeded: boolean };
         settings: Record<string, string>;
@@ -409,6 +447,26 @@ describe("API server endpoints", () => {
       assert.equal(body.corrections[0]?.whatIsWrong, "Shows $5,200 instead of $5,300.");
       assert.equal(body.corrections[0]?.whatToDoInstead, "Use $5,300.");
       assert.equal(body.prompts[0]?.label, "Check 2026 limit ($5,300)");
+      assert.deepEqual(body.trainingSteps[0], {
+        id: "ethics-intake",
+        title: "Complete ethics training",
+        description: "Complete annual training.",
+        resources: [
+          {
+            id: "irs-pub-4961-ethics",
+            title: "Pub. 4961",
+            url: "https://www.irs.gov/pub/irs-pdf/p4961.pdf",
+          },
+        ],
+      });
+      assert.deepEqual(body.trainingTracks[0], {
+        id: "basic",
+        kicker: "Core preparer",
+        title: "Basic",
+        description: "Basic certification track.",
+        guideLabel: "Browse tax guides",
+        guideHref: "/guides/?topic=tax-law-and-forms",
+      });
       assert.equal(body.correctionsSync.lastAttemptSucceeded, true);
       assert.equal(body.settings.site_title, "Free Tax Prep Roundtable");
     });

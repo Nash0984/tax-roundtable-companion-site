@@ -151,7 +151,10 @@ export function readSiteLink(record: StoredRecord, fallbackId = ""): SiteLink | 
   return {
     id,
     title: text(record.title),
-    kind: record.kind === "tool" ? "tool" : "starter-link",
+    kind:
+      record.kind === "tool" || record.kind === "training"
+        ? record.kind
+        : "starter-link",
     url: httpsUrl(record.url),
     description: text(record.description),
   };

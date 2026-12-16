@@ -200,6 +200,8 @@ router.get("/site/bootstrap", async (_req, res) => {
       guidesRes,
       correctionsRes,
       linksRes,
+      trainingStepsRes,
+      trainingTracksRes,
       promptsRes,
       settingsRes,
       syncRes,
@@ -254,6 +256,29 @@ router.get("/site/bootstrap", async (_req, res) => {
          ORDER BY sort_order ASC, title ASC`,
       ),
       pool.query(
+        `SELECT step.id, step.title, step.description,
+                COALESCE(
+                  json_agg(
+                    json_build_object('id', link.id, 'title', link.title, 'url', link.url)
+                    ORDER BY step_resource.sort_order, link.title
+                  ) FILTER (WHERE link.id IS NOT NULL),
+                  '[]'::json
+                ) AS resources
+         FROM training_steps AS step
+         LEFT JOIN training_step_resources AS step_resource ON step_resource.step_id = step.id
+         LEFT JOIN site_links AS link
+           ON link.id = step_resource.site_link_id AND link.is_active = true
+         WHERE step.is_active = true
+         GROUP BY step.id
+         ORDER BY step.sort_order ASC, step.id ASC`,
+      ),
+      pool.query(
+        `SELECT id, kicker, title, description, guide_label, guide_href
+         FROM training_tracks
+         WHERE is_active = true
+         ORDER BY sort_order ASC, id ASC`,
+      ),
+      pool.query(
         `SELECT id, placement, label, href, icon_name, sort_order
          FROM site_prompts
          WHERE is_active = true
@@ -269,7 +294,10 @@ router.get("/site/bootstrap", async (_req, res) => {
            COALESCE((SELECT MAX(last_reviewed_on) FROM guides WHERE status = 'published'), DATE '2000-01-01'),
            COALESCE((SELECT MAX(verified_on) FROM tax_parameters WHERE status = 'active'), DATE '2000-01-01'),
            COALESCE((SELECT MAX(verified_on) FROM pub_corrections WHERE show_on_site = true), DATE '2000-01-01'),
-           COALESCE((SELECT MAX(updated_at::date) FROM guides), DATE '2000-01-01')
+            COALESCE((SELECT MAX(updated_at::date) FROM guides), DATE '2000-01-01'),
+            COALESCE((SELECT MAX(updated_at::date) FROM training_steps), DATE '2000-01-01'),
+            COALESCE((SELECT MAX(updated_at::date) FROM training_tracks), DATE '2000-01-01'),
+            COALESCE((SELECT MAX(updated_at::date) FROM site_links), DATE '2000-01-01')
          ) AS content_as_of`,
       ),
     ]);
@@ -360,6 +388,42 @@ router.get("/site/bootstrap", async (_req, res) => {
         title: String(row.title),
         url: String(row.url),
         description: String(row.description ?? ""),
+      })),
+      trainingSteps: trainingStepsRes.rows.map((row) => {
+        let resources: unknown[] = [];
+        if (Array.isArray(row.resources)) {
+          resources = row.resources;
+        } else if (typeof row.resources === "string") {
+          try {
+            const parsed: unknown = JSON.parse(row.resources);
+            if (Array.isArray(parsed)) resources = parsed;
+          } catch {
+            resources = [];
+          }
+        }
+
+        return {
+          id: String(row.id),
+          title: String(row.title),
+          description: String(row.description ?? ""),
+          resources: resources
+            .filter((resource): resource is Record<string, unknown> =>
+              Boolean(resource && typeof resource === "object"),
+            )
+            .map((resource) => ({
+              id: String(resource.id ?? ""),
+              title: String(resource.title ?? ""),
+              url: String(resource.url ?? ""),
+            })),
+        };
+      }),
+      trainingTracks: trainingTracksRes.rows.map((row) => ({
+        id: String(row.id),
+        kicker: String(row.kicker ?? ""),
+        title: String(row.title),
+        description: String(row.description ?? ""),
+        guideLabel: String(row.guide_label ?? ""),
+        guideHref: String(row.guide_href ?? ""),
       })),
       prompts: resolvedPrompts,
       settings,
