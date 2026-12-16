@@ -391,18 +391,6 @@ router.get("/site/bootstrap", async (_req, res) => {
     for (const row of settingsRes.rows) {
       settings[String(row.setting_key)] = String(row.value_text);
     }
-    if (!settings.site_title && settings.site_name) {
-      settings.site_title = settings.site_name;
-    }
-    if (!settings.groups_io_url && settings.community_discussion_url) {
-      settings.groups_io_url = settings.community_discussion_url;
-    }
-    if (!settings.peer_bar_text && settings.peer_bar_notice) {
-      settings.peer_bar_text = settings.peer_bar_notice;
-    }
-    if (!settings.footer_disclaimer && settings.footer_notice) {
-      settings.footer_disclaimer = settings.footer_notice;
-    }
 
     const mappedParameters = parametersRes.rows.map(mapParameterRow);
     const paramLookup = buildParameterLookup(mappedParameters);

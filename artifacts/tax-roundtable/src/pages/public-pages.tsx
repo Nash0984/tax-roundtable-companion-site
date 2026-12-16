@@ -662,7 +662,7 @@ function PrintGuidePageContent({ data }: { data: SiteBootstrapData }) {
     | { kind: "steps"; items: string[] }
     | { kind: "table"; columns: string[]; rows: string[][] };
 
-  const siteTitle = data.settings.site_title || data.settings.site_name || "";
+  const siteTitle = data.settings.site_title || "";
   const footerDisclaimer = data.settings.footer_disclaimer || "";
 
   return (

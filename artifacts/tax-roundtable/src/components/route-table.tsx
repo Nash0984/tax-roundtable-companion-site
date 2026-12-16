@@ -95,9 +95,9 @@ export function RouteTable() {
                               : location.startsWith("/sign-up")
                                 ? "Create account"
                                 : location === "/"
-                                  ? data?.settings.site_title || data?.settings.site_name || ""
+                                  ? data?.settings.site_title || ""
                                   : "Page not found";
-    const siteTitle = data?.settings.site_title || data?.settings.site_name || "";
+    const siteTitle = data?.settings.site_title || "";
     if (siteTitle) {
       document.title = !title || title === siteTitle ? siteTitle : `${title} | ${siteTitle}`;
     } else if (title) {

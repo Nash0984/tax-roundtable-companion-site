@@ -455,7 +455,14 @@ describe("API server endpoints", () => {
           };
         }
         if (sql.includes("FROM site_settings")) {
-          return { rows: [{ setting_key: "site_title", value_text: "Free Tax Prep Roundtable" }] };
+          return {
+            rows: [
+              { setting_key: "site_title", value_text: "Free Tax Prep Roundtable" },
+              { setting_key: "groups_io_url", value_text: "https://taxroundtable.groups.io/g/main" },
+              { setting_key: "peer_bar_text", value_text: "Independent volunteer resource." },
+              { setting_key: "footer_disclaimer", value_text: "Not an official IRS website." },
+            ],
+          };
         }
         if (sql.includes("FROM sync_state")) {
           return {
@@ -590,6 +597,37 @@ describe("API server endpoints", () => {
       });
       assert.equal(body.correctionsSync.lastAttemptSucceeded, true);
       assert.equal(body.settings.site_title, "Free Tax Prep Roundtable");
+      assert.equal(body.settings.groups_io_url, "https://taxroundtable.groups.io/g/main");
+      assert.equal(body.settings.peer_bar_text, "Independent volunteer resource.");
+      assert.equal(body.settings.footer_disclaimer, "Not an official IRS website.");
+    });
+
+    it("does not map legacy site_settings alias keys onto authoritative keys", async () => {
+      stubNeonQueries(async (sql) => {
+        if (sql.includes("to_regclass('public.training_roles')")) {
+          return { rows: [{ training_roles_table: null }] };
+        }
+        if (sql.includes("FROM site_settings")) {
+          return {
+            rows: [
+              { setting_key: "site_name", value_text: "Legacy Title" },
+              { setting_key: "community_discussion_url", value_text: "https://legacy.example.org" },
+              { setting_key: "peer_bar_notice", value_text: "Legacy peer bar" },
+              { setting_key: "footer_notice", value_text: "Legacy footer" },
+            ],
+          };
+        }
+        return { rows: [] };
+      });
+
+      const res = await fetch(`${baseUrl}/api/site/bootstrap`);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as { settings: Record<string, string> };
+
+      assert.equal(body.settings.site_title, undefined);
+      assert.equal(body.settings.groups_io_url, undefined);
+      assert.equal(body.settings.peer_bar_text, undefined);
+      assert.equal(body.settings.footer_disclaimer, undefined);
     });
   });
 

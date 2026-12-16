@@ -412,15 +412,11 @@ ON CONFLICT (id) DO UPDATE SET
 
 INSERT INTO site_settings (setting_key, value_text, description)
 VALUES
-  ('site_name', 'Free Tax Prep Roundtable', 'Main site title displayed in header and metadata.'),
   ('site_title', 'Free Tax Prep Roundtable', 'Main site title displayed in the header and page metadata.'),
   ('site_tagline', 'A volunteer guide for free tax preparation programs', 'Header subtitle.'),
-  ('community_discussion_url', 'https://taxroundtable.groups.io/g/main', 'Groups.io community link.'),
   ('groups_io_url', 'https://taxroundtable.groups.io/g/main', 'Volunteer discussion group link.'),
   ('groups_io_label', 'Ask other volunteers on Groups.io', 'Volunteer discussion group link label.'),
-  ('peer_bar_notice', 'Free Tax Prep Roundtable is an independent learning and reference resource for VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. It supports volunteers; it does not prepare taxpayer returns and is not an official IRS website.', 'Top announcement bar text.'),
   ('peer_bar_text', 'Free Tax Prep Roundtable is an independent learning and reference resource for VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. It supports volunteers; it does not prepare taxpayer returns and is not an official IRS website.', 'Top announcement bar text.'),
-  ('footer_notice', 'For VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. The Roundtable does not prepare taxpayer returns and is not an official IRS website.', 'Footer disclaimer text.'),
   ('footer_disclaimer', 'For VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. The Roundtable does not prepare taxpayer returns and is not an official IRS website.', 'Footer disclaimer text.'),
   ('content_as_of', '2026-12-13', 'ISO date of latest primary-source verification.')
 ON CONFLICT (setting_key) DO UPDATE SET
