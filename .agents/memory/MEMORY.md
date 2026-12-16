@@ -1,2 +1,3 @@
 - [Deployment and database targets](deployment-and-database.md) — Neon (`NEON_DATABASE_URL`) is the sole database and Railway (`main` branch) is the production host.
 - [Partner events and calendar scope](partner-events-and-calendar.md) — The calendar covers IRS tax dates and partner events, not volunteer shifts or site appointments.
+- [VITA tax-prep learning scope](vita-tax-prep-learning.md) — Improve the Roundtable as a volunteer learning resource for the full VITA/TCE tax-preparation workflow, using both IRS and adjacent tax-prep examples.
