@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { containsPersonalDetails } from "./privacy/find-taxpayer-id-numbers.ts";
-import { loadSamplePublicSiteContent } from "./site-content/sample-site-content.ts";
+import { loadSamplePublicSiteContent } from "./__tests__/sample-site.fixture.ts";
 import { readSharedFile, readSiteLink } from "./site-content/read-stored-records.ts";
 import { buildPassages } from "./assistant/passages.ts";
 import { searchPassages } from "./assistant/search-passages.ts";

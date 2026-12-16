@@ -28,7 +28,6 @@ import {
   Status,
 } from "@/components/content-ui";
 import {
-  FILE_TAGS,
   formatApiError,
   formatDate,
   formatTaxYearsRange,
@@ -45,17 +44,6 @@ import {
   TAXPAYER_ID_FORM_MESSAGE,
   TAXPAYER_ID_SEARCH_MESSAGE,
 } from "@/privacy/find-taxpayer-id-numbers";
-
-const SITE_OPS_TOPIC_IDS = new Set([
-  "grants-compliance-and-spec",
-  "site-ops-events-and-admin",
-]);
-
-const SITE_OPS_GUIDE_TOPICS = new Set([
-  "grants-compliance-and-spec",
-  "site-ops-events-and-admin",
-  "virtual-diy-and-scope",
-]);
 
 const ICON_MAP: Record<string, LucideIcon> = {
   Check,
@@ -128,7 +116,7 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
   const primaryTasks = tasks.slice(0, 4);
   const secondaryTasks = tasks.slice(4);
   const groupsIoUrl = safeHttpsHref(data.settings.groups_io_url || "");
-  const groupsIoLabel = data.settings.groups_io_label || "Ask other volunteers on Groups.io";
+  const groupsIoLabel = data.settings.groups_io_label || groupsIoUrl;
   const locatorLink = data.links.find((item) => item.id === "irs-vita-tce-site-locator");
   const locatorHref = locatorLink ? safeHttpsHref(locatorLink.url) : "";
   const activeSeason = data.taxSeasons.find((season) => season.isActive);
@@ -248,9 +236,10 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
         <div className="grid grid-topics">
           {data.topics.map((topic) => {
             const count = data.guides.filter((guide) => guide.topicArea === topic.id).length;
-            const topicHref = SITE_OPS_TOPIC_IDS.has(topic.id)
-              ? `/site-ops/#${topic.id}`
-              : `/guides/?topic=${topic.id}&year=all`;
+            const topicHref =
+              topic.section === "site_ops"
+                ? `/site-ops/#${topic.id}`
+                : `/guides/?topic=${topic.id}&year=all`;
             return (
               <article className="card topic" key={topic.id}>
                 <span className="t-ic">
@@ -335,7 +324,8 @@ function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
   const year =
     rawYear === "all" || (rawYear && validYears.has(rawYear)) ? rawYear : defaultYear;
 
-  const prepTopics = data.topics.filter((item) => !SITE_OPS_TOPIC_IDS.has(item.id));
+  const prepTopics = data.topics.filter((item) => item.section !== "site_ops");
+  const prepTopicIds = new Set(prepTopics.map((item) => item.id));
   const rawTopic = params.get("topic") ?? "";
   const topic = prepTopics.some((item) => item.id === rawTopic) ? rawTopic : "";
   const refs = [...new Set(data.guides.flatMap((guide) => guide.references))].sort((a, b) =>
@@ -367,7 +357,7 @@ function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
 
   const shown = data.guides.filter(
     (guide) =>
-      !SITE_OPS_TOPIC_IDS.has(guide.topicArea) &&
+      prepTopicIds.has(guide.topicArea) &&
       (year === "all" || String(guide.taxYear) === year) &&
       (!topic || guide.topicArea === topic) &&
       (!reference || guide.references.includes(reference)) &&
@@ -532,7 +522,7 @@ function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
   const [submitting, setSubmitting] = useState(false);
   const [counts, setCounts] = useState<{ yes: number; no: number } | null>(null);
   const groupsIoUrl = safeHttpsHref(data.settings.groups_io_url || "");
-  const groupsIoLabel = data.settings.groups_io_label || "Ask other volunteers on Groups.io";
+  const groupsIoLabel = data.settings.groups_io_label || groupsIoUrl;
 
   if (!guide) return <NotFoundPage />;
   const currentGuide = guide;
@@ -672,10 +662,8 @@ function PrintGuidePageContent({ data }: { data: SiteBootstrapData }) {
     | { kind: "steps"; items: string[] }
     | { kind: "table"; columns: string[]; rows: string[][] };
 
-  const siteTitle = data.settings.site_title || "Free Tax Prep Roundtable";
-  const footerDisclaimer =
-    data.settings.footer_disclaimer ||
-    "For VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. The Roundtable does not prepare taxpayer returns and is not an official IRS website.";
+  const siteTitle = data.settings.site_title || data.settings.site_name || "";
+  const footerDisclaimer = data.settings.footer_disclaimer || "";
 
   return (
     <SiteShell section="guides">
@@ -1269,6 +1257,7 @@ export function ErrataPage() {
 function FilesPageContent({ data }: { data: SiteBootstrapData }) {
   const [tag, setTag] = useState(new URLSearchParams(window.location.search).get("tag") ?? "");
   const eligibleFiles = data.files.filter((file) => Boolean(safeHttpsHref(file.externalUrl || "")));
+  const fileTags = [...new Set(eligibleFiles.map((file) => file.tag).filter(Boolean))];
   const files = eligibleFiles.filter((file) => !tag || file.tag === tag);
   const tools = data.links.filter(
     (link) => link.kind === "tool" && Boolean(safeHttpsHref(link.url)),
@@ -1323,7 +1312,7 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
           <fieldset className="seg">
             <legend className="label">Show</legend>
             <div className="seg-opts">
-              {["", ...FILE_TAGS].map((value) => (
+              {["", ...fileTags].map((value) => (
                 <label className="seg-opt" key={value || "all"}>
                   <input
                     data-testid={`radio-file-tag-${value || "all"}`}
@@ -1393,12 +1382,12 @@ export function FilesPage() {
 }
 
 function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
-  const siteOpsTopics = data.topics.filter((topic) => SITE_OPS_GUIDE_TOPICS.has(topic.id));
+  const siteOpsTopics = data.topics.filter(
+    (topic) => topic.section === "site_ops" || topic.section === "both",
+  );
   const coordinatorLinks = data.links.filter(
     (link) =>
-      (link.kind === "starter-link" ||
-        link.id === "pub-5683-vita-tce-scope" ||
-        link.id === "irs-partner-volunteer-center") &&
+      (link.kind === "starter-link" || link.topic === "site-operations") &&
       Boolean(safeHttpsHref(link.url)),
   );
   const uniqueCoordinatorLinks = coordinatorLinks.filter(

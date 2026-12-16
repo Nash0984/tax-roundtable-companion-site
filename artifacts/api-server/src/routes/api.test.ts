@@ -354,7 +354,22 @@ describe("API server endpoints", () => {
           };
         }
         if (sql.includes("FROM site_links")) {
-          return { rows: [] };
+          return {
+            rows: [
+              {
+                id: "irs-pub-5166-certification",
+                kind: "training",
+                title: "IRS Pub. 5166",
+                url: "https://www.irs.gov/pub/irs-pdf/p5166.pdf",
+                description: "IRS requirements.",
+                source_type: "official_irs",
+                source_label: "IRS",
+                topic: "certification-and-site-quality",
+                tax_year: 2026,
+                is_core_training_reference: true,
+              },
+            ],
+          };
         }
         if (sql.includes("FROM training_steps")) {
           return {
@@ -365,6 +380,7 @@ describe("API server endpoints", () => {
                 description: "Complete annual training.",
                 topic: "ethics-and-privacy",
                 stage: "universal",
+                stage_label: "Universal",
                 is_universal: true,
                 tax_year: null,
                 resources: [
@@ -374,6 +390,7 @@ describe("API server endpoints", () => {
                     url: "https://www.irs.gov/pub/irs-pdf/p4961.pdf",
                     description: "Annual VSC test.",
                     sourceType: "official_irs",
+                    sourceLabel: "IRS",
                     topic: "ethics-and-privacy",
                     taxYear: null,
                   },
@@ -400,6 +417,7 @@ describe("API server endpoints", () => {
                     url: "https://www.irs.gov/pub/irs-pdf/p5166.pdf",
                     description: "IRS requirements.",
                     sourceType: "official_irs",
+                    sourceLabel: "IRS",
                     topic: "certification-and-site-quality",
                     taxYear: 2026,
                   },
@@ -461,6 +479,13 @@ describe("API server endpoints", () => {
         source: string;
         activeTaxYear: number;
         contentAsOf: string;
+        topics: { id: string; name: string; description: string; section: string }[];
+        links: {
+          id: string;
+          sourceType: string;
+          sourceLabel: string;
+          isCoreTrainingReference: boolean;
+        }[];
         guides: { title: string; summary: string; shortAnswer: string; helpful: { yes: number; no: number } }[];
         corrections: { whatIsWrong: string; whatToDoInstead: string }[];
         trainingSteps: {
@@ -468,6 +493,7 @@ describe("API server endpoints", () => {
           title: string;
           topic: string;
           stage: string;
+          stageLabel: string;
           isUniversal: boolean;
           taxYear: number | null;
           resources: {
@@ -476,6 +502,7 @@ describe("API server endpoints", () => {
             url: string;
             description: string;
             sourceType: string;
+            sourceLabel: string;
             topic: string;
             taxYear: number | null;
           }[];
@@ -489,7 +516,7 @@ describe("API server endpoints", () => {
           guideLabel: string;
           guideHref: string;
           steps: { id: string }[];
-          resources: { id: string; sourceType: string }[];
+          resources: { id: string; sourceType: string; sourceLabel: string }[];
         }[];
         trainingTracks: { id: string; title: string; guideHref: string }[];
         prompts: { label: string }[];
@@ -507,12 +534,15 @@ describe("API server endpoints", () => {
       assert.equal(body.corrections[0]?.whatIsWrong, "Shows $5,200 instead of $5,300.");
       assert.equal(body.corrections[0]?.whatToDoInstead, "Use $5,300.");
       assert.equal(body.prompts[0]?.label, "Check 2026 limit ($5,300)");
+      assert.equal(body.links[0]?.sourceLabel, "IRS");
+      assert.equal(body.links[0]?.isCoreTrainingReference, true);
       assert.deepEqual(body.trainingSteps[0], {
         id: "ethics-intake",
         title: "Complete ethics training",
         description: "Complete annual training.",
         topic: "ethics-and-privacy",
         stage: "universal",
+        stageLabel: "Universal",
         isUniversal: true,
         taxYear: null,
         resources: [
@@ -522,6 +552,7 @@ describe("API server endpoints", () => {
             url: "https://www.irs.gov/pub/irs-pdf/p4961.pdf",
             description: "Annual VSC test.",
             sourceType: "official_irs",
+            sourceLabel: "IRS",
             topic: "ethics-and-privacy",
             taxYear: null,
           },
@@ -543,6 +574,7 @@ describe("API server endpoints", () => {
             url: "https://www.irs.gov/pub/irs-pdf/p5166.pdf",
             description: "IRS requirements.",
             sourceType: "official_irs",
+            sourceLabel: "IRS",
             topic: "certification-and-site-quality",
             taxYear: 2026,
           },

@@ -39,10 +39,13 @@ export interface TaxSeasonRecord {
   notes: string;
 }
 
+export type TopicSection = "tax_prep_reference" | "site_ops" | "both";
+
 export interface TopicAreaRecord {
   id: string;
   name: string;
   description: string;
+  section: TopicSection;
 }
 
 export interface StarterSetRecord {
@@ -83,6 +86,7 @@ export interface TrainingStepResource {
   url: string;
   description: string;
   sourceType: "official_irs" | "partner" | "software" | "other";
+  sourceLabel: string;
   topic: string;
   taxYear: number | null;
 }
@@ -93,6 +97,7 @@ export interface TrainingStepRecord {
   description: string;
   topic: string;
   stage: "universal" | "role-orientation" | "task-learning" | "practice" | "self-check" | "certification" | "handoff";
+  stageLabel: string;
   isUniversal: boolean;
   taxYear: number | null;
   resources: TrainingStepResource[];
@@ -463,13 +468,6 @@ export function usePartnerEventQueue(enabled = true) {
     enabled,
   });
 }
-
-export const FILE_TAGS = [
-  "Current tax year",
-  "Evergreen",
-  "Prior tax year",
-  "Coordinator example",
-] as const;
 
 export const plain = (text: string) =>
   text.replace(/`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");

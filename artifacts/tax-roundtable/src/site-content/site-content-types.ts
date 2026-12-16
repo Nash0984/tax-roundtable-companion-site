@@ -109,8 +109,10 @@ export interface SiteLink {
   url: string; // "" when no link has been added yet
   description: string;
   sourceType?: "official_irs" | "partner" | "software" | "other";
+  sourceLabel?: string;
   topic?: string;
   taxYear?: number | null;
+  isCoreTrainingReference?: boolean;
 }
 
 export interface PublicSiteContent {

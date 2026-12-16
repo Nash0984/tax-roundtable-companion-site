@@ -217,10 +217,12 @@ router.get("/site/bootstrap", async (_req, res) => {
          ORDER BY tax_year DESC`,
       ),
       pool.query(
-        `SELECT id, name, description, sort_order
-         FROM topic_areas
-         WHERE is_active = true
-         ORDER BY sort_order ASC, name ASC`,
+        `SELECT topic_area.id, topic_area.name, topic_area.description,
+                COALESCE(to_jsonb(topic_area)->>'section', 'tax_prep_reference') AS section,
+                topic_area.sort_order
+         FROM topic_areas AS topic_area
+         WHERE topic_area.is_active = true
+         ORDER BY topic_area.sort_order ASC, topic_area.name ASC`,
       ),
       pool.query(
         `SELECT id, label, sort_order
@@ -254,18 +256,23 @@ router.get("/site/bootstrap", async (_req, res) => {
          ORDER BY tax_year DESC, publication_label ASC, page ASC`,
       ),
       pool.query(
-        `SELECT id, kind, title, url, description,
-                to_jsonb(site_link)->>'source_type' AS source_type,
-                to_jsonb(site_link)->>'topic' AS topic,
-                NULLIF(to_jsonb(site_link)->>'tax_year', '')::integer AS tax_year
+        `SELECT site_link.id, site_link.kind, site_link.title, site_link.url, site_link.description,
+                COALESCE(to_jsonb(site_link)->>'source_type', 'other') AS source_type,
+                COALESCE(source_type_ref.label, to_jsonb(site_link)->>'source_type', 'other') AS source_label,
+                COALESCE(to_jsonb(site_link)->>'topic', 'general') AS topic,
+                NULLIF(to_jsonb(site_link)->>'tax_year', '')::integer AS tax_year,
+                COALESCE((to_jsonb(site_link)->>'is_core_training_reference')::boolean, false) AS is_core_training_reference
          FROM site_links AS site_link
-         WHERE is_active = true
-         ORDER BY sort_order ASC, title ASC`,
+         LEFT JOIN training_source_types AS source_type_ref
+           ON source_type_ref.id = COALESCE(to_jsonb(site_link)->>'source_type', 'other')
+         WHERE site_link.is_active = true
+         ORDER BY site_link.sort_order ASC, site_link.title ASC`,
       ),
       pool.query(
         `SELECT step.id, step.title, step.description,
                 COALESCE(to_jsonb(step)->>'topic', 'general') AS topic,
                 COALESCE(to_jsonb(step)->>'stage', 'task-learning') AS stage,
+                COALESCE(stage_ref.label, to_jsonb(step)->>'stage', 'task-learning') AS stage_label,
                 COALESCE((to_jsonb(step)->>'is_universal')::boolean, false) AS is_universal,
                 NULLIF(to_jsonb(step)->>'tax_year', '')::integer AS tax_year,
                 COALESCE(
@@ -276,6 +283,7 @@ router.get("/site/bootstrap", async (_req, res) => {
                       'url', link.url,
                       'description', link.description,
                       'sourceType', COALESCE(to_jsonb(link)->>'source_type', 'other'),
+                      'sourceLabel', COALESCE(link_source_ref.label, to_jsonb(link)->>'source_type', 'other'),
                       'topic', COALESCE(to_jsonb(link)->>'topic', 'general'),
                       'taxYear', NULLIF(to_jsonb(link)->>'tax_year', '')::integer
                     )
@@ -284,11 +292,15 @@ router.get("/site/bootstrap", async (_req, res) => {
                   '[]'::json
                 ) AS resources
          FROM training_steps AS step
+         LEFT JOIN training_stages AS stage_ref
+           ON stage_ref.id = COALESCE(to_jsonb(step)->>'stage', 'task-learning')
          LEFT JOIN training_step_resources AS step_resource ON step_resource.step_id = step.id
          LEFT JOIN site_links AS link
            ON link.id = step_resource.site_link_id AND link.is_active = true
+         LEFT JOIN training_source_types AS link_source_ref
+           ON link_source_ref.id = COALESCE(to_jsonb(link)->>'source_type', 'other')
          WHERE step.is_active = true
-         GROUP BY step.id
+         GROUP BY step.id, stage_ref.label
          ORDER BY step.sort_order ASC, step.id ASC`,
       ),
       pool.query(
@@ -341,6 +353,7 @@ router.get("/site/bootstrap", async (_req, res) => {
                           'url', link.url,
                           'description', link.description,
                           'sourceType', COALESCE(to_jsonb(link)->>'source_type', 'other'),
+                          'sourceLabel', COALESCE(link_source_ref.label, to_jsonb(link)->>'source_type', 'other'),
                           'topic', COALESCE(to_jsonb(link)->>'topic', 'general'),
                           'taxYear', NULLIF(to_jsonb(link)->>'tax_year', '')::integer
                         )
@@ -349,6 +362,8 @@ router.get("/site/bootstrap", async (_req, res) => {
                       FROM training_role_resources AS role_resource
                       JOIN site_links AS link
                         ON link.id = role_resource.site_link_id AND link.is_active = true
+                      LEFT JOIN training_source_types AS link_source_ref
+                        ON link_source_ref.id = COALESCE(to_jsonb(link)->>'source_type', 'other')
                       WHERE role_resource.role_id = role.id
                     ),
                     '[]'::json
@@ -375,6 +390,18 @@ router.get("/site/bootstrap", async (_req, res) => {
     const settings: Record<string, string> = {};
     for (const row of settingsRes.rows) {
       settings[String(row.setting_key)] = String(row.value_text);
+    }
+    if (!settings.site_title && settings.site_name) {
+      settings.site_title = settings.site_name;
+    }
+    if (!settings.groups_io_url && settings.community_discussion_url) {
+      settings.groups_io_url = settings.community_discussion_url;
+    }
+    if (!settings.peer_bar_text && settings.peer_bar_notice) {
+      settings.peer_bar_text = settings.peer_bar_notice;
+    }
+    if (!settings.footer_disclaimer && settings.footer_notice) {
+      settings.footer_disclaimer = settings.footer_notice;
     }
 
     const mappedParameters = parametersRes.rows.map(mapParameterRow);
@@ -434,6 +461,7 @@ router.get("/site/bootstrap", async (_req, res) => {
         description: String(row.description ?? ""),
         topic: String(row.topic ?? "general"),
         stage: String(row.stage ?? "task-learning"),
+        stageLabel: String(row.stage_label ?? row.stage ?? "task-learning"),
         isUniversal: Boolean(row.is_universal),
         taxYear: row.tax_year !== null && row.tax_year !== undefined ? Number(row.tax_year) : null,
         resources: resources
@@ -446,6 +474,7 @@ router.get("/site/bootstrap", async (_req, res) => {
             url: String(resource.url ?? ""),
             description: String(resource.description ?? ""),
             sourceType: String(resource.sourceType ?? "other"),
+            sourceLabel: String(resource.sourceLabel ?? resource.sourceType ?? "other"),
             topic: String(resource.topic ?? "general"),
             taxYear:
               resource.taxYear !== null && resource.taxYear !== undefined
@@ -466,6 +495,7 @@ router.get("/site/bootstrap", async (_req, res) => {
         id: String(row.id),
         name: String(row.name),
         description: String(row.description ?? ""),
+        section: String(row.section ?? "tax_prep_reference"),
       })),
       starterSets: starterSetsRes.rows.map((row) => ({
         id: String(row.id),
@@ -487,8 +517,10 @@ router.get("/site/bootstrap", async (_req, res) => {
         url: String(row.url),
         description: String(row.description ?? ""),
         sourceType: String(row.source_type ?? "other"),
+        sourceLabel: String(row.source_label ?? row.source_type ?? "other"),
         topic: String(row.topic ?? "general"),
         taxYear: row.tax_year !== null && row.tax_year !== undefined ? Number(row.tax_year) : null,
+        isCoreTrainingReference: Boolean(row.is_core_training_reference),
       })),
       trainingSteps,
       trainingReady: trainingRolesRes.rows.length > 0,
@@ -515,6 +547,7 @@ router.get("/site/bootstrap", async (_req, res) => {
             url: String(resource.url ?? ""),
             description: String(resource.description ?? ""),
             sourceType: String(resource.sourceType ?? "other"),
+            sourceLabel: String(resource.sourceLabel ?? resource.sourceType ?? "other"),
             topic: String(resource.topic ?? "general"),
             taxYear:
               resource.taxYear !== null && resource.taxYear !== undefined

@@ -9,33 +9,32 @@ import {
   type LiveGuide,
   type SiteBootstrapData,
 } from "@/lib/site-data";
-import {
-  FOOTER_NOTICE,
-  SITE_TAGLINE,
-  VOLUNTEER_RESOURCE_NOTICE,
-} from "@/site-settings/site-settings";
 
 export function SiteShell({ children, section = "none" }: { children: ReactNode; section?: string }) {
   const [open, setOpen] = useState(false);
   const [location] = useLocation();
   const { data } = useSiteData();
   const settings = data?.settings ?? {};
-  const siteTitle = settings.site_title || "Free Tax Prep Roundtable";
-  const siteTagline = settings.site_tagline || SITE_TAGLINE;
-  const peerBarText = settings.peer_bar_text || VOLUNTEER_RESOURCE_NOTICE;
-  const footerDisclaimer = settings.footer_disclaimer || FOOTER_NOTICE;
+  const siteTitle = settings.site_title || settings.site_name || "";
+  const siteTagline = settings.site_tagline || "";
+  const peerBarText = settings.peer_bar_text || "";
+  const footerDisclaimer = settings.footer_disclaimer || "";
   const groupsIoUrl = safeHttpsHref(settings.groups_io_url || "");
-  const groupsIoLabel = settings.groups_io_label || "Ask other volunteers on Groups.io";
+  const groupsIoLabel = settings.groups_io_label || groupsIoUrl;
   const contentAsOf = data?.contentAsOf ?? "";
   useEffect(() => {
     const pathname = new URL(location, window.location.origin).pathname.replace(/\/+$/, "") || "/";
-    const page = pageMetadata(pathname, data?.guides ?? []);
-    const title = page.title === siteTitle ? siteTitle : `${page.title} | ${siteTitle}`;
-    document.title = title;
+    const page = pageMetadata(pathname, data?.guides ?? [], siteTitle);
+    const title = !siteTitle
+      ? page.title
+      : page.title === siteTitle
+        ? siteTitle
+        : `${page.title} | ${siteTitle}`;
+    if (title) document.title = title;
     setMetaContent('meta[name="description"]', page.description);
-    setMetaContent('meta[property="og:title"]', title);
+    if (title) setMetaContent('meta[property="og:title"]', title);
     setMetaContent('meta[property="og:description"]', page.description);
-    setMetaContent('meta[name="twitter:title"]', title);
+    if (title) setMetaContent('meta[name="twitter:title"]', title);
     setMetaContent('meta[name="twitter:description"]', page.description);
     setMetaContent('meta[name="robots"]', page.noIndex ? "noindex, nofollow" : "index, follow");
   }, [data?.guides, location, siteTitle]);
@@ -54,11 +53,13 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
       <a className="usa-skipnav" href="#main-content">
         Skip to main content
       </a>
-      <div className="peer-bar">
-        <div className="wrap">
-          <p>{peerBarText}</p>
+      {peerBarText && (
+        <div className="peer-bar">
+          <div className="wrap">
+            <p>{peerBarText}</p>
+          </div>
         </div>
-      </div>
+      )}
       <header className="site-header">
         <div className="wrap hdr-row">
           <Link className="brand" href="/">
@@ -66,8 +67,8 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
               FT
             </span>
             <span className="brand-text">
-              <span className="brand-title">{siteTitle}</span>
-              <span className="brand-sub">{siteTagline}</span>
+              <span className="brand-title">{siteTitle || "Roundtable"}</span>
+              {siteTagline && <span className="brand-sub">{siteTagline}</span>}
             </span>
           </Link>
           <button
@@ -105,7 +106,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
       <footer className="site-footer">
         <div className="wrap ft">
           <div>
-            <p className="ft-disc">{footerDisclaimer}</p>
+            {footerDisclaimer && <p className="ft-disc">{footerDisclaimer}</p>}
             {contentAsOf && <p>Live reference data as of {formatDate(contentAsOf)}.</p>}
           </div>
           {groupsIoUrl && (
@@ -126,7 +127,7 @@ function setMetaContent(selector: string, content: string) {
   if (element) element.content = content;
 }
 
-function pageMetadata(pathname: string, guides: LiveGuide[]) {
+function pageMetadata(pathname: string, guides: LiveGuide[], siteTitle: string) {
   const printGuideMatch = pathname.match(/^\/guides\/([^/]+)\/print$/);
   if (printGuideMatch) {
     const guide = guides.find((item) => item.slug === printGuideMatch[1]);
@@ -152,7 +153,7 @@ function pageMetadata(pathname: string, guides: LiveGuide[]) {
 
   const pages: Record<string, { title: string; description: string; noIndex?: boolean }> = {
     "/": {
-      title: "Free Tax Prep Roundtable",
+      title: siteTitle || "Home",
       description:
         "Independent learning and reference resources for VITA and TCE volunteers. The Roundtable supports volunteers; it does not prepare taxpayer returns.",
     },

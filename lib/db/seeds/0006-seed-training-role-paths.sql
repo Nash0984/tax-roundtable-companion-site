@@ -432,6 +432,8 @@ INSERT INTO site_settings (setting_key, value_text, description)
 VALUES
   ('site_title', 'Free Tax Prep Roundtable', 'Main site title displayed in the header and page metadata.'),
   ('site_tagline', 'A volunteer guide for free tax preparation programs', 'Header subtitle.'),
+  ('groups_io_url', 'https://taxroundtable.groups.io/g/main', 'Volunteer discussion group link.'),
+  ('groups_io_label', 'Ask other volunteers on Groups.io', 'Volunteer discussion group link label.'),
   ('peer_bar_text', 'Free Tax Prep Roundtable is an independent learning and reference resource for VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. It supports volunteers; it does not prepare taxpayer returns and is not an official IRS website.', 'Top announcement bar text.'),
   ('footer_disclaimer', 'For VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. The Roundtable does not prepare taxpayer returns and is not an official IRS website.', 'Footer disclaimer text.')
 ON CONFLICT (setting_key) DO UPDATE SET

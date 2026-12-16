@@ -95,11 +95,15 @@ export function RouteTable() {
                               : location.startsWith("/sign-up")
                                 ? "Create account"
                                 : location === "/"
-                                  ? "Free Tax Prep Roundtable"
+                                  ? data?.settings.site_title || data?.settings.site_name || ""
                                   : "Page not found";
-    document.title =
-      title === "Free Tax Prep Roundtable" ? title : `${title} | Free Tax Prep Roundtable`;
-  }, [location, data?.guides]);
+    const siteTitle = data?.settings.site_title || data?.settings.site_name || "";
+    if (siteTitle) {
+      document.title = !title || title === siteTitle ? siteTitle : `${title} | ${siteTitle}`;
+    } else if (title) {
+      document.title = title;
+    }
+  }, [location, data?.guides, data?.settings]);
 
   return (
     <Switch>

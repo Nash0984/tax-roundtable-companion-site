@@ -42,38 +42,12 @@ function readProgress(year: number, validIds: string[]) {
   }
 }
 
-const sourceNames: Record<TrainingStepResource["sourceType"], string> = {
-  official_irs: "IRS",
-  partner: "Partner",
-  software: "Software",
-  other: "Other source",
-};
-
-const stageNames: Record<TrainingStepRecord["stage"], string> = {
-  universal: "Universal",
-  "role-orientation": "Role orientation",
-  "task-learning": "Task learning",
-  practice: "Practice",
-  "self-check": "Self-check",
-  certification: "Certification",
-  handoff: "Coordinator handoff",
-};
-
 function formatTopic(topic: string) {
   return topic
     .split("-")
     .filter(Boolean)
     .map((word) => word[0]?.toUpperCase() + word.slice(1))
     .join(" ");
-}
-
-function isIrsSource(url: string) {
-  try {
-    const host = new URL(url).hostname.toLowerCase();
-    return host === "irs.gov" || host.endsWith(".irs.gov");
-  } catch {
-    return false;
-  }
 }
 
 function ResourceList({
@@ -90,7 +64,7 @@ function ResourceList({
       {usable.map((resource) => (
         <li key={resource.id}>
           <span className={`training-source training-source-${resource.sourceType}`}>
-            {sourceNames[resource.sourceType]}
+            {resource.sourceLabel}
             {resource.taxYear ? ` · Tax year ${resource.taxYear}` : ""}
           </span>
           {resource.topic && <span className="training-resource-topic">{formatTopic(resource.topic)}</span>}
@@ -124,7 +98,7 @@ function StepCard({
       </span>
       <div className="training-step-content">
         <div className="training-step-meta">
-          <span>{stageNames[step.stage]}</span>
+          <span>{step.stageLabel}</span>
           {step.topic && <span>{formatTopic(step.topic)}</span>}
           {step.taxYear && <span>Tax year {step.taxYear}</span>}
         </div>
@@ -273,13 +247,9 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
   const toggleStep = (stepId: string) =>
     setCompleted((current) => toggleCompletedTrainingStep(current, stepId, orderedIds));
 
-  const referenceLinks = data.links.filter((link) => {
-    const search = `${link.title} ${link.url}`.toLowerCase();
-    return (
-      isIrsSource(link.url) &&
-      /vita|tce|role|publication 5166|pub.? 5166|publication 5451|pub.? 5451/.test(search)
-    );
-  }).filter((link) => Boolean(safeHttpsHref(link.url)));
+  const referenceLinks = data.links.filter(
+    (link) => Boolean(link.isCoreTrainingReference) && Boolean(safeHttpsHref(link.url)),
+  );
   const universalResources = universalSteps.flatMap((step) => step.resources);
   const uniqueUniversalResources = universalResources.filter(
     (resource, index) => universalResources.findIndex((item) => item.id === resource.id) === index,

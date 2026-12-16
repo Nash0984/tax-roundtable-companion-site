@@ -15,19 +15,20 @@ ON CONFLICT (tax_year) DO UPDATE SET
   notes = EXCLUDED.notes,
   updated_at = now();
 
-INSERT INTO topic_areas (id, name, description, sort_order, is_active)
+INSERT INTO topic_areas (id, name, description, section, sort_order, is_active)
 VALUES
-  ('tax-law-and-forms', 'Rules, credits and forms', 'Filing status, dependents, credits and the forms that report them.', 1, true),
-  ('training-cert-and-errata', 'Training and certification', 'Link & Learn, certification tests and errors in IRS training pubs.', 2, true),
-  ('software-and-efile', 'Software and e-file rejects', 'TaxSlayer screens, e-file acknowledgments and reject codes.', 3, true),
-  ('notices-transcripts-and-litc', 'IRS letters, transcripts and LITC referrals', 'IRS letters, account transcripts and referrals to a Low Income Taxpayer Clinic.', 4, true),
-  ('itin-caa-and-immigrant-support', 'ITINs and immigrant clients', 'Form W-7 for an ITIN, CAA work and credits by immigration status.', 5, true),
-  ('virtual-diy-and-scope', 'Scope, virtual and drop-off returns', 'Virtual and drop-off returns, self-prep sites and which returns volunteers can prepare.', 6, true),
-  ('grants-compliance-and-spec', 'Grants, quality reviews and SPEC', 'Grant reporting, quality reviews and work with SPEC.', 7, true),
-  ('site-ops-events-and-admin', 'Running your site', 'Intake, scheduling, staffing and site events.', 8, true)
+  ('tax-law-and-forms', 'Rules, credits and forms', 'Filing status, dependents, credits and the forms that report them.', 'tax_prep_reference', 1, true),
+  ('training-cert-and-errata', 'Training and certification', 'Link & Learn, certification tests and errors in IRS training pubs.', 'tax_prep_reference', 2, true),
+  ('software-and-efile', 'Software and e-file rejects', 'TaxSlayer screens, e-file acknowledgments and reject codes.', 'tax_prep_reference', 3, true),
+  ('notices-transcripts-and-litc', 'IRS letters, transcripts and LITC referrals', 'IRS letters, account transcripts and referrals to a Low Income Taxpayer Clinic.', 'tax_prep_reference', 4, true),
+  ('itin-caa-and-immigrant-support', 'ITINs and immigrant clients', 'Form W-7 for an ITIN, CAA work and credits by immigration status.', 'tax_prep_reference', 5, true),
+  ('virtual-diy-and-scope', 'Scope, virtual and drop-off returns', 'Virtual and drop-off returns, self-prep sites and which returns volunteers can prepare.', 'both', 6, true),
+  ('grants-compliance-and-spec', 'Grants, quality reviews and SPEC', 'Grant reporting, quality reviews and work with SPEC.', 'site_ops', 7, true),
+  ('site-ops-events-and-admin', 'Running your site', 'Intake, scheduling, staffing and site events.', 'site_ops', 8, true)
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
   description = EXCLUDED.description,
+  section = EXCLUDED.section,
   sort_order = EXCLUDED.sort_order,
   is_active = EXCLUDED.is_active,
   updated_at = now();
@@ -416,6 +417,7 @@ VALUES
   ('site_tagline', 'A volunteer guide for free tax preparation programs', 'Header subtitle.'),
   ('community_discussion_url', 'https://taxroundtable.groups.io/g/main', 'Groups.io community link.'),
   ('groups_io_url', 'https://taxroundtable.groups.io/g/main', 'Volunteer discussion group link.'),
+  ('groups_io_label', 'Ask other volunteers on Groups.io', 'Volunteer discussion group link label.'),
   ('peer_bar_notice', 'Free Tax Prep Roundtable is an independent learning and reference resource for VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. It supports volunteers; it does not prepare taxpayer returns and is not an official IRS website.', 'Top announcement bar text.'),
   ('peer_bar_text', 'Free Tax Prep Roundtable is an independent learning and reference resource for VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. It supports volunteers; it does not prepare taxpayer returns and is not an official IRS website.', 'Top announcement bar text.'),
   ('footer_notice', 'For VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) volunteers. The Roundtable does not prepare taxpayer returns and is not an official IRS website.', 'Footer disclaimer text.'),
