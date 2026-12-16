@@ -7,6 +7,7 @@ import {
   ChevronRight,
   FileText,
   FolderOpen,
+  GraduationCap,
   MessageCircle,
   Printer,
   Search,
@@ -124,6 +125,8 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
     .sort((a, b) => b.lastReviewedOn.localeCompare(a.lastReviewedOn))
     .slice(0, 4);
   const tasks = data.prompts.filter((p) => p.placement === "home_task");
+  const primaryTasks = tasks.slice(0, 4);
+  const secondaryTasks = tasks.slice(4);
   const groupsIoUrl = safeHttpsHref(data.settings.groups_io_url || "");
   const groupsIoLabel = data.settings.groups_io_label || "Ask other volunteers on Groups.io";
   const locatorLink = data.links.find((item) => item.id === "irs-vita-tce-site-locator");
@@ -132,25 +135,80 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
 
   return (
     <SiteShell section="home">
-      <section className="hero">
-        <div className="wrap">
-          <p className="hero-badge">
-            <Badge tone="b-blue">
-              Tax year {data.activeTaxYear}
-              {activeSeason ? ` · ${activeSeason.filingSeasonYear} filing season` : ""}
-            </Badge>
-          </p>
-          <h1>A volunteer reference for free tax preparation</h1>
-          <p className="lead">
-            VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly) programs
-            provide free tax preparation. This independent Roundtable supports their volunteers
-            with practical guides and IRS sources; it does not prepare taxpayer returns or schedule
-            site visits.
-          </p>
-          <SearchForm large />
-          <h2 className="tasks-h">What do you need to do right now?</h2>
+      <section className="hero home-hero">
+        <div className="wrap home-hero-grid">
+          <div className="home-hero-purpose">
+            <p className="hero-badge">
+              <Badge tone="b-blue">
+                Tax year {data.activeTaxYear}
+                {activeSeason ? ` · ${activeSeason.filingSeasonYear} filing season` : ""}
+              </Badge>
+            </p>
+            <h1>A volunteer reference for free tax preparation</h1>
+            <p className="lead">
+              VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly)
+              programs provide free tax preparation. This independent Roundtable supports their
+              volunteers with practical guides and IRS sources; it does not prepare taxpayer
+              returns or schedule site visits.
+            </p>
+            <div className="home-learning-callout">
+              <span className="home-learning-ic" aria-hidden="true">
+                <GraduationCap size={20} />
+              </span>
+              <div className="home-learning-copy">
+                <p className="home-learning-title">New or returning volunteer?</p>
+                <p className="home-learning-desc">
+                  Browse role-based learning paths, VSC requirements, and official IRS
+                  certification links—no account needed.
+                </p>
+                <Link
+                  data-testid="link-home-learn-certify"
+                  className="home-learning-link"
+                  href="/training/"
+                >
+                  Open Learn &amp; Certify <ChevronRight size={16} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          </div>
+          <div className="home-action-panel">
+            <SearchForm />
+            {primaryTasks.length > 0 && (
+              <div className="home-primary-block">
+                <h2 className="home-panel-h">Start with a task</h2>
+                <ul className="home-primary-tasks">
+                  {primaryTasks.map((task) => {
+                    const Icon = ICON_MAP[task.iconName] ?? BookOpen;
+                    return (
+                      <li key={task.id}>
+                        <Link
+                          data-testid={`link-task-${task.label.toLowerCase().replace(/\W+/g, "-")}`}
+                          className="home-primary-task"
+                          href={task.href || "/guides/"}
+                        >
+                          <span className="task-ic" aria-hidden="true">
+                            <Icon size={19} />
+                          </span>
+                          <span>{task.label}</span>
+                          <ChevronRight className="home-task-chevron" size={18} aria-hidden="true" />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+      {secondaryTasks.length > 0 && (
+        <section className="wrap home-more-tasks" aria-labelledby="more-tasks-heading">
+          <div className="head-row home-more-tasks-head">
+            <h2 id="more-tasks-heading">More volunteer tasks</h2>
+            <Link href="/guides/">Browse all reference guides</Link>
+          </div>
           <ul className="tasks">
-            {tasks.map((task) => {
+            {secondaryTasks.map((task) => {
               const Icon = ICON_MAP[task.iconName] ?? BookOpen;
               return (
                 <li key={task.id}>
@@ -159,18 +217,18 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
                     className="task"
                     href={task.href || "/guides/"}
                   >
-                    <span className="task-ic">
+                    <span className="task-ic" aria-hidden="true">
                       <Icon size={21} />
                     </span>
                     <span>{task.label}</span>
-                    <ChevronRight size={18} />
+                    <ChevronRight className="home-task-chevron" size={18} aria-hidden="true" />
                   </Link>
                 </li>
               );
             })}
           </ul>
-        </div>
-      </section>
+        </section>
+      )}
       <section className="wrap quick-reference-strip" aria-label="Calendar and free tax preparation">
         <div className="quick-ref-copy">
           <span className="quick-ref-icon"><CalendarDays size={20} aria-hidden="true" /></span>
