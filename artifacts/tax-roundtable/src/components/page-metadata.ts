@@ -10,6 +10,12 @@ export interface PageMetadata {
   noIndex: boolean;
 }
 
+export interface FormattedPageMetadata extends PageMetadata {
+  title: string;
+}
+
+export const DEFAULT_SITE_TITLE = "Free Tax Prep Roundtable";
+
 const pages: Record<string, PageMetadata> = {
   "/": {
     title: "Home",
@@ -97,6 +103,8 @@ const pages: Record<string, PageMetadata> = {
   },
 };
 
+export const PAGE_METADATA_PATHS = Object.freeze(Object.keys(pages));
+
 export function resolvePageMetadata(
   pathname: string,
   guides: GuidePageMetadata[],
@@ -143,19 +151,30 @@ export function formatPageTitle(pageTitle: string, siteTitle: string): string {
   return `${pageTitle} | ${siteTitle}`;
 }
 
+export function getFormattedPageMetadata(
+  pathname: string,
+  guides: GuidePageMetadata[] = [],
+  siteTitle = DEFAULT_SITE_TITLE,
+): FormattedPageMetadata {
+  const page = resolvePageMetadata(pathname, guides, siteTitle);
+  return {
+    ...page,
+    title: formatPageTitle(page.title, siteTitle),
+  };
+}
+
 export function updatePageMetadata(
   pathname: string,
   guides: GuidePageMetadata[],
   siteTitle: string,
 ): void {
-  const page = resolvePageMetadata(pathname, guides, siteTitle);
-  const title = formatPageTitle(page.title, siteTitle);
+  const page = getFormattedPageMetadata(pathname, guides, siteTitle);
 
-  document.title = title;
+  document.title = page.title;
   setMetaContent('meta[name="description"]', page.description);
-  setMetaContent('meta[property="og:title"]', title);
+  setMetaContent('meta[property="og:title"]', page.title);
   setMetaContent('meta[property="og:description"]', page.description);
-  setMetaContent('meta[name="twitter:title"]', title);
+  setMetaContent('meta[name="twitter:title"]', page.title);
   setMetaContent('meta[name="twitter:description"]', page.description);
   setMetaContent('meta[name="robots"]', page.noIndex ? "noindex, nofollow" : "index, follow");
 }

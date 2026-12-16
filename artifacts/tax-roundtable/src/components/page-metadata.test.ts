@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatPageTitle, resolvePageMetadata } from "./page-metadata";
+import {
+  DEFAULT_SITE_TITLE,
+  formatPageTitle,
+  getFormattedPageMetadata,
+  PAGE_METADATA_PATHS,
+  resolvePageMetadata,
+} from "./page-metadata";
 
 describe("page metadata", () => {
   it("uses the configured site title on the home page without duplicating it", () => {
@@ -37,6 +43,26 @@ describe("page metadata", () => {
     assert.equal(
       formatPageTitle(resolvePageMetadata("/calendar", [], "").title, "Roundtable"),
       "IRS dates and partner events | Roundtable",
+    );
+  });
+
+  it("provides prerender paths and shared crawler metadata for route variants", () => {
+    assert.ok(PAGE_METADATA_PATHS.includes("/calendar"));
+    assert.deepEqual(
+      getFormattedPageMetadata("/guides/intake/print", [], DEFAULT_SITE_TITLE),
+      {
+        title: "Print guide | Free Tax Prep Roundtable",
+        description: "Printer-friendly version of a VITA/TCE volunteer guide.",
+        noIndex: true,
+      },
+    );
+    assert.deepEqual(
+      getFormattedPageMetadata("/guides/intake", [], DEFAULT_SITE_TITLE),
+      {
+        title: "How-to guide | Free Tax Prep Roundtable",
+        description: "Practical VITA/TCE volunteer guidance with current IRS sources and scope notes.",
+        noIndex: false,
+      },
     );
   });
 });

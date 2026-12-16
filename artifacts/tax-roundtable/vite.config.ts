@@ -4,6 +4,95 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
+import {
+  DEFAULT_SITE_TITLE,
+  getFormattedPageMetadata,
+  PAGE_METADATA_PATHS,
+} from './src/components/page-metadata';
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+
+function setMetaContent(html: string, selector: string, content: string): string {
+  const escapedContent = escapeHtml(content);
+  const [attribute, value] = selector.startsWith('meta[property="')
+    ? ['property', selector.slice(15, -2)]
+    : ['name', selector.slice(11, -2)];
+  const metaPattern = new RegExp(
+    `<meta\\s+${attribute}="${value}"\\s+content="[^"]*"\\s*\\/?>`,
+    'i',
+  );
+  return html.replace(metaPattern, (tag) =>
+    tag.replace(/content="[^"]*"/i, `content="${escapedContent}"`),
+  );
+}
+
+function injectPageMetadata(html: string, pathname: string): string {
+  const page = getFormattedPageMetadata(pathname, [], DEFAULT_SITE_TITLE);
+  let result = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(page.title)}</title>`);
+  result = setMetaContent(result, 'meta[name="description"]', page.description);
+  result = setMetaContent(result, 'meta[name="robots"]', page.noIndex ? 'noindex, nofollow' : 'index, follow');
+  result = setMetaContent(result, 'meta[property="og:title"]', page.title);
+  result = setMetaContent(result, 'meta[property="og:description"]', page.description);
+  result = setMetaContent(result, 'meta[name="twitter:title"]', page.title);
+  return setMetaContent(result, 'meta[name="twitter:description"]', page.description);
+}
+
+function pageMetadataPlugin() {
+  return {
+    name: 'roundtable-page-metadata',
+    transformIndexHtml: {
+      order: 'pre' as const,
+      handler(html: string, context: { path: string; originalUrl?: string }) {
+        const requestUrl = context.originalUrl ?? context.path;
+        const pathname = new URL(requestUrl, 'http://vite.local').pathname
+          .replace(/\/index\.html$/, '/')
+          .replace(/\/+$/, '') || '/';
+        return injectPageMetadata(html, pathname);
+      },
+    },
+    generateBundle: {
+      order: 'post' as const,
+      handler(
+        this: { emitFile: (file: { type: 'asset'; fileName: string; source: string }) => void },
+        _options: unknown,
+        bundle: Record<string, { type: string; source?: string | Uint8Array }>,
+      ) {
+        const index = bundle['index.html'];
+        if (!index || index.type !== 'asset' || index.source === undefined) return;
+        const source = typeof index.source === 'string'
+          ? index.source
+          : Buffer.from(index.source).toString('utf8');
+
+        for (const pathname of PAGE_METADATA_PATHS) {
+          if (pathname === '/') continue;
+          const directory = pathname.replace(/^\/|\/$/g, '');
+          this.emitFile({
+            type: 'asset',
+            fileName: `${directory}/index.html`,
+            source: injectPageMetadata(source, pathname),
+          });
+        }
+
+        this.emitFile({
+          type: 'asset',
+          fileName: '__route-metadata/guide/index.html',
+          source: injectPageMetadata(source, '/guides/__guide__'),
+        });
+        this.emitFile({
+          type: 'asset',
+          fileName: '__route-metadata/print-guide/index.html',
+          source: injectPageMetadata(source, '/guides/__guide__/print'),
+        });
+      },
+    },
+  };
+}
 
 function readServerPort(): number {
   const rawPort = process.env.PORT;
@@ -58,6 +147,7 @@ export default defineConfig(async ({ command }) => {
   return {
     base: basePath,
     plugins: [
+      pageMetadataPlugin(),
       react(),
       tailwindcss({ optimize: false }),
       runtimeErrorOverlay(),
