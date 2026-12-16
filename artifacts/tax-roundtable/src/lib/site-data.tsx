@@ -144,6 +144,7 @@ export function apiUrl(path: string): string {
 
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(apiUrl(path), {
+    credentials: "include",
     ...init,
     headers: {
       Accept: "application/json",
@@ -250,7 +251,74 @@ export async function submitErrataReport(payload: {
   });
 }
 
-const queryClient = new QueryClient({
+export interface PartnerCalendarEvent {
+  id: string;
+  title: string;
+  organizationName: string;
+  organizationDomain: string;
+  description: string;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  format: "online" | "in_person" | "hybrid";
+  location: string | null;
+  eventUrl: string;
+  status: "pending" | "approved" | "rejected";
+  reviewReason?: string;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+export interface CalendarData {
+  taxSeasons: TaxSeasonRecord[];
+  partnerEvents: PartnerCalendarEvent[];
+  locatorUrl: string | null;
+}
+
+export interface PartnerMemberAccess {
+  verifiedMember: boolean;
+  role: "member" | "moderator" | "admin" | null;
+  organizationDomain: string | null;
+  message: string;
+}
+
+export interface PartnerEventInput {
+  title: string;
+  organizationName: string;
+  description: string;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  format: "online" | "in_person" | "hybrid";
+  location: string;
+  eventUrl: string;
+}
+
+export interface EventReviewInput {
+  decision: "approve" | "reject";
+  reason: string;
+}
+
+export async function submitPartnerEvent(
+  payload: PartnerEventInput,
+): Promise<PartnerCalendarEvent> {
+  return fetchJson("api/partner-events", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function reviewPartnerEvent(
+  id: string,
+  payload: EventReviewInput,
+): Promise<PartnerCalendarEvent> {
+  return fetchJson(`api/admin/partner-events/${encodeURIComponent(id)}/review`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
@@ -315,6 +383,37 @@ export function useModeratorData() {
   return useQuery<ModeratorApiData, Error>({
     queryKey: ["site-moderator"],
     queryFn: () => fetchJson<ModeratorApiData>("api/site/moderator"),
+  });
+}
+
+export function useCalendarData() {
+  return useQuery<CalendarData, Error>({
+    queryKey: ["site-calendar"],
+    queryFn: () => fetchJson<CalendarData>("api/calendar"),
+  });
+}
+
+export function usePartnerAccess() {
+  return useQuery<PartnerMemberAccess, Error>({
+    queryKey: ["partner-access"],
+    queryFn: () => fetchJson<PartnerMemberAccess>("api/partner-events/access"),
+    staleTime: 15_000,
+  });
+}
+
+export function useMyPartnerEvents(enabled = true) {
+  return useQuery<PartnerCalendarEvent[], Error>({
+    queryKey: ["partner-events-mine"],
+    queryFn: () => fetchJson<PartnerCalendarEvent[]>("api/partner-events/mine"),
+    enabled,
+  });
+}
+
+export function usePartnerEventQueue(enabled = true) {
+  return useQuery<PartnerCalendarEvent[], Error>({
+    queryKey: ["partner-events-queue"],
+    queryFn: () => fetchJson<PartnerCalendarEvent[]>("api/admin/partner-events"),
+    enabled,
   });
 }
 

@@ -237,16 +237,23 @@ export function SignInPage() {
         <div className="signin-intro">
           <p className="eyebrow">For trusted editors</p>
           <h1>Moderator sign-in</h1>
-          <p className="lead">Access is reserved for people who review reference content and partner event submissions.</p>
+          <p className="lead">
+            Sign in with the email address subscribed to the Free Tax Prep Roundtable Groups.io
+            group. Moderator and owner roles are verified server-side.
+          </p>
         </div>
         <section className="signin-info-card">
           <div className="signin-info-mark" aria-hidden="true">FT</div>
           <div>
-            <h2>Sign-in is not available yet</h2>
-            <p>Moderator authentication is not configured. Until it is, the moderator desk shows a read-only view of live records and event review actions remain unavailable.</p>
+            <h2>Verify your Groups.io moderator role</h2>
+            <p>
+              Once signed in, verified Groups.io moderators and owners can approve or reject partner
+              event submissions. The read-only reference desk remains available below.
+            </p>
             <div className="btn-row">
-              <Link className="btn" href="/admin/">Open the read-only desk</Link>
-              <Link className="btn btn-outline" href="/calendar/">Return to the public calendar</Link>
+              <Link className="btn" href="/sign-in">Sign in with Clerk</Link>
+              <Link className="btn btn-outline" href="/admin/events/">Open event review queue</Link>
+              <Link className="btn btn-outline" href="/admin/">Open the read-only desk</Link>
             </div>
           </div>
         </section>

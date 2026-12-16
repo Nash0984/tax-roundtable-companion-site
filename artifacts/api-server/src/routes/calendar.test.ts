@@ -1,0 +1,310 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import express from "express";
+import type { AddressInfo } from "node:net";
+import { createCalendarRouter } from "./calendar";
+import { extractEmailDomain, type PartnerAuthDeps } from "../lib/partner-auth";
+
+type MockPoolQuery = (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount: number }>;
+
+async function withServer(
+  query: MockPoolQuery,
+  authDeps: PartnerAuthDeps | undefined,
+  run: (baseUrl: string) => Promise<void>,
+) {
+  const app = express();
+  app.use(express.json());
+  app.use(
+    "/api",
+    createCalendarRouter({
+      getPool: () => ({ query }) as never,
+      authDeps,
+    }),
+  );
+
+  const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
+    const s = app.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  const port = (server.address() as AddressInfo).port;
+  try {
+    await run(`http://127.0.0.1:${port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+  }
+}
+
+describe("extractEmailDomain", () => {
+  it("normalizes valid domains and rejects invalid emails", () => {
+    assert.equal(extractEmailDomain("Partner@CodeForAmerica.ORG"), "codeforamerica.org");
+    assert.equal(extractEmailDomain("not-an-email"), null);
+    assert.equal(extractEmailDomain("bad@localhost"), null);
+  });
+});
+
+describe("calendar and partner event routes", () => {
+  it("GET /api/calendar returns only approved events and never leaks submitter IDs", async () => {
+    const query: MockPoolQuery = async (sql) => {
+      if (sql.includes("FROM tax_seasons")) {
+        return {
+          rowCount: 1,
+          rows: [
+            {
+              tax_year: 2026,
+              filing_season_year: 2027,
+              is_active: true,
+              season_opens_on: "2027-01-25",
+              filing_deadline_on: "2027-04-15",
+              annual_review_on: "2026-11-01",
+              notes: "Standard filing season.",
+            },
+          ],
+        };
+      }
+      if (sql.includes("FROM partner_events")) {
+        assert.match(sql, /WHERE status = 'approved'/);
+        return {
+          rowCount: 1,
+          rows: [
+            {
+              id: "11111111-1111-4111-8111-111111111111",
+              title: "National EITC Policy Briefing",
+              organization_name: "Code for America",
+              organization_domain: "codeforamerica.org",
+              description: "A national partner briefing on filing-season EITC policy changes.",
+              starts_at: "2027-02-10T18:00:00.000Z",
+              ends_at: "2027-02-10T19:00:00.000Z",
+              time_zone: "America/New_York",
+              event_format: "online",
+              location: "",
+              event_url: "https://codeforamerica.org/events/eitc-briefing",
+              status: "approved",
+              submitter_user_id: "user_secret_123",
+              created_at: "2027-01-05T12:00:00.000Z",
+              reviewed_at: "2027-01-06T12:00:00.000Z",
+            },
+          ],
+        };
+      }
+      if (sql.includes("FROM site_links")) {
+        return {
+          rowCount: 1,
+          rows: [{ url: "https://freetaxassistance.for.irs.gov/s/sitelocator" }],
+        };
+      }
+      return { rowCount: 0, rows: [] };
+    };
+
+    await withServer(query, { getUserId: () => null }, async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/api/calendar`);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as {
+        taxSeasons: unknown[];
+        partnerEvents: Record<string, unknown>[];
+        locatorUrl: string;
+      };
+      assert.equal(body.taxSeasons.length, 1);
+      assert.equal(body.partnerEvents.length, 1);
+      assert.equal(body.partnerEvents[0].status, "approved");
+      assert.equal("submitter_user_id" in body.partnerEvents[0], false);
+      assert.equal("submitterUserId" in body.partnerEvents[0], false);
+      assert.equal(body.locatorUrl, "https://freetaxassistance.for.irs.gov/s/sitelocator");
+    });
+  });
+
+  it("POST /api/partner-events rejects unauthenticated and non-member requests", async () => {
+    const query: MockPoolQuery = async () => ({ rowCount: 0, rows: [] });
+
+    await withServer(query, { getUserId: () => null }, async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/api/partner-events`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      assert.equal(res.status, 401);
+    });
+
+    await withServer(
+      query,
+      {
+        getUserId: () => "user_nonmember",
+        getVerifiedEmails: async () => ["guest@example.org"],
+        hasGroupsIoConfig: () => true,
+        lookupGroupsIoRole: async () => null,
+        lookupModeratorRole: async () => null,
+      },
+      async (baseUrl) => {
+        const res = await fetch(`${baseUrl}/api/partner-events`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        assert.equal(res.status, 403);
+      },
+    );
+  });
+
+  it("POST /api/partner-events blocks PII and inserts pending event with server-derived domain", async () => {
+    let insertedParams: unknown[] | undefined;
+    const query: MockPoolQuery = async (sql, params) => {
+      if (sql.includes("INSERT INTO partner_events")) {
+        insertedParams = params;
+        return {
+          rowCount: 1,
+          rows: [
+            {
+              id: "22222222-2222-4222-8222-222222222222",
+              title: params?.[0],
+              organization_name: params?.[1],
+              organization_domain: params?.[2],
+              description: params?.[3],
+              starts_at: params?.[4],
+              ends_at: params?.[5],
+              time_zone: params?.[6],
+              event_format: params?.[7],
+              location: params?.[8],
+              event_url: params?.[9],
+              status: "pending",
+              review_reason: "",
+              created_at: "2027-01-10T12:00:00.000Z",
+              reviewed_at: null,
+            },
+          ],
+        };
+      }
+      return { rowCount: 0, rows: [] };
+    };
+
+    await withServer(
+      query,
+      {
+        getUserId: () => "user_member_1",
+        getVerifiedEmails: async () => ["analyst@brookings.edu"],
+        hasGroupsIoConfig: () => true,
+        lookupGroupsIoRole: async () => "member",
+        lookupModeratorRole: async () => null,
+      },
+      async (baseUrl) => {
+        const piiRes = await fetch(`${baseUrl}/api/partner-events`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: "Partner Tax Briefing",
+            organizationName: "Brookings Institution",
+            description: "Contact person@brookings.edu for slides on 2026 credit changes.",
+            startsAt: "2027-03-01T15:00:00.000Z",
+            endsAt: "2027-03-01T16:00:00.000Z",
+            timeZone: "America/New_York",
+            format: "online",
+            location: "",
+            eventUrl: "https://www.brookings.edu/events/tax-briefing",
+          }),
+        });
+        assert.equal(piiRes.status, 400);
+        const piiBody = (await piiRes.json()) as { code: string };
+        assert.equal(piiBody.code, "PII_BLOCKED");
+
+        const okRes = await fetch(`${baseUrl}/api/partner-events`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: "Partner Tax Policy Briefing",
+            organizationName: "Brookings Institution",
+            description: "Research briefing covering refundable tax credit trends for VITA partners.",
+            startsAt: "2027-03-01T15:00:00.000Z",
+            endsAt: "2027-03-01T16:00:00.000Z",
+            timeZone: "America/New_York",
+            format: "online",
+            location: "",
+            eventUrl: "https://www.brookings.edu/events/tax-briefing",
+          }),
+        });
+        assert.equal(okRes.status, 201);
+        const created = (await okRes.json()) as { status: string; organizationDomain: string };
+        assert.equal(created.status, "pending");
+        assert.equal(created.organizationDomain, "brookings.edu");
+        assert.equal(insertedParams?.[2], "brookings.edu");
+        assert.equal(insertedParams?.[10], "user_member_1");
+      },
+    );
+  });
+
+  it("Admin review rejects non-moderators, requires rejection reason, and approves pending events", async () => {
+    const eventId = "33333333-3333-4333-8333-333333333333";
+    const query: MockPoolQuery = async (sql, params) => {
+      if (sql.includes("UPDATE partner_events")) {
+        return {
+          rowCount: 1,
+          rows: [
+            {
+              id: eventId,
+              title: "National VITA Learning Session",
+              organization_name: "Code for America",
+              organization_domain: "codeforamerica.org",
+              description: "Partner training session covering IRS software updates.",
+              starts_at: "2027-03-10T15:00:00.000Z",
+              ends_at: "2027-03-10T16:00:00.000Z",
+              time_zone: "America/New_York",
+              event_format: "online",
+              location: "",
+              event_url: "https://codeforamerica.org/events/vita-session",
+              status: params?.[1],
+              review_reason: params?.[3],
+              created_at: "2027-01-12T12:00:00.000Z",
+              reviewed_at: "2027-01-13T12:00:00.000Z",
+            },
+          ],
+        };
+      }
+      return { rowCount: 0, rows: [] };
+    };
+
+    await withServer(
+      query,
+      {
+        getUserId: () => "user_member_only",
+        getVerifiedEmails: async () => ["member@codeforamerica.org"],
+        hasGroupsIoConfig: () => true,
+        lookupGroupsIoRole: async () => "member",
+        lookupModeratorRole: async () => null,
+      },
+      async (baseUrl) => {
+        const res = await fetch(`${baseUrl}/api/admin/partner-events/${eventId}/review`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ decision: "approve", reason: "" }),
+        });
+        assert.equal(res.status, 403);
+      },
+    );
+
+    await withServer(
+      query,
+      {
+        getUserId: () => "user_mod_1",
+        getVerifiedEmails: async () => ["mod@codeforamerica.org"],
+        hasGroupsIoConfig: () => true,
+        lookupGroupsIoRole: async () => "moderator",
+        lookupModeratorRole: async () => null,
+      },
+      async (baseUrl) => {
+        const missingReason = await fetch(`${baseUrl}/api/admin/partner-events/${eventId}/review`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ decision: "reject", reason: "" }),
+        });
+        assert.equal(missingReason.status, 400);
+
+        const approved = await fetch(`${baseUrl}/api/admin/partner-events/${eventId}/review`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ decision: "approve", reason: "" }),
+        });
+        assert.equal(approved.status, 200);
+        const body = (await approved.json()) as { status: string };
+        assert.equal(body.status, "approved");
+      },
+    );
+  });
+});

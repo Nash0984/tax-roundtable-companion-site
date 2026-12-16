@@ -1,16 +1,19 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { Show, useClerk } from "@clerk/react";
 import { Link } from "wouter";
 import {
   ArrowUpRight,
   CalendarDays,
   Check,
   Clock3,
+  LogOut,
   MapPin,
   Monitor,
   RefreshCw,
   ShieldCheck,
   UsersRound,
 } from "lucide-react";
+import { basePath } from "@/App";
 import {
   Breadcrumbs,
   External,
@@ -26,25 +29,11 @@ import {
   usePartnerEventQueue,
   reviewPartnerEvent,
   submitPartnerEvent,
+  type PartnerCalendarEvent,
   type TaxSeasonRecord,
 } from "@/lib/site-data";
 
-type PartnerEvent = {
-  id: string;
-  title: string;
-  organizationName: string;
-  organizationDomain: string;
-  description: string;
-  startsAt: string;
-  endsAt: string;
-  timeZone: string;
-  format: "online" | "in_person" | "hybrid";
-  location: string | null;
-  eventUrl: string;
-  status: "pending" | "approved" | "rejected";
-  createdAt: string;
-  reviewedAt: string | null;
-};
+type PartnerEvent = PartnerCalendarEvent;
 
 function formatDateTime(iso: string, timeZone: string) {
   const date = new Date(iso);
@@ -78,22 +67,60 @@ function formatEventDatePart(iso: string, timeZone: string, part: "month" | "day
 function localDateTimeToIso(value: string, timeZone: string) {
   const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
   if (!match) throw new Error("Enter a valid event date and time.");
-  const [, year, month, day, hour, minute] = match;
-  const wanted = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute));
+  const [, rawYear, rawMonth, rawDay, rawHour, rawMinute] = match;
+  const year = Number(rawYear);
+  const month = Number(rawMonth);
+  const day = Number(rawDay);
+  const hour = Number(rawHour);
+  const minute = Number(rawMinute);
+
+  const checkDate = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  if (
+    checkDate.getUTCFullYear() !== year ||
+    checkDate.getUTCMonth() !== month - 1 ||
+    checkDate.getUTCDate() !== day ||
+    checkDate.getUTCHours() !== hour ||
+    checkDate.getUTCMinutes() !== minute
+  ) {
+    throw new Error("Enter a real calendar date and time.");
+  }
+
+  const wanted = checkDate.getTime();
   let candidate = wanted;
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).formatToParts(new Date(candidate));
+    const parts = formatter.formatToParts(new Date(candidate));
     const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-    const represented = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), Number(values.hour), Number(values.minute));
+    const represented = Date.UTC(
+      Number(values.year),
+      Number(values.month) - 1,
+      Number(values.day),
+      Number(values.hour),
+      Number(values.minute),
+    );
     candidate += wanted - represented;
+  }
+
+  const finalParts = formatter.formatToParts(new Date(candidate));
+  const finalValues = Object.fromEntries(finalParts.map((part) => [part.type, part.value]));
+  if (
+    Number(finalValues.year) !== year ||
+    Number(finalValues.month) !== month ||
+    Number(finalValues.day) !== day ||
+    Number(finalValues.hour) !== hour ||
+    Number(finalValues.minute) !== minute
+  ) {
+    throw new Error(
+      `That local time does not exist in ${timeZone} (for example, during a daylight saving transition).`,
+    );
   }
   return new Date(candidate).toISOString();
 }
@@ -235,21 +262,18 @@ const EMPTY_FORM = {
 };
 
 export function CalendarSubmitPage() {
+  const { signOut } = useClerk();
   const access = usePartnerAccess();
-  const mine = useMyPartnerEvents();
+  const verified = Boolean(access.data?.verifiedMember);
+  const role = access.data?.role;
+  const mine = useMyPartnerEvents(verified);
   const [form, setForm] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ kind: "success" | "error"; text: string } | null>(null);
-  const verified = Boolean(access.data?.verifiedMember);
-  const role = access.data?.role;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!verified || busy) return;
-    if (new Date(form.endsAt) <= new Date(form.startsAt)) {
-      setStatus({ kind: "error", text: "The end time must be later than the start time." });
-      return;
-    }
     try {
       new Intl.DateTimeFormat("en-US", { timeZone: form.timeZone }).format();
     } catch {
@@ -261,21 +285,40 @@ export function CalendarSubmitPage() {
       setStatus({ kind: "error", text: "Enter a valid HTTPS event details link." });
       return;
     }
+    let startsAtIso: string;
+    let endsAtIso: string;
+    try {
+      startsAtIso = localDateTimeToIso(form.startsAt, form.timeZone);
+      endsAtIso = localDateTimeToIso(form.endsAt, form.timeZone);
+    } catch (err) {
+      setStatus({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Enter a valid event date and time.",
+      });
+      return;
+    }
+    if (new Date(endsAtIso) <= new Date(startsAtIso)) {
+      setStatus({ kind: "error", text: "The end time must be later than the start time." });
+      return;
+    }
     setBusy(true);
     setStatus(null);
     try {
       await submitPartnerEvent({
         ...form,
-        startsAt: localDateTimeToIso(form.startsAt, form.timeZone),
-        endsAt: localDateTimeToIso(form.endsAt, form.timeZone),
+        startsAt: startsAtIso,
+        endsAt: endsAtIso,
         location: form.location.trim(),
         eventUrl: url,
       });
       setForm(EMPTY_FORM);
-      setStatus({ kind: "success", text: "Your event was submitted for review. It will not appear publicly unless a moderator approves it." });
+      setStatus({
+        kind: "success",
+        text: "Your event was submitted for review. It will not appear publicly unless a moderator approves it.",
+      });
       await mine.refetch();
     } catch (err) {
-      setStatus({ kind: "error", text: err instanceof RangeError || (err instanceof Error && err.message.startsWith("Enter a valid")) ? (err as Error).message : formatApiError(err, "moderator").message });
+      setStatus({ kind: "error", text: formatApiError(err, "moderator").message });
     } finally {
       setBusy(false);
     }
@@ -296,14 +339,33 @@ export function CalendarSubmitPage() {
         ) : !verified ? (
           <section className="access-panel" aria-labelledby="access-title">
             <div className="access-icon"><ShieldCheck size={24} aria-hidden="true" /></div>
-            <div><p className="eyebrow">Member verification required</p><h2 id="access-title">Sign in with your partner account</h2><p>{access.data?.message || "Event submissions are available to verified members of participating partner groups."}</p><p>After signing in, your Groups.io membership must be verified before the submission form is available.</p><Link className="btn" href="/sign-in/">Continue to sign in</Link></div>
+            <div>
+              <p className="eyebrow">Member verification required</p>
+              <h2 id="access-title">Sign in with your partner account</h2>
+              <p>{access.data?.message || "Event submissions are available to verified members of participating partner groups."}</p>
+              <p>After signing in, your Groups.io membership must be verified before the submission form is available.</p>
+              <div className="btn-row">
+                <Show when="signed-out">
+                  <Link className="btn" href="/sign-in">Continue to sign in</Link>
+                </Show>
+                <Show when="signed-in">
+                  <button
+                    className="btn btn-outline"
+                    type="button"
+                    onClick={() => void signOut({ redirectUrl: `${basePath}/sign-in` })}
+                  >
+                    <LogOut size={16} aria-hidden="true" /> Switch account
+                  </button>
+                </Show>
+              </div>
+            </div>
           </section>
         ) : (
           <div className="submission-layout">
             <form className="event-form" onSubmit={(event) => void submit(event)}>
               <div className="form-intro"><span className="form-step">01</span><div><h2>Event details</h2><p>Keep the listing clear enough for a volunteer to decide if it is relevant.</p></div></div>
               <div className="field"><label className="label" htmlFor="event-title">Event title</label><input className="input" id="event-title" required maxLength={140} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
-              <div className="field"><label className="label" htmlFor="event-org">Partner organization</label><input className="input" id="event-org" required maxLength={120} value={form.organizationName} onChange={(e) => setForm({ ...form, organizationName: e.target.value })} /><p className="hint">Your verified organization domain will be attached to the submission.</p></div>
+              <div className="field"><label className="label" htmlFor="event-org">Partner organization</label><input className="input" id="event-org" required maxLength={120} value={form.organizationName} onChange={(e) => setForm({ ...form, organizationName: e.target.value })} /><p className="hint">Verified domain: <span className="mono">{access.data?.organizationDomain}</span></p></div>
               <div className="field"><label className="label" htmlFor="event-description">What will participants learn?</label><textarea className="input" id="event-description" required maxLength={1200} rows={4} aria-describedby="event-description-hint" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /><p className="hint" id="event-description-hint">This text becomes public if approved. Do not include taxpayer details or private attendee information.</p></div>
               <fieldset className="field format-field"><legend className="label">Event format</legend><div className="format-options">
                 {(["online", "in_person", "hybrid"] as const).map((item) => <label key={item} className={`format-choice${form.format === item ? " selected" : ""}`}><input type="radio" name="format" value={item} checked={form.format === item} onChange={() => setForm({ ...form, format: item })} /><span>{item === "online" ? <Monitor size={17} aria-hidden="true" /> : item === "in_person" ? <MapPin size={17} aria-hidden="true" /> : <UsersRound size={17} aria-hidden="true" />}{formatLabel(item)}</span></label>)}
@@ -317,9 +379,20 @@ export function CalendarSubmitPage() {
               <div className="form-submit-row"><p>By submitting, you confirm these details are accurate and suitable for a public listing.</p><button className="btn" type="submit" disabled={busy}>{busy ? "Submitting…" : "Send for review"}</button></div>
             </form>
             <aside className="submission-aside">
-              <div className="review-note"><ShieldCheck size={20} aria-hidden="true" /><h3>Review before publishing</h3><p>A moderator checks every submission. Pending and rejected listings are never shown on the public calendar.</p></div>
+              <div className="review-note">
+                <ShieldCheck size={20} aria-hidden="true" />
+                <h3>Review before publishing</h3>
+                <p>A moderator checks every submission. Pending and rejected listings are never shown on the public calendar.</p>
+                <button
+                  className="linkbtn small"
+                  type="button"
+                  onClick={() => void signOut({ redirectUrl: basePath || "/" })}
+                >
+                  Sign out
+                </button>
+              </div>
               <div className="my-events"><div className="head-row"><h2>Your submissions</h2><span className="small muted">{role ? `Access: ${role}` : ""}</span></div>
-                {mine.isLoading ? <p className="muted">Loading your submissions…</p> : mine.error ? <div className="inline-error" role="alert">Your submission history could not load. <button className="linkbtn" type="button" onClick={() => void mine.refetch()}>Retry</button></div> : mine.data?.length ? <ul className="submission-list">{mine.data.map((item: PartnerEvent) => <li key={item.id}><strong>{item.title}</strong><span className={`submission-status status-${item.status}`}>{item.status}</span><span className="small muted">{formatDate(item.createdAt)}</span>{item.status === "rejected" && <p className="small muted">This listing was not approved. Review the submission details before submitting an updated event.</p>}</li>)}</ul> : <div className="mini-empty">You have not submitted an event yet.</div>}
+                {mine.isLoading ? <p className="muted">Loading your submissions…</p> : mine.error ? <div className="inline-error" role="alert">Your submission history could not load. <button className="linkbtn" type="button" onClick={() => void mine.refetch()}>Retry</button></div> : mine.data?.length ? <ul className="submission-list">{mine.data.map((item: PartnerEvent) => <li key={item.id}><strong>{item.title}</strong><span className={`submission-status status-${item.status}`}>{item.status}</span><span className="small muted">{formatDate(item.createdAt)}</span>{item.status === "rejected" && <p className="small muted">{item.reviewReason ? `Moderator note: ${item.reviewReason}` : "This listing was not approved. Review the submission details before submitting an updated event."}</p>}</li>)}</ul> : <div className="mini-empty">You have not submitted an event yet.</div>}
               </div>
             </aside>
           </div>
@@ -330,20 +403,29 @@ export function CalendarSubmitPage() {
 }
 
 export function AdminEventsPage() {
+  const { signOut } = useClerk();
   const access = usePartnerAccess();
-  const queue = usePartnerEventQueue();
+  const canReview = Boolean(
+    access.data?.verifiedMember && ["moderator", "admin"].includes(access.data?.role || ""),
+  );
+  const queue = usePartnerEventQueue(canReview);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejectError, setRejectError] = useState("");
   const [notice, setNotice] = useState("");
-  const canReview = Boolean(access.data?.verifiedMember && ["moderator", "admin"].includes(access.data?.role || ""));
 
-  async function decide(event: PartnerEvent, decision: "approve" | "reject") {
-    const reason = decision === "reject" ? window.prompt("Give a short reason for the submitter. This is not shown publicly.") : "";
-    if (decision === "reject" && reason === null) return;
+  async function approve(event: PartnerEvent) {
     setBusyId(event.id);
     setNotice("");
     try {
-      await reviewPartnerEvent(event.id, { decision, reason: reason || "" });
-      setNotice(`“${event.title}” was ${decision === "approve" ? "approved" : "rejected"}.`);
+      await reviewPartnerEvent(event.id, { decision: "approve", reason: "" });
+      setNotice(`“${event.title}” was approved and is now live on the public calendar.`);
+      if (rejectingId === event.id) {
+        setRejectingId(null);
+        setRejectReason("");
+        setRejectError("");
+      }
       await queue.refetch();
     } catch (err) {
       setNotice(formatApiError(err, "moderator").message);
@@ -352,27 +434,146 @@ export function AdminEventsPage() {
     }
   }
 
+  async function confirmReject(event: PartnerEvent, formEvent: FormEvent<HTMLFormElement>) {
+    formEvent.preventDefault();
+    const trimmed = rejectReason.trim();
+    if (trimmed.length < 5) {
+      setRejectError("Enter a brief reason (at least 5 characters) for the submitter.");
+      return;
+    }
+    setBusyId(event.id);
+    setRejectError("");
+    setNotice("");
+    try {
+      await reviewPartnerEvent(event.id, { decision: "reject", reason: trimmed });
+      setNotice(`“${event.title}” was rejected.`);
+      setRejectingId(null);
+      setRejectReason("");
+      await queue.refetch();
+    } catch (err) {
+      setRejectError(formatApiError(err, "moderator").message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const pendingEvents = (queue.data ?? []).filter((item: PartnerEvent) => item.status === "pending");
+
   return (
     <SiteShell>
       <div className="wrap page event-admin-page">
         <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Moderator desk", href: "/admin/" }, { label: "Partner event review" }]} />
-        <div className="head-row admin-events-heading"><div><p className="eyebrow">Moderator workspace</p><h1>Partner event review</h1></div><Link href="/calendar/">View public calendar</Link></div>
+        <div className="head-row admin-events-heading">
+          <div><p className="eyebrow">Moderator workspace</p><h1>Partner event review</h1></div>
+          <div className="btn-row">
+            <Link href="/calendar/">View public calendar</Link>
+            <Show when="signed-in">
+              <button
+                className="linkbtn"
+                type="button"
+                onClick={() => void signOut({ redirectUrl: basePath || "/" })}
+              >
+                Sign out
+              </button>
+            </Show>
+          </div>
+        </div>
         <p className="lead">Check relevance and completeness before a partner event is published. Only approved partner events appear publicly.</p>
         {access.isLoading ? <div className="form-skeleton" role="status" aria-label="Checking moderator access"><span /><span /></div>
           : access.error ? <div className="alert alert-warn" role="alert"><strong>Moderator access could not be checked.</strong> <button className="linkbtn" type="button" onClick={() => void access.refetch()}>Retry</button></div>
-          : !canReview ? <section className="access-panel unauthorized-panel"><div className="access-icon"><ShieldCheck size={24} aria-hidden="true" /></div><div><p className="eyebrow">Restricted queue</p><h2>Moderator access required</h2><p>{access.data?.message || "This review queue is available only to verified partner moderators and administrators."}</p><Link href="/admin/sign-in/" className="btn btn-outline">Moderator sign-in information</Link></div></section>
+          : !canReview ? (
+            <section className="access-panel unauthorized-panel">
+              <div className="access-icon"><ShieldCheck size={24} aria-hidden="true" /></div>
+              <div>
+                <p className="eyebrow">Restricted queue</p>
+                <h2>Moderator access required</h2>
+                <p>{access.data?.message || "This review queue is available only to verified partner moderators and administrators."}</p>
+                <div className="btn-row">
+                  <Link href="/sign-in" className="btn">Sign in as a moderator</Link>
+                  <Link href="/admin/sign-in/" className="btn btn-outline">Moderator sign-in information</Link>
+                </div>
+              </div>
+            </section>
+          )
           : queue.isLoading ? <div className="event-skeleton" role="status" aria-label="Loading pending event submissions"><span /><span /></div>
           : queue.error ? <div className="alert alert-warn" role="alert"><strong>Submissions could not be loaded.</strong> <button className="linkbtn" type="button" onClick={() => void queue.refetch()}>Retry</button></div>
           : <>
             {notice && <div className="alert alert-info" role="status" aria-live="polite">{notice}</div>}
-            <div className="queue-count"><span className="queue-count-num">{(queue.data ?? []).filter((item: PartnerEvent) => item.status === "pending").length}</span><span>awaiting review</span></div>
-            {(queue.data ?? []).filter((item: PartnerEvent) => item.status === "pending").length ? <div className="review-queue">
-              {(queue.data ?? []).filter((item: PartnerEvent) => item.status === "pending").map((event: PartnerEvent) => <article className="review-card" key={event.id}>
-                <div className="review-card-top"><span className="submission-status status-pending">Pending review</span><span className="small muted">Submitted {formatDate(event.createdAt)}</span></div>
-                <h2>{event.title}</h2><p className="calendar-org">{event.organizationName} · {event.organizationDomain}</p><p>{event.description}</p>
-                <dl className="review-facts"><div><dt>When</dt><dd>{formatDateTime(event.startsAt, event.timeZone)} – {formatDateTime(event.endsAt, event.timeZone)}</dd></div><div><dt>Format</dt><dd>{formatLabel(event.format)}{event.location ? ` · ${event.location}` : ""}</dd></div><div><dt>Public details</dt><dd>{safeHttpsHref(event.eventUrl) ? <External href={safeHttpsHref(event.eventUrl)}>{event.eventUrl}</External> : "No valid HTTPS event link"}</dd></div></dl>
-                <div className="review-actions"><button className="btn" type="button" disabled={busyId === event.id} onClick={() => void decide(event, "approve")}><Check size={17} aria-hidden="true" /> Approve event</button><button className="btn btn-danger-outline" type="button" disabled={busyId === event.id} onClick={() => void decide(event, "reject")}>{busyId === event.id ? "Saving…" : "Reject"}</button></div>
-              </article>)}
+            <div className="queue-count"><span className="queue-count-num">{pendingEvents.length}</span><span>awaiting review</span></div>
+            {pendingEvents.length ? <div className="review-queue">
+              {pendingEvents.map((event: PartnerEvent) => (
+                <article className="review-card" key={event.id}>
+                  <div className="review-card-top"><span className="submission-status status-pending">Pending review</span><span className="small muted">Submitted {formatDate(event.createdAt)}</span></div>
+                  <h2>{event.title}</h2><p className="calendar-org">{event.organizationName} · {event.organizationDomain}</p><p>{event.description}</p>
+                  <dl className="review-facts">
+                    <div><dt>When</dt><dd>{formatDateTime(event.startsAt, event.timeZone)} – {formatDateTime(event.endsAt, event.timeZone)}</dd></div>
+                    <div><dt>Format</dt><dd>{formatLabel(event.format)}{event.location ? ` · ${event.location}` : ""}</dd></div>
+                    <div><dt>Public details</dt><dd>{safeHttpsHref(event.eventUrl) ? <External href={safeHttpsHref(event.eventUrl)}>{event.eventUrl}</External> : "No valid HTTPS event link"}</dd></div>
+                  </dl>
+                  <div className="review-actions">
+                    <button className="btn" type="button" disabled={busyId === event.id} onClick={() => void approve(event)}>
+                      <Check size={17} aria-hidden="true" /> {busyId === event.id ? "Saving…" : "Approve event"}
+                    </button>
+                    {rejectingId !== event.id && (
+                      <button
+                        className="btn btn-danger-outline"
+                        type="button"
+                        disabled={busyId === event.id}
+                        onClick={() => {
+                          setRejectingId(event.id);
+                          setRejectReason("");
+                          setRejectError("");
+                        }}
+                      >
+                        Reject
+                      </button>
+                    )}
+                  </div>
+                  {rejectingId === event.id && (
+                    <form
+                      className="reject-inline-form"
+                      onSubmit={(formEvent) => void confirmReject(event, formEvent)}
+                    >
+                      <label className="label" htmlFor={`reject-reason-${event.id}`}>
+                        Reason for submitter (not shown publicly)
+                      </label>
+                      <textarea
+                        id={`reject-reason-${event.id}`}
+                        className="input"
+                        rows={3}
+                        required
+                        maxLength={1000}
+                        value={rejectReason}
+                        onChange={(e) => setRejectReason(e.target.value)}
+                        placeholder="Explain what needs to change or why this event is outside calendar scope."
+                        autoFocus
+                      />
+                      {rejectError && (
+                        <p className="hint" role="alert">
+                          {rejectError}
+                        </p>
+                      )}
+                      <div className="btn-row">
+                        <button className="btn btn-danger-outline" type="submit" disabled={busyId === event.id}>
+                          {busyId === event.id ? "Saving…" : "Confirm rejection"}
+                        </button>
+                        <button
+                          className="btn btn-outline"
+                          type="button"
+                          disabled={busyId === event.id}
+                          onClick={() => {
+                            setRejectingId(null);
+                            setRejectReason("");
+                            setRejectError("");
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </article>
+              ))}
             </div> : <div className="empty-panel"><Check size={23} aria-hidden="true" /><h2>The review queue is clear</h2><p>New partner submissions will appear here when they are ready for moderation.</p></div>}
           </>}
       </div>

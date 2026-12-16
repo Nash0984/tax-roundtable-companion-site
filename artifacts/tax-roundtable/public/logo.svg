@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Free Tax Prep Roundtable">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#1F3440" />
+  <rect x="6" y="6" width="52" height="52" rx="10" fill="none" stroke="#23746D" stroke-width="2" />
+  <text x="32" y="40" text-anchor="middle" font-family="Newsreader, Georgia, serif" font-size="26" font-weight="600" letter-spacing="-0.5" fill="#FDFBF7">FT</text>
+</svg>

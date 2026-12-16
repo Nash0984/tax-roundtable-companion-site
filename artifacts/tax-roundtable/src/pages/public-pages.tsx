@@ -110,6 +110,8 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
   const tasks = data.prompts.filter((p) => p.placement === "home_task");
   const groupsIoUrl = safeHttpsHref(data.settings.groups_io_url || "");
   const groupsIoLabel = data.settings.groups_io_label || "Ask other volunteers on Groups.io";
+  const locatorLink = data.links.find((item) => item.id === "irs-vita-tce-site-locator");
+  const locatorHref = locatorLink ? safeHttpsHref(locatorLink.url) : "";
 
   return (
     <SiteShell section="home">
@@ -158,7 +160,7 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
         </div>
         <div className="quick-ref-links">
           <Link className="btn btn-outline" href="/calendar/">Open the tax-season calendar <ChevronRight size={17} aria-hidden="true" /></Link>
-          <External href="https://www.irs.gov/individuals/free-tax-return-preparation-for-qualifying-taxpayers">Find an IRS VITA or TCE location</External>
+          {locatorHref && <External href={locatorHref}>{locatorLink?.title || "IRS VITA/TCE site locator"}</External>}
         </div>
       </section>
       <section className="wrap section">
