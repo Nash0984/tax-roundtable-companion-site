@@ -105,7 +105,7 @@ export interface SharedFile {
 export interface SiteLink {
   id: string;
   title: string;
-  kind: "starter-link" | "tool";
+  kind: "starter-link" | "tool" | "training";
   url: string; // "" when no link has been added yet
   description: string;
 }

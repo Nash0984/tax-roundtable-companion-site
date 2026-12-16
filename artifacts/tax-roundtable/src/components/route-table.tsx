@@ -6,6 +6,7 @@ import { Breadcrumbs, SiteShell } from "@/components/content-ui";
 import { AssistantPage } from "@/pages/assistant-page";
 import { AdminPage, SignInPage } from "@/pages/admin-pages";
 import { AdminEventsPage, CalendarPage, CalendarSubmitPage } from "@/pages/calendar-pages";
+import { TrainingPage } from "@/pages/training-page";
 import {
   ErrataPage,
   FilesPage,
@@ -72,7 +73,9 @@ export function RouteTable() {
               ? "Pub corrections"
               : location.startsWith("/files")
                 ? "Forms & desk aids"
-                : location.startsWith("/assistant")
+                : location.startsWith("/training")
+                  ? "Training & certification"
+                  : location.startsWith("/assistant")
                   ? "Ask the guides"
                   : location.startsWith("/calendar/submit")
                     ? "Submit a partner event"
@@ -104,6 +107,7 @@ export function RouteTable() {
       <Route path="/search/" component={SiteSearchPage} />
       <Route path="/errata/" component={ErrataPage} />
       <Route path="/files/" component={FilesPage} />
+      <Route path="/training/" component={TrainingPage} />
       <Route path="/assistant/" component={AssistantPage} />
       <Route path="/calendar/" component={CalendarPage} />
       <Route path="/calendar/submit/" component={CalendarSubmitPage} />
