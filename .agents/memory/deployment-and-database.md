@@ -3,9 +3,10 @@ name: Deployment and database targets
 description: Production hosting on Railway and live PostgreSQL database on Neon for Free Tax Prep Roundtable.
 ---
 
-- Use the user's Neon PostgreSQL database (`tax-roundtable-site`, `neondb`) via the `NEON_DATABASE_URL` secret; never use Replit's built-in `DATABASE_URL`.
+- Use the user's Neon PostgreSQL project (`tax-roundtable-site`, `neondb`) via the `NEON_DATABASE_URL` secret; never use Replit's built-in `DATABASE_URL`.
+- Neon branches are separated by environment: Replit development connects to the `development` branch, and Railway production connects to the dedicated `production` branch.
 - Production deploys to Railway (project `free-tax-prep-roundtable`, service `tax-roundtable`, public domain `https://tax-roundtable-production.up.railway.app`) directly from the `main` branch of `Nash0984/tax-roundtable-companion-site`.
 
-**Why:** The user standardized on Neon for persistence and Railway for evergreen, vendor-neutral hosting, and switched Railway from `railway-live` to `main` on 2026-12-15 to avoid branch drift.
+**Why:** The user standardized on Neon for persistence and Railway for evergreen, vendor-neutral hosting, switched Railway from `railway-live` to `main` on 2026-12-15 to avoid branch drift, and separated Neon into `development` and `production` branches on 2026-12-16 so development work never mutates live production data.
 
-**How to apply:** When adding migrations, environment variables, or deploying updates, target Neon (`NEON_DATABASE_URL`) and the `main` branch on Railway. Keep `.migration-backup/` untouched as read-only reference.
+**How to apply:** Test and run new migrations against Replit's `development` Neon branch first, then apply verified migrations to the Neon `production` branch when releasing schema changes to Railway. Keep `.migration-backup/` untouched as read-only reference.
