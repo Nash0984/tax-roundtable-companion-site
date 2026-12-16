@@ -109,37 +109,37 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
         <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Ask the guides" }]} />
         <h1>Ask the guides</h1>
         <p className="lead">
-          Grounded tax and VITA reference answers backed by effective-dated tax parameters,
-          published guides, verified Pub corrections, and a provider-neutral LLM adapter. Questions
-          are not saved.
+          Ask about a tax rule, threshold, or VITA/TCE procedure. Answers are checked against current
+          guides, IRS sources, corrections, and tax-year data. Your questions are not saved.
         </p>
 
         <div
-          className={`alert ${status?.providerConfigured ? "alert-ok" : "alert-warn"}`}
+          className={`alert assistant-status${statusQuery.isLoading ? " assistant-status-loading" : ""} ${status?.providerConfigured ? "alert-ok" : "alert-warn"}`}
           data-testid="status-assistant-library"
+          role={statusQuery.isError ? "alert" : "status"}
+          aria-live="polite"
         >
           {status ? (
             <>
               <strong>
                 {status.providerConfigured
-                  ? `Provider active: ${status.provider} (${status.model}).`
-                  : "No LLM provider key configured yet."}
+                  ? "Grounded answers are available."
+                  : "Generated answers are not available yet."}
               </strong>{" "}
-              Checks {status.taxParametersCount} verified tax{" "}
+              This reference currently checks {status.taxParametersCount} verified tax{" "}
               {status.taxParametersCount === 1 ? "parameter" : "parameters"},{" "}
               {status.publishedGuidesCount} published{" "}
               {status.publishedGuidesCount === 1 ? "guide" : "guides"}, and{" "}
               {status.verifiedCorrectionsCount} verified{" "}
               {status.verifiedCorrectionsCount === 1 ? "correction" : "corrections"}
               {status.rulesApiConnected
-                ? " plus the connected shared rules API."
-                : ". Shared rules API is not connected in server config yet."}
+                ? " with the shared rules service."
+                : ". The shared rules service is not connected."}
               {!status.providerConfigured && (
                 <>
                   {" "}
-                  Until a server-side provider secret ({status.supportedProviders.join(", ")}) is
-                  configured, this page shows matched tax parameters and verified sources directly
-                  rather than fabricating a generated answer.
+                  Until answer generation is available, this page shows matching reference material
+                  directly rather than presenting an unsupported answer.
                 </>
               )}
             </>
@@ -149,11 +149,13 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
               return (
                 <>
                   <strong>{statusError.title}.</strong> {statusError.message}
+                  {" "}
+                  <button className="linkbtn" type="button" onClick={() => void statusQuery.refetch()}>Try again</button>
                 </>
               );
             })()
           ) : (
-            <>Checking live tax parameters, rules connection, and LLM provider status...</>
+            <>Checking the current reference library…</>
           )}
         </div>
 
@@ -162,7 +164,7 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
             {!history.length && (
               <div className="assistant-starters">
                 <p>
-                  Ask a question about a tax rule, threshold, or VITA site procedure. Every
+                  Ask a question about a tax rule, threshold, or VITA/TCE procedure. Every
                   generated answer is checked deterministically against retrieved tax parameters,
                   citations, figures, and quotations before it is shown.
                 </p>

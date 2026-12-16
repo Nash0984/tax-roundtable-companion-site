@@ -32,6 +32,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
     { label: "Pub corrections", href: "/errata/", id: "errata" },
     { label: "Forms & desk aids", href: "/files/", id: "files" },
     { label: "Ask the guides", href: "/assistant/", id: "assistant" },
+    { label: "Calendar", href: "/calendar/", id: "calendar" },
   ];
 
   return (

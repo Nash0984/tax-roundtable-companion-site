@@ -56,6 +56,10 @@ export function AdminPage() {
           Showing live records from Neon. Moderator write actions require authentication, which is
           not enabled yet.
         </div>
+        <Link className="admin-events-cta" href="/admin/events/">
+          <span><strong>Partner event submissions</strong><small>Open the approval queue for partner calendar events.</small></span>
+          <span aria-hidden="true">Review queue →</span>
+        </Link>
         <section className="card panel stack-gap">
           <h2>Queue summary</h2>
           <ul className="plain">
@@ -230,12 +234,22 @@ export function SignInPage() {
     <SiteShell>
       <div className="wrap page signin-box">
         <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Moderator sign-in" }]} />
-        <h1>Moderator sign-in</h1>
-        <div className="alert alert-info">
-          Moderator authentication is not configured yet. The{" "}
-          <Link href="/admin/">moderator desk</Link> currently displays a read-only view of live
-          Neon records.
+        <div className="signin-intro">
+          <p className="eyebrow">For trusted editors</p>
+          <h1>Moderator sign-in</h1>
+          <p className="lead">Access is reserved for people who review reference content and partner event submissions.</p>
         </div>
+        <section className="signin-info-card">
+          <div className="signin-info-mark" aria-hidden="true">FT</div>
+          <div>
+            <h2>Sign-in is not available yet</h2>
+            <p>Moderator authentication is not configured. Until it is, the moderator desk shows a read-only view of live records and event review actions remain unavailable.</p>
+            <div className="btn-row">
+              <Link className="btn" href="/admin/">Open the read-only desk</Link>
+              <Link className="btn btn-outline" href="/calendar/">Return to the public calendar</Link>
+            </div>
+          </div>
+        </section>
       </div>
     </SiteShell>
   );

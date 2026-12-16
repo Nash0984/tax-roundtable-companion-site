@@ -147,6 +147,20 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
           </ul>
         </div>
       </section>
+      <section className="wrap quick-reference-strip" aria-label="Calendar and free tax preparation">
+        <div className="quick-ref-copy">
+          <span className="quick-ref-icon"><CalendarDays size={20} aria-hidden="true" /></span>
+          <div>
+            <p className="eyebrow">Plan the season</p>
+            <h2>Keep the important dates in view.</h2>
+            <p>IRS filing dates and approved partner learning events, without local site schedules or shifts.</p>
+          </div>
+        </div>
+        <div className="quick-ref-links">
+          <Link className="btn btn-outline" href="/calendar/">Open the tax-season calendar <ChevronRight size={17} aria-hidden="true" /></Link>
+          <External href="https://www.irs.gov/individuals/free-tax-return-preparation-for-qualifying-taxpayers">Find an IRS VITA or TCE location</External>
+        </div>
+      </section>
       <section className="wrap section">
         <h2>Browse by topic</h2>
         <div className="grid grid-topics">
