@@ -84,3 +84,97 @@ export const AskAssistantResponse = zod.object({
 })
 
 
+/**
+ * Returns the authoritative site settings to a signed-in, verified moderator.
+ * @summary Get editable site settings
+ */
+export const getSiteSettingsResponseSiteTitleMin = 1;
+export const getSiteSettingsResponseSiteTitleMax = 120;
+
+export const getSiteSettingsResponseSiteTaglineMax = 240;
+
+export const getSiteSettingsResponsePeerBarTextMin = 1;
+export const getSiteSettingsResponsePeerBarTextMax = 1000;
+
+export const getSiteSettingsResponseFooterDisclaimerMin = 1;
+export const getSiteSettingsResponseFooterDisclaimerMax = 1000;
+
+export const getSiteSettingsResponseGroupsIoUrlMax = 2048;
+
+
+export const getSiteSettingsResponseGroupsIoUrlRegExp = new RegExp('^https:/');
+export const getSiteSettingsResponseGroupsIoLabelMax = 160;
+
+
+
+export const GetSiteSettingsResponse = zod.object({
+  "site_title": zod.string().min(getSiteSettingsResponseSiteTitleMin).max(getSiteSettingsResponseSiteTitleMax),
+  "site_tagline": zod.string().max(getSiteSettingsResponseSiteTaglineMax),
+  "peer_bar_text": zod.string().min(getSiteSettingsResponsePeerBarTextMin).max(getSiteSettingsResponsePeerBarTextMax),
+  "footer_disclaimer": zod.string().min(getSiteSettingsResponseFooterDisclaimerMin).max(getSiteSettingsResponseFooterDisclaimerMax),
+  "groups_io_url": zod.url().max(getSiteSettingsResponseGroupsIoUrlMax).regex(getSiteSettingsResponseGroupsIoUrlRegExp),
+  "groups_io_label": zod.string().max(getSiteSettingsResponseGroupsIoLabelMax)
+})
+
+
+/**
+ * Updates all authoritative site settings for a signed-in, verified moderator.
+ * @summary Update editable site settings
+ */
+export const updateSiteSettingsBodySiteTitleMin = 1;
+export const updateSiteSettingsBodySiteTitleMax = 120;
+
+export const updateSiteSettingsBodySiteTaglineMax = 240;
+
+export const updateSiteSettingsBodyPeerBarTextMin = 1;
+export const updateSiteSettingsBodyPeerBarTextMax = 1000;
+
+export const updateSiteSettingsBodyFooterDisclaimerMin = 1;
+export const updateSiteSettingsBodyFooterDisclaimerMax = 1000;
+
+export const updateSiteSettingsBodyGroupsIoUrlMax = 2048;
+
+
+export const updateSiteSettingsBodyGroupsIoUrlRegExp = new RegExp('^https:/');
+export const updateSiteSettingsBodyGroupsIoLabelMax = 160;
+
+
+
+export const UpdateSiteSettingsBody = zod.object({
+  "site_title": zod.string().min(updateSiteSettingsBodySiteTitleMin).max(updateSiteSettingsBodySiteTitleMax),
+  "site_tagline": zod.string().max(updateSiteSettingsBodySiteTaglineMax),
+  "peer_bar_text": zod.string().min(updateSiteSettingsBodyPeerBarTextMin).max(updateSiteSettingsBodyPeerBarTextMax),
+  "footer_disclaimer": zod.string().min(updateSiteSettingsBodyFooterDisclaimerMin).max(updateSiteSettingsBodyFooterDisclaimerMax),
+  "groups_io_url": zod.url().max(updateSiteSettingsBodyGroupsIoUrlMax).regex(updateSiteSettingsBodyGroupsIoUrlRegExp),
+  "groups_io_label": zod.string().max(updateSiteSettingsBodyGroupsIoLabelMax)
+})
+
+export const updateSiteSettingsResponseSiteTitleMin = 1;
+export const updateSiteSettingsResponseSiteTitleMax = 120;
+
+export const updateSiteSettingsResponseSiteTaglineMax = 240;
+
+export const updateSiteSettingsResponsePeerBarTextMin = 1;
+export const updateSiteSettingsResponsePeerBarTextMax = 1000;
+
+export const updateSiteSettingsResponseFooterDisclaimerMin = 1;
+export const updateSiteSettingsResponseFooterDisclaimerMax = 1000;
+
+export const updateSiteSettingsResponseGroupsIoUrlMax = 2048;
+
+
+export const updateSiteSettingsResponseGroupsIoUrlRegExp = new RegExp('^https:/');
+export const updateSiteSettingsResponseGroupsIoLabelMax = 160;
+
+
+
+export const UpdateSiteSettingsResponse = zod.object({
+  "site_title": zod.string().min(updateSiteSettingsResponseSiteTitleMin).max(updateSiteSettingsResponseSiteTitleMax),
+  "site_tagline": zod.string().max(updateSiteSettingsResponseSiteTaglineMax),
+  "peer_bar_text": zod.string().min(updateSiteSettingsResponsePeerBarTextMin).max(updateSiteSettingsResponsePeerBarTextMax),
+  "footer_disclaimer": zod.string().min(updateSiteSettingsResponseFooterDisclaimerMin).max(updateSiteSettingsResponseFooterDisclaimerMax),
+  "groups_io_url": zod.url().max(updateSiteSettingsResponseGroupsIoUrlMax).regex(updateSiteSettingsResponseGroupsIoUrlRegExp),
+  "groups_io_label": zod.string().max(updateSiteSettingsResponseGroupsIoLabelMax)
+})
+
+

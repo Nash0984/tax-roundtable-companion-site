@@ -16,3 +16,4 @@ export * from './assistantStatus';
 export * from './assistantVerification';
 export * from './errorResponse';
 export * from './healthStatus';
+export * from './siteSettings';

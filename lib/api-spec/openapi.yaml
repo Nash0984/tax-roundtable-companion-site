@@ -82,6 +82,67 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /site/settings:
+    get:
+      operationId: getSiteSettings
+      tags: [site]
+      summary: Get editable site settings
+      description: Returns the authoritative site settings to a signed-in, verified moderator.
+      responses:
+        "200":
+          description: Current site settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSettings"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updateSiteSettings
+      tags: [site]
+      summary: Update editable site settings
+      description: Updates all authoritative site settings for a signed-in, verified moderator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteSettings"
+      responses:
+        "200":
+          description: Updated site settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSettings"
+        "400":
+          description: Invalid site settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -100,6 +161,40 @@ components:
           type: string
         code:
           type: string
+    SiteSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - site_title
+        - site_tagline
+        - peer_bar_text
+        - footer_disclaimer
+        - groups_io_url
+        - groups_io_label
+      properties:
+        site_title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        site_tagline:
+          type: string
+          maxLength: 240
+        peer_bar_text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        footer_disclaimer:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        groups_io_url:
+          type: string
+          format: uri
+          pattern: ^https://
+          maxLength: 2048
+        groups_io_label:
+          type: string
+          maxLength: 160
     AssistantStatus:
       type: object
       required:

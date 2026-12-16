@@ -14,6 +14,33 @@ export interface ErrorResponse {
   code?: string;
 }
 
+export interface SiteSettings {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  site_title: string;
+  /** @maxLength 240 */
+  site_tagline: string;
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  peer_bar_text: string;
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  footer_disclaimer: string;
+  /**
+     * @maxLength 2048
+     * @pattern ^https://
+     */
+  groups_io_url: string;
+  /** @maxLength 160 */
+  groups_io_label: string;
+}
+
 export interface AssistantStatus {
   providerConfigured: boolean;
   /** @nullable */
