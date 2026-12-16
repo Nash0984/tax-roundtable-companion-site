@@ -213,11 +213,18 @@ export function createCalendarRouter(
     try {
       const pool = resolvePool();
       const roleSchemaReady = await hasPartnerEventRoleSchema(pool);
-      const [seasonsRes, eventsRes, locatorRes] = await Promise.all([
+      const [seasonsRes, milestonesRes, eventsRes, locatorRes] = await Promise.all([
         pool.query(
           `SELECT tax_year, filing_season_year, is_active, season_opens_on, filing_deadline_on, annual_review_on, notes
            FROM tax_seasons
            ORDER BY tax_year DESC`,
+        ),
+        pool.query(
+          `SELECT id, tax_year, title, milestone_date, date_display, category,
+                  description, source_label, source_url, verified_on, sort_order
+           FROM irs_calendar_milestones
+           WHERE is_active = true
+           ORDER BY tax_year DESC, sort_order ASC, milestone_date ASC NULLS LAST`,
         ),
         pool.query(
           `SELECT event.id, event.title, event.organization_name, event.organization_domain,
@@ -237,15 +244,52 @@ export function createCalendarRouter(
         ),
       ]);
 
-      const taxSeasons = seasonsRes.rows.map((row) => ({
-        taxYear: Number(row.tax_year),
-        filingSeasonYear: Number(row.filing_season_year),
-        isActive: Boolean(row.is_active),
-        seasonOpensOn: toIsoDate(row.season_opens_on),
-        filingDeadlineOn: toIsoDate(row.filing_deadline_on),
-        annualReviewOn: toIsoDate(row.annual_review_on),
-        notes: String(row.notes ?? ""),
-      }));
+      const milestonesByYear = new Map<
+        number,
+        Array<{
+          id: string;
+          taxYear: number;
+          title: string;
+          milestoneDate: string;
+          dateDisplay: string;
+          category: string;
+          description: string;
+          sourceLabel: string;
+          sourceUrl: string;
+          verifiedOn: string;
+        }>
+      >();
+      for (const row of milestonesRes.rows) {
+        const year = Number(row.tax_year);
+        const list = milestonesByYear.get(year) ?? [];
+        list.push({
+          id: String(row.id),
+          taxYear: year,
+          title: String(row.title ?? ""),
+          milestoneDate: toIsoDate(row.milestone_date),
+          dateDisplay: String(row.date_display ?? ""),
+          category: String(row.category ?? ""),
+          description: String(row.description ?? ""),
+          sourceLabel: String(row.source_label ?? ""),
+          sourceUrl: String(row.source_url ?? ""),
+          verifiedOn: toIsoDate(row.verified_on),
+        });
+        milestonesByYear.set(year, list);
+      }
+
+      const taxSeasons = seasonsRes.rows.map((row) => {
+        const taxYear = Number(row.tax_year);
+        return {
+          taxYear,
+          filingSeasonYear: Number(row.filing_season_year),
+          isActive: Boolean(row.is_active),
+          seasonOpensOn: toIsoDate(row.season_opens_on),
+          filingDeadlineOn: toIsoDate(row.filing_deadline_on),
+          annualReviewOn: toIsoDate(row.annual_review_on),
+          notes: String(row.notes ?? ""),
+          milestones: milestonesByYear.get(taxYear) ?? [],
+        };
+      });
 
       const locatorUrl = locatorRes.rows[0]?.url ? String(locatorRes.rows[0].url) : null;
 

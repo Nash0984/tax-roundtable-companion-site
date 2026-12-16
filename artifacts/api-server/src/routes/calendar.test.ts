@@ -62,6 +62,39 @@ describe("calendar and partner event routes", () => {
           ],
         };
       }
+      if (sql.includes("FROM irs_calendar_milestones")) {
+        return {
+          rowCount: 2,
+          rows: [
+            {
+              id: "ty2026-w2-1099-nec-due",
+              tax_year: 2026,
+              title: "Employers furnish Form W-2 and Form 1099-NEC",
+              milestone_date: "2027-02-01",
+              date_display: "",
+              category: "information_returns",
+              description: "Deadline to furnish 2026 wage and nonemployee compensation statements.",
+              source_label: "Pub. 509 (2027)",
+              source_url: "https://www.irs.gov/publications/p509",
+              verified_on: "2026-12-16",
+              sort_order: 20,
+            },
+            {
+              id: "ty2026-path-act-refund-hold",
+              tax_year: 2026,
+              title: "PATH Act EITC and ACTC refund hold lifts",
+              milestone_date: "2027-02-15",
+              date_display: "After Feb 15, 2027",
+              category: "refund_rule",
+              description: "Statutory hold for returns claiming EITC or ACTC.",
+              source_label: "IRS Refund Timing (PATH Act)",
+              source_url: "https://www.irs.gov/credits-deductions/individuals/earned-income-tax-credit/when-to-expect-your-refund-if-you-claimed-the-earned-income-tax-credit-or-additional-child-tax-credit",
+              verified_on: "2026-12-16",
+              sort_order: 30,
+            },
+          ],
+        };
+      }
       if (sql.includes("FROM partner_events")) {
         assert.match(sql, /WHERE event\.status = 'approved'/);
         return {
@@ -100,11 +133,15 @@ describe("calendar and partner event routes", () => {
       const res = await fetch(`${baseUrl}/api/calendar`);
       assert.equal(res.status, 200);
       const body = (await res.json()) as {
-        taxSeasons: unknown[];
+        taxSeasons: Array<{ taxYear: number; milestones: Array<{ id: string; sourceUrl: string; dateDisplay: string }> }>;
         partnerEvents: Record<string, unknown>[];
         locatorUrl: string;
       };
       assert.equal(body.taxSeasons.length, 1);
+      assert.equal(body.taxSeasons[0].milestones.length, 2);
+      assert.equal(body.taxSeasons[0].milestones[0].id, "ty2026-w2-1099-nec-due");
+      assert.equal(body.taxSeasons[0].milestones[1].dateDisplay, "After Feb 15, 2027");
+      assert.match(body.taxSeasons[0].milestones[0].sourceUrl, /^https:\/\/www\.irs\.gov\//);
       assert.equal(body.partnerEvents.length, 1);
       assert.equal(body.partnerEvents[0].status, "approved");
       assert.equal("submitter_user_id" in body.partnerEvents[0], false);

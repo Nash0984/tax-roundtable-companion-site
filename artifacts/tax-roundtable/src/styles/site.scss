@@ -769,7 +769,7 @@ textarea.input { min-height: 128px; resize: vertical; }
 .calendar-controls p { margin: 0; font-size: 15px; }
 .calendar-controls > a { display: inline-flex; align-items: center; gap: 8px; flex: none; font-weight: 600; }
 
-.season-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px; }
+.season-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px; align-items: start; }
 .season-card {
   position: relative;
   background: #fff;
@@ -787,6 +787,14 @@ textarea.input { min-height: 128px; resize: vertical; }
 .season-dates div { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
 .season-dates dt { font-size: 14px; color: var(--ink2); }
 .season-dates dd { margin: 0; font-size: 14px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.season-milestones { list-style: none; margin: 0; padding: 0; }
+.season-milestone { padding: 12px 0; border-top: 1px solid var(--line); }
+.season-milestone-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; }
+.season-milestone-title { font-size: 14.5px; font-weight: 600; color: var(--ink); flex: 1 1 200px; }
+.season-milestone-date { font-size: 13.5px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.season-milestone-desc { margin: 5px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--ink2); max-width: none; }
+.season-milestone-source { margin-top: 5px; font-size: 13px; }
+.season-milestone-source a { font-weight: 600; }
 .season-notes { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink3); font-size: 14px; }
 
 .calendar-source-note {

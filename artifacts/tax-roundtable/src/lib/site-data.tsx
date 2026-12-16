@@ -29,6 +29,19 @@ export {
   type UserFacingApiError,
 };
 
+export interface IrsCalendarMilestone {
+  id: string;
+  taxYear: number;
+  title: string;
+  milestoneDate: string;
+  dateDisplay: string;
+  category: string;
+  description: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  verifiedOn: string;
+}
+
 export interface TaxSeasonRecord {
   taxYear: number;
   filingSeasonYear: number;
@@ -37,6 +50,7 @@ export interface TaxSeasonRecord {
   filingDeadlineOn: string;
   annualReviewOn: string;
   notes: string;
+  milestones?: IrsCalendarMilestone[];
 }
 
 export type TopicSection = "tax_prep_reference" | "site_ops" | "both";

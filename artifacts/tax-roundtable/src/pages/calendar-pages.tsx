@@ -216,11 +216,36 @@ export function CalendarPage() {
                   {season.isActive && <span className="season-active"><span aria-hidden="true" /> Current reference</span>}
                 </div>
                 <h3>{season.filingSeasonYear} filing season</h3>
-                <dl className="season-dates">
-                  <div><dt>Season opens</dt><dd>{formatDate(season.seasonOpensOn) || "Not published"}</dd></div>
-                  <div><dt>Federal filing deadline</dt><dd>{formatDate(season.filingDeadlineOn) || "Not published"}</dd></div>
-                  <div><dt>Annual review</dt><dd>{formatDate(season.annualReviewOn) || "Not published"}</dd></div>
-                </dl>
+                {season.milestones && season.milestones.length > 0 ? (
+                  <ol className="season-milestones">
+                    {season.milestones.map((milestone) => {
+                      const sourceHref = safeHttpsHref(milestone.sourceUrl);
+                      const dateText = milestone.dateDisplay || formatDate(milestone.milestoneDate) || "Date TBA";
+                      return (
+                        <li className="season-milestone" key={milestone.id}>
+                          <div className="season-milestone-head">
+                            <strong className="season-milestone-title">{milestone.title}</strong>
+                            <span className="season-milestone-date">{dateText}</span>
+                          </div>
+                          {milestone.description && (
+                            <p className="season-milestone-desc">{milestone.description}</p>
+                          )}
+                          {sourceHref && (
+                            <div className="season-milestone-source">
+                              <External href={sourceHref}>{milestone.sourceLabel || "IRS source"}</External>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : (
+                  <dl className="season-dates">
+                    <div><dt>Season opens</dt><dd>{formatDate(season.seasonOpensOn) || "Not published"}</dd></div>
+                    <div><dt>Federal filing deadline</dt><dd>{formatDate(season.filingDeadlineOn) || "Not published"}</dd></div>
+                    <div><dt>Annual review</dt><dd>{formatDate(season.annualReviewOn) || "Not published"}</dd></div>
+                  </dl>
+                )}
                 {season.notes && <p className="season-notes">{season.notes}</p>}
               </article>
             )) : <div className="empty-panel"><CalendarDays size={22} aria-hidden="true" /><h3>No IRS dates are published here yet</h3><p>Check the IRS source for current filing-season information.</p></div>}
