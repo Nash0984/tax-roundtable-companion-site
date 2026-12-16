@@ -42,6 +42,30 @@ export interface IrsCalendarMilestone {
   verifiedOn: string;
 }
 
+export interface AdminIrsCalendarMilestone extends IrsCalendarMilestone {
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface AdminIrsCalendarMilestonesData {
+  taxYears: number[];
+  milestones: AdminIrsCalendarMilestone[];
+}
+
+export interface IrsCalendarMilestoneInput {
+  taxYear: number;
+  title: string;
+  milestoneDate: string | null;
+  dateDisplay: string;
+  category: string;
+  description: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  verifiedOn: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
 export interface TaxSeasonRecord {
   taxYear: number;
   filingSeasonYear: number;
@@ -394,6 +418,15 @@ export async function reviewPartnerEvent(
   });
 }
 
+export async function createIrsCalendarMilestone(
+  payload: IrsCalendarMilestoneInput,
+): Promise<AdminIrsCalendarMilestone> {
+  return fetchJson("api/admin/irs-calendar-milestones", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function updateHomeTaskOrder(
   taskIds: string[],
 ): Promise<{ homeTasks: HomeTaskPromptRecord[] }> {
@@ -401,6 +434,25 @@ export async function updateHomeTaskOrder(
     method: "PUT",
     body: JSON.stringify({ taskIds }),
   });
+}
+
+export async function updateIrsCalendarMilestone(
+  id: string,
+  payload: IrsCalendarMilestoneInput,
+): Promise<AdminIrsCalendarMilestone> {
+  return fetchJson(`api/admin/irs-calendar-milestones/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deactivateIrsCalendarMilestone(
+  id: string,
+): Promise<AdminIrsCalendarMilestone> {
+  return fetchJson(
+    `api/admin/irs-calendar-milestones/${encodeURIComponent(id)}/deactivate`,
+    { method: "POST" },
+  );
 }
 
 export const queryClient = new QueryClient({
@@ -498,6 +550,14 @@ export function usePartnerEventQueue(enabled = true) {
   return useQuery<PartnerCalendarEvent[], Error>({
     queryKey: ["partner-events-queue"],
     queryFn: () => fetchJson<PartnerCalendarEvent[]>("api/admin/partner-events"),
+    enabled,
+  });
+}
+
+export function useAdminIrsCalendarMilestones(enabled = true) {
+  return useQuery<AdminIrsCalendarMilestonesData, Error>({
+    queryKey: ["admin-irs-calendar-milestones"],
+    queryFn: () => fetchJson<AdminIrsCalendarMilestonesData>("api/admin/irs-calendar-milestones"),
     enabled,
   });
 }

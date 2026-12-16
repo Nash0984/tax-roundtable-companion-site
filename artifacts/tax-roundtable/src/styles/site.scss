@@ -725,6 +725,25 @@ textarea.input { min-height: 128px; resize: vertical; }
 .admin-events-cta strong { display: block; font-size: 18px; margin-bottom: 2px; }
 .admin-events-cta small { display: block; font-weight: 400; font-size: 14px; color: var(--ink2); }
 
+.milestone-editor {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--head);
+}
+.milestone-editor h3 { margin: 0 0 18px; font-size: 20px; }
+.milestone-editor .grid { gap: 0 20px; }
+.milestone-editor .field { min-width: 0; }
+.milestone-editor .field-wide { grid-column: 1 / -1; }
+.milestone-editor .field-wide textarea { min-height: 100px; }
+.milestone-editor [role="alert"] { color: var(--red); }
+.milestone-active-control { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; font-weight: 600; }
+.milestone-active-control input { width: 18px; height: 18px; accent-color: var(--blue); }
+.milestone-admin-list { display: grid; gap: 12px; }
+.milestone-admin-card { padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r); background: #fff; }
+.milestone-admin-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.milestone-admin-heading h3 { margin: 0; font-size: 18px; }
+
 /* USWDS 3.14.0 Calendar, Submissions, and Moderator Review */
 .calendar-intro {
   background: var(--b5);
@@ -1167,6 +1186,7 @@ textarea.input { min-height: 128px; resize: vertical; }
 }
 .status-pending { background: var(--y5); border-color: var(--ybd); color: var(--ink); }
 .status-approved { background: var(--g5); border-color: var(--gbd); color: var(--ink); }
+.status-inactive { background: var(--head); border-color: var(--line); color: var(--ink2); }
 .status-rejected { background: var(--r5); border-color: #f3b5b5; color: var(--red); }
 .mini-empty { font-size: 15px; color: var(--ink3); }
 

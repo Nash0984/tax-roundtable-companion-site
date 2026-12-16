@@ -1,4 +1,5 @@
-import { Router, type IRouter, type Response } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { getNeonPool, NeonNotConfiguredError } from "@workspace/db/neon";
 import { logger } from "../lib/logger";
@@ -53,6 +54,106 @@ function isValidHttpsUrl(raw: string): boolean {
   } catch {
     return false;
   }
+}
+
+function isValidIrsSourceUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return (
+      parsed.protocol === "https:" &&
+      (parsed.hostname === "irs.gov" || parsed.hostname.endsWith(".irs.gov")) &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.port
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isValidIsoDate(raw: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  const parsed = new Date(`${raw}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === raw;
+}
+
+const calendarMilestoneCategories = [
+  "filing_window",
+  "information_returns",
+  "refund_rule",
+  "deadline",
+  "support",
+  "review",
+] as const;
+
+const calendarMilestoneSchema = z.object({
+  taxYear: z.number().int().min(1900).max(2200),
+  title: z.string().trim().min(1).max(200),
+  milestoneDate: z
+    .string()
+    .trim()
+    .refine(isValidIsoDate, { message: "Enter a valid calendar date." })
+    .nullable(),
+  dateDisplay: z.string().trim().max(120),
+  category: z.enum(calendarMilestoneCategories),
+  description: z.string().trim().max(2000),
+  sourceLabel: z.string().trim().min(1).max(160),
+  sourceUrl: z
+    .string()
+    .trim()
+    .max(1000)
+    .refine(isValidIrsSourceUrl, {
+      message: "Source URL must use HTTPS and an official irs.gov domain.",
+    }),
+  verifiedOn: z
+    .string()
+    .trim()
+    .refine(isValidIsoDate, { message: "Enter a valid verification date." }),
+  sortOrder: z.number().int().min(0).max(10000),
+  isActive: z.boolean(),
+});
+
+function mapCalendarMilestoneRow(row: Record<string, unknown>) {
+  return {
+    id: String(row.id),
+    taxYear: Number(row.tax_year),
+    title: String(row.title ?? ""),
+    milestoneDate: toIsoDate(row.milestone_date),
+    dateDisplay: String(row.date_display ?? ""),
+    category: String(row.category ?? ""),
+    description: String(row.description ?? ""),
+    sourceLabel: String(row.source_label ?? ""),
+    sourceUrl: String(row.source_url ?? ""),
+    verifiedOn: toIsoDate(row.verified_on),
+    sortOrder: Number(row.sort_order),
+    isActive: Boolean(row.is_active),
+  };
+}
+
+const CALENDAR_MILESTONE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/;
+
+async function requireCalendarModerator(
+  req: Request,
+  res: Response,
+  pool: ReturnType<typeof getNeonPool>,
+  authDeps?: PartnerAuthDeps,
+): Promise<boolean> {
+  const access = await resolvePartnerAccess(req, pool, authDeps);
+  if (!access.authenticated || !access.userId) {
+    res.status(401).json({
+      error: "Sign in with a moderator account to manage IRS calendar milestones.",
+      code: "UNAUTHORIZED",
+    });
+    return false;
+  }
+  if (!access.verifiedMember || !isModeratorRole(access.role)) {
+    res.status(403).json({
+      error: "Moderator access is required to manage IRS calendar milestones.",
+      code: "MODERATOR_REQUIRED",
+    });
+    return false;
+  }
+  return true;
 }
 
 async function hasPartnerEventRoleSchema(pool: ReturnType<typeof getNeonPool>) {
@@ -300,6 +401,191 @@ export function createCalendarRouter(
       });
     } catch (err) {
       handleDbError(res, err, "GET /api/calendar");
+    }
+  });
+
+  router.get("/admin/irs-calendar-milestones", async (req, res): Promise<void> => {
+    try {
+      const pool = resolvePool();
+      if (!(await requireCalendarModerator(req, res, pool, deps.authDeps))) return;
+      const [yearsRes, milestonesRes] = await Promise.all([
+        pool.query(`SELECT tax_year FROM tax_seasons ORDER BY tax_year DESC`),
+        pool.query(
+          `SELECT id, tax_year, title, milestone_date, date_display, category,
+                  description, source_label, source_url, verified_on, sort_order, is_active
+           FROM irs_calendar_milestones
+           ORDER BY tax_year DESC, sort_order ASC, milestone_date ASC NULLS LAST, title ASC`,
+        ),
+      ]);
+      res.json({
+        taxYears: yearsRes.rows.map((row) => Number(row.tax_year)),
+        milestones: milestonesRes.rows.map((row) => mapCalendarMilestoneRow(row)),
+      });
+    } catch (err) {
+      handleDbError(res, err, "GET /api/admin/irs-calendar-milestones");
+    }
+  });
+
+  router.post("/admin/irs-calendar-milestones", async (req, res): Promise<void> => {
+    try {
+      const pool = resolvePool();
+      if (!(await requireCalendarModerator(req, res, pool, deps.authDeps))) return;
+
+      const parsed = calendarMilestoneSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "Please check the IRS milestone details and source.",
+          code: "INVALID_CALENDAR_MILESTONE",
+          details: parsed.error.flatten(),
+        });
+        return;
+      }
+
+      const data = parsed.data;
+      const seasonRes = await pool.query(
+        `SELECT tax_year FROM tax_seasons WHERE tax_year = $1 LIMIT 1`,
+        [data.taxYear],
+      );
+      if (seasonRes.rowCount === 0) {
+        res.status(400).json({
+          error: "Choose a tax year that exists in the calendar.",
+          code: "INVALID_CALENDAR_TAX_YEAR",
+        });
+        return;
+      }
+
+      const insertRes = await pool.query(
+        `INSERT INTO irs_calendar_milestones (
+           id, tax_year, title, milestone_date, date_display, category, description,
+           source_label, source_url, verified_on, sort_order, is_active
+         )
+         VALUES ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, $10::date, $11, $12)
+         RETURNING id, tax_year, title, milestone_date, date_display, category, description,
+                   source_label, source_url, verified_on, sort_order, is_active`,
+        [
+          randomUUID(),
+          data.taxYear,
+          data.title,
+          data.milestoneDate,
+          data.dateDisplay,
+          data.category,
+          data.description,
+          data.sourceLabel,
+          data.sourceUrl,
+          data.verifiedOn,
+          data.sortOrder,
+          data.isActive,
+        ],
+      );
+      res.status(201).json(mapCalendarMilestoneRow(insertRes.rows[0]));
+    } catch (err) {
+      handleDbError(res, err, "POST /api/admin/irs-calendar-milestones");
+    }
+  });
+
+  router.patch("/admin/irs-calendar-milestones/:id", async (req, res): Promise<void> => {
+    try {
+      const pool = resolvePool();
+      if (!(await requireCalendarModerator(req, res, pool, deps.authDeps))) return;
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      if (!id || !CALENDAR_MILESTONE_ID_PATTERN.test(id)) {
+        res.status(400).json({
+          error: "Invalid IRS milestone identifier.",
+          code: "INVALID_CALENDAR_MILESTONE_ID",
+        });
+        return;
+      }
+
+      const parsed = calendarMilestoneSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "Please check the IRS milestone details and source.",
+          code: "INVALID_CALENDAR_MILESTONE",
+          details: parsed.error.flatten(),
+        });
+        return;
+      }
+
+      const data = parsed.data;
+      const seasonRes = await pool.query(
+        `SELECT tax_year FROM tax_seasons WHERE tax_year = $1 LIMIT 1`,
+        [data.taxYear],
+      );
+      if (seasonRes.rowCount === 0) {
+        res.status(400).json({
+          error: "Choose a tax year that exists in the calendar.",
+          code: "INVALID_CALENDAR_TAX_YEAR",
+        });
+        return;
+      }
+
+      const updateRes = await pool.query(
+        `UPDATE irs_calendar_milestones
+         SET tax_year = $2, title = $3, milestone_date = $4::date, date_display = $5,
+             category = $6, description = $7, source_label = $8, source_url = $9,
+             verified_on = $10::date, sort_order = $11, is_active = $12, updated_at = now()
+         WHERE id = $1
+         RETURNING id, tax_year, title, milestone_date, date_display, category, description,
+                   source_label, source_url, verified_on, sort_order, is_active`,
+        [
+          id,
+          data.taxYear,
+          data.title,
+          data.milestoneDate,
+          data.dateDisplay,
+          data.category,
+          data.description,
+          data.sourceLabel,
+          data.sourceUrl,
+          data.verifiedOn,
+          data.sortOrder,
+          data.isActive,
+        ],
+      );
+      if (updateRes.rowCount === 0) {
+        res.status(404).json({
+          error: "IRS calendar milestone not found.",
+          code: "CALENDAR_MILESTONE_NOT_FOUND",
+        });
+        return;
+      }
+      res.json(mapCalendarMilestoneRow(updateRes.rows[0]));
+    } catch (err) {
+      handleDbError(res, err, "PATCH /api/admin/irs-calendar-milestones/:id");
+    }
+  });
+
+  router.post("/admin/irs-calendar-milestones/:id/deactivate", async (req, res): Promise<void> => {
+    try {
+      const pool = resolvePool();
+      if (!(await requireCalendarModerator(req, res, pool, deps.authDeps))) return;
+      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      if (!id || !CALENDAR_MILESTONE_ID_PATTERN.test(id)) {
+        res.status(400).json({
+          error: "Invalid IRS milestone identifier.",
+          code: "INVALID_CALENDAR_MILESTONE_ID",
+        });
+        return;
+      }
+
+      const updateRes = await pool.query(
+        `UPDATE irs_calendar_milestones
+         SET is_active = false, updated_at = now()
+         WHERE id = $1
+         RETURNING id, tax_year, title, milestone_date, date_display, category, description,
+                   source_label, source_url, verified_on, sort_order, is_active`,
+        [id],
+      );
+      if (updateRes.rowCount === 0) {
+        res.status(404).json({
+          error: "IRS calendar milestone not found.",
+          code: "CALENDAR_MILESTONE_NOT_FOUND",
+        });
+        return;
+      }
+      res.json(mapCalendarMilestoneRow(updateRes.rows[0]));
+    } catch (err) {
+      handleDbError(res, err, "POST /api/admin/irs-calendar-milestones/:id/deactivate");
     }
   });
 

@@ -475,4 +475,186 @@ describe("calendar and partner event routes", () => {
       },
     );
   });
+
+  it("IRS calendar milestone routes require moderators and validate official HTTPS sources", async () => {
+    let insertedId = "";
+    let currentActive = true;
+    const query: MockPoolQuery = async (sql, params) => {
+      if (sql.includes("SELECT tax_year FROM tax_seasons")) {
+        return { rowCount: 1, rows: [{ tax_year: params?.[0] ?? 2026 }] };
+      }
+      if (sql.includes("INSERT INTO irs_calendar_milestones")) {
+        insertedId = String(params?.[0]);
+        return {
+          rowCount: 1,
+          rows: [
+            {
+              id: insertedId,
+              tax_year: params?.[1],
+              title: params?.[2],
+              milestone_date: params?.[3],
+              date_display: params?.[4],
+              category: params?.[5],
+              description: params?.[6],
+              source_label: params?.[7],
+              source_url: params?.[8],
+              verified_on: params?.[9],
+              sort_order: params?.[10],
+              is_active: params?.[11],
+            },
+          ],
+        };
+      }
+      if (sql.includes("SET is_active = false")) {
+        currentActive = false;
+        return {
+          rowCount: 1,
+          rows: [
+            {
+              id: insertedId,
+              tax_year: 2026,
+              title: "Filing season opens",
+              milestone_date: "2027-01-25",
+              date_display: "",
+              category: "filing_window",
+              description: "The IRS begins accepting returns.",
+              source_label: "IRS newsroom",
+              source_url: "https://www.irs.gov/newsroom",
+              verified_on: "2026-12-16",
+              sort_order: 10,
+              is_active: currentActive,
+            },
+          ],
+        };
+      }
+      if (sql.includes("UPDATE irs_calendar_milestones")) {
+        currentActive = Boolean(params?.[11]);
+        return {
+          rowCount: 1,
+          rows: [
+            {
+              id: params?.[0],
+              tax_year: params?.[1],
+              title: params?.[2],
+              milestone_date: params?.[3],
+              date_display: params?.[4],
+              category: params?.[5],
+              description: params?.[6],
+              source_label: params?.[7],
+              source_url: params?.[8],
+              verified_on: params?.[9],
+              sort_order: params?.[10],
+              is_active: currentActive,
+            },
+          ],
+        };
+      }
+      return { rowCount: 0, rows: [] };
+    };
+    const moderatorDeps: PartnerAuthDeps = {
+      getUserId: () => "user_mod_1",
+      getVerifiedEmails: async () => ["mod@example.org"],
+      hasGroupsIoConfig: () => true,
+      lookupGroupsIoRole: async () => "moderator",
+      lookupModeratorRole: async () => null,
+    };
+    const milestone = {
+      taxYear: 2026,
+      title: "Filing season opens",
+      milestoneDate: "2027-01-25",
+      dateDisplay: "",
+      category: "filing_window",
+      description: "The IRS begins accepting returns.",
+      sourceLabel: "IRS newsroom",
+      sourceUrl: "https://www.irs.gov/newsroom",
+      verifiedOn: "2026-12-16",
+      sortOrder: 10,
+      isActive: true,
+    };
+
+    await withServer(query, moderatorDeps, async (baseUrl) => {
+      const listed = await fetch(`${baseUrl}/api/admin/irs-calendar-milestones`);
+      assert.equal(listed.status, 200);
+      assert.deepEqual(await listed.json(), { taxYears: [2026], milestones: [] });
+
+      const insecureSource = await fetch(`${baseUrl}/api/admin/irs-calendar-milestones`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...milestone, sourceUrl: "http://www.irs.gov/newsroom" }),
+      });
+      assert.equal(insecureSource.status, 400);
+      assert.equal(
+        ((await insecureSource.json()) as { code: string }).code,
+        "INVALID_CALENDAR_MILESTONE",
+      );
+
+      const nonIrsSource = await fetch(`${baseUrl}/api/admin/irs-calendar-milestones`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...milestone, sourceUrl: "https://example.org/irs" }),
+      });
+      assert.equal(nonIrsSource.status, 400);
+
+      const created = await fetch(`${baseUrl}/api/admin/irs-calendar-milestones`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(milestone),
+      });
+      assert.equal(created.status, 201);
+      const createdBody = (await created.json()) as { id: string; sourceUrl: string };
+      assert.ok(createdBody.id);
+      assert.equal(createdBody.sourceUrl, milestone.sourceUrl);
+      insertedId = createdBody.id;
+
+      const edited = await fetch(
+        `${baseUrl}/api/admin/irs-calendar-milestones/${encodeURIComponent(insertedId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...milestone, title: "Updated filing season opening" }),
+        },
+      );
+      assert.equal(edited.status, 200);
+      assert.equal(
+        ((await edited.json()) as { title: string }).title,
+        "Updated filing season opening",
+      );
+
+      const deactivated = await fetch(
+        `${baseUrl}/api/admin/irs-calendar-milestones/${encodeURIComponent(insertedId)}/deactivate`,
+        { method: "POST" },
+      );
+      assert.equal(deactivated.status, 200);
+      assert.equal(((await deactivated.json()) as { isActive: boolean }).isActive, false);
+    });
+
+    await withServer(
+      query,
+      {
+        ...moderatorDeps,
+        lookupGroupsIoRole: async () => "member",
+      },
+      async (baseUrl) => {
+        const forbidden = await fetch(`${baseUrl}/api/admin/irs-calendar-milestones`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(milestone),
+        });
+        assert.equal(forbidden.status, 403);
+        assert.equal(
+          ((await forbidden.json()) as { code: string }).code,
+          "MODERATOR_REQUIRED",
+        );
+      },
+    );
+
+    await withServer(query, { getUserId: () => null }, async (baseUrl) => {
+      const unauthorized = await fetch(`${baseUrl}/api/admin/irs-calendar-milestones`);
+      assert.equal(unauthorized.status, 401);
+      assert.equal(
+        ((await unauthorized.json()) as { code: string }).code,
+        "UNAUTHORIZED",
+      );
+    });
+  });
 });
