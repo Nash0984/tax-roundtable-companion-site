@@ -739,9 +739,25 @@ router.get("/site/bootstrap", async (_req, res) => {
   }
 });
 
-router.get("/site/moderator", async (_req, res) => {
+router.get("/site/moderator", async (req, res) => {
   try {
     const pool = resolvePool();
+    const access = await resolvePartnerAccess(req, pool, deps.authDeps);
+    if (!access.authenticated || !access.userId) {
+      res.status(401).json({
+        error: "Sign in with a moderator account to view the moderator desk.",
+        code: "UNAUTHORIZED",
+      });
+      return;
+    }
+    if (!access.verifiedMember || !isModeratorRole(access.role)) {
+      res.status(403).json({
+        error: "Moderator access is required to view the moderator desk.",
+        code: "MODERATOR_REQUIRED",
+      });
+      return;
+    }
+
     const [guidesRes, correctionsRes, signalsRes, suggestionsRes, syncRes, homeTasksRes, seasonRes] =
       await Promise.all([
       pool.query(

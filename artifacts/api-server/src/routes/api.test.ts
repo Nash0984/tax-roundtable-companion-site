@@ -640,110 +640,180 @@ describe("API server endpoints", () => {
       assert.equal(body.code, "DB_NOT_CONFIGURED");
     });
 
-    it("separates published guides, drafts, and guides needing review", async () => {
-      stubNeonQueries(async (sql) => {
-        if (sql.includes("FROM guides")) {
-          return {
-            rows: [
-              {
-                slug: "up-to-date",
-                title: "Up to date",
-                topic_area: "Filing",
-                tax_year: 2026,
-                status: "published",
-                review_due: false,
-                source_changed_urls: [],
-              },
-              {
-                slug: "needs-review-date",
-                title: "Needs review by date",
-                topic_area: "Filing",
-                tax_year: 2026,
-                status: "published",
-                review_due: true,
-                source_changed_urls: [],
-              },
-              {
-                slug: "needs-review-source",
-                title: "Needs review by source change",
-                topic_area: "Filing",
-                tax_year: 2026,
-                status: "published",
-                review_due: false,
-                source_changed_urls: ["https://www.irs.gov/pub/irs-pdf/p4012.pdf"],
-              },
-              {
-                slug: "draft-guide",
-                title: "Draft guide",
-                topic_area: "Filing",
-                tax_year: 2026,
-                status: "draft",
-                review_due: true,
-                source_changed_urls: [],
-              },
-            ],
-          };
+    it("returns 401 when unauthenticated and 403 when signed in as a non-moderator member", async () => {
+      const runWithAuth = async (
+        authDeps: NonNullable<Parameters<typeof createSiteContentRouter>[0]>["authDeps"],
+      ) => {
+        let queriedModeratorTables = false;
+        const subApp = express();
+        subApp.use(express.json());
+        subApp.use(
+          "/api",
+          createSiteContentRouter({
+            getPool: () =>
+              ({
+                query: async (sql: string) => {
+                  if (sql.includes("FROM guides") || sql.includes("FROM pub_corrections")) {
+                    queriedModeratorTables = true;
+                  }
+                  return { rows: [] };
+                },
+              }) as never,
+            authDeps,
+          }),
+        );
+        const { server, baseUrl: url } = await startServer(subApp);
+        try {
+          const res = await fetch(`${url}/api/site/moderator`);
+          const body = (await res.json()) as { code: string };
+          return { status: res.status, body, queriedModeratorTables };
+        } finally {
+          await stopServer(server);
         }
-        if (sql.includes("FROM site_prompts")) {
-          return {
-            rows: [
-              {
-                id: "task-scope",
-                label: "Check if we can prepare this return",
-                href: "/guides/?topic=virtual-diy-and-scope&year=all",
-                icon_name: "Check",
-                sort_order: 1,
-              },
-              {
-                id: "task-current-numbers",
-                label: "Look up a {{active_tax_year}} number",
-                href: "/guides/?topic=tax-law-and-forms",
-                icon_name: "Search",
-                sort_order: 2,
-              },
-            ],
-          };
-        }
-        if (sql.includes("FROM tax_seasons")) {
-          return { rows: [{ tax_year: 2026 }] };
-        }
-        return { rows: [] };
-      });
-
-      const res = await fetch(`${baseUrl}/api/site/moderator`);
-      assert.equal(res.status, 200);
-      const body = (await res.json()) as {
-        publishedGuides: { slug: string }[];
-        drafts: { slug: string }[];
-        guidesNeedingReview: { slug: string }[];
-        homeTasks: { id: string; label: string; sortOrder: number }[];
       };
 
-      assert.equal(body.publishedGuides.length, 3);
-      assert.deepEqual(
-        body.drafts.map((g) => g.slug),
-        ["draft-guide"],
+      const anon = await runWithAuth({ getUserId: () => null });
+      assert.equal(anon.status, 401);
+      assert.equal(anon.body.code, "UNAUTHORIZED");
+      assert.equal(anon.queriedModeratorTables, false);
+
+      const member = await runWithAuth({
+        getUserId: () => "user_member",
+        getVerifiedEmails: async () => ["member@partner.org"],
+        lookupModeratorRole: async () => null,
+        lookupGroupsIoRole: async () => "member",
+        hasGroupsIoConfig: () => true,
+      });
+      assert.equal(member.status, 403);
+      assert.equal(member.body.code, "MODERATOR_REQUIRED");
+      assert.equal(member.queriedModeratorTables, false);
+    });
+
+    it("separates published guides, drafts, and guides needing review for verified moderators", async () => {
+      const subApp = express();
+      subApp.use(express.json());
+      subApp.use(
+        "/api",
+        createSiteContentRouter({
+          getPool: () =>
+            ({
+              query: async (sql: string) => {
+                if (sql.includes("FROM guides")) {
+                  return {
+                    rows: [
+                      {
+                        slug: "up-to-date",
+                        title: "Up to date",
+                        topic_area: "Filing",
+                        tax_year: 2026,
+                        status: "published",
+                        review_due: false,
+                        source_changed_urls: [],
+                      },
+                      {
+                        slug: "needs-review-date",
+                        title: "Needs review by date",
+                        topic_area: "Filing",
+                        tax_year: 2026,
+                        status: "published",
+                        review_due: true,
+                        source_changed_urls: [],
+                      },
+                      {
+                        slug: "needs-review-source",
+                        title: "Needs review by source change",
+                        topic_area: "Filing",
+                        tax_year: 2026,
+                        status: "published",
+                        review_due: false,
+                        source_changed_urls: ["https://www.irs.gov/pub/irs-pdf/p4012.pdf"],
+                      },
+                      {
+                        slug: "draft-guide",
+                        title: "Draft guide",
+                        topic_area: "Filing",
+                        tax_year: 2026,
+                        status: "draft",
+                        review_due: true,
+                        source_changed_urls: [],
+                      },
+                    ],
+                  };
+                }
+                if (sql.includes("FROM site_prompts")) {
+                  return {
+                    rows: [
+                      {
+                        id: "task-scope",
+                        label: "Check if we can prepare this return",
+                        href: "/guides/?topic=virtual-diy-and-scope&year=all",
+                        icon_name: "Check",
+                        sort_order: 1,
+                      },
+                      {
+                        id: "task-current-numbers",
+                        label: "Look up a {{active_tax_year}} number",
+                        href: "/guides/?topic=tax-law-and-forms",
+                        icon_name: "Search",
+                        sort_order: 2,
+                      },
+                    ],
+                  };
+                }
+                if (sql.includes("FROM tax_seasons")) {
+                  return { rows: [{ tax_year: 2026 }] };
+                }
+                return { rows: [] };
+              },
+            }) as never,
+          authDeps: {
+            getUserId: () => "user_mod",
+            getVerifiedEmails: async () => ["mod@partner.org"],
+            lookupModeratorRole: async () => "moderator",
+            lookupGroupsIoRole: async () => null,
+            hasGroupsIoConfig: () => false,
+          },
+        }),
       );
-      assert.deepEqual(
-        body.guidesNeedingReview.map((g) => g.slug),
-        ["needs-review-date", "needs-review-source"],
-      );
-      assert.deepEqual(body.homeTasks, [
-        {
-          id: "task-scope",
-          label: "Check if we can prepare this return",
-          href: "/guides/?topic=virtual-diy-and-scope&year=all",
-          iconName: "Check",
-          sortOrder: 1,
-        },
-        {
-          id: "task-current-numbers",
-          label: "Look up a 2026 number",
-          href: "/guides/?topic=tax-law-and-forms",
-          iconName: "Search",
-          sortOrder: 2,
-        },
-      ]);
+      const { server, baseUrl: url } = await startServer(subApp);
+      try {
+        const res = await fetch(`${url}/api/site/moderator`);
+        assert.equal(res.status, 200);
+        const body = (await res.json()) as {
+          publishedGuides: { slug: string }[];
+          drafts: { slug: string }[];
+          guidesNeedingReview: { slug: string }[];
+          homeTasks: { id: string; label: string; sortOrder: number }[];
+        };
+
+        assert.equal(body.publishedGuides.length, 3);
+        assert.deepEqual(
+          body.drafts.map((g) => g.slug),
+          ["draft-guide"],
+        );
+        assert.deepEqual(
+          body.guidesNeedingReview.map((g) => g.slug),
+          ["needs-review-date", "needs-review-source"],
+        );
+        assert.deepEqual(body.homeTasks, [
+          {
+            id: "task-scope",
+            label: "Check if we can prepare this return",
+            href: "/guides/?topic=virtual-diy-and-scope&year=all",
+            iconName: "Check",
+            sortOrder: 1,
+          },
+          {
+            id: "task-current-numbers",
+            label: "Look up a 2026 number",
+            href: "/guides/?topic=tax-law-and-forms",
+            iconName: "Search",
+            sortOrder: 2,
+          },
+        ]);
+      } finally {
+        await stopServer(server);
+      }
     });
   });
 

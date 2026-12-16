@@ -516,10 +516,11 @@ export function useSiteData(): SiteDataContextValue {
   return ctx;
 }
 
-export function useModeratorData() {
+export function useModeratorData(enabled = true) {
   return useQuery<ModeratorApiData, Error>({
     queryKey: ["site-moderator"],
     queryFn: () => fetchJson<ModeratorApiData>("api/site/moderator"),
+    enabled,
   });
 }
 

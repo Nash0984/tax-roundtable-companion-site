@@ -939,19 +939,42 @@ function SiteSettingsEditor() {
 }
 
 export function AdminPage() {
-  const { data, isLoading, error, refetch } = useModeratorData();
   const access = usePartnerAccess();
   const canModerate = Boolean(
     access.data?.verifiedMember && ["moderator", "admin"].includes(access.data?.role || ""),
   );
+  const { data, isLoading, error, refetch } = useModeratorData(canModerate);
 
-  if (isLoading) {
+  if (access.isLoading || (canModerate && isLoading)) {
     return (
       <SiteShell>
         <div className="wrap page">
           <div className="card" role="status" aria-live="polite">
-            <p>Loading the current moderator reference view…</p>
+            <p>Loading the moderator desk…</p>
           </div>
+        </div>
+      </SiteShell>
+    );
+  }
+
+  if (!canModerate) {
+    return (
+      <SiteShell>
+        <div className="wrap page">
+          <div className="head-row">
+            <h1>Moderator desk</h1>
+            <Badge tone="b-amber">Moderator sign-in required</Badge>
+          </div>
+          <div className="alert alert-info" role="status" data-testid="status-admin-auth-required">
+            <strong>Moderator access is required.</strong>{" "}
+            {access.data?.message ||
+              "Sign in with a verified partner moderator account to view unpublished drafts, correction queues, and site settings."}
+          </div>
+          <p className="stack-gap">
+            <Link className="btn" href="/admin/events/">
+              Sign in for moderator access
+            </Link>
+          </p>
         </div>
       </SiteShell>
     );
