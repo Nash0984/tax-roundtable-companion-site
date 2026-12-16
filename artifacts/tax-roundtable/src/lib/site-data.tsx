@@ -92,6 +92,15 @@ export interface SitePromptRecord {
   label: string;
   href: string;
   iconName: string;
+  sortOrder?: number;
+}
+
+export interface HomeTaskPromptRecord {
+  id: string;
+  label: string;
+  href: string;
+  iconName: string;
+  sortOrder: number;
 }
 
 export interface TrainingStepResource {
@@ -193,6 +202,7 @@ export interface ModeratorApiData {
   drafts: LiveGuide[];
   guidesNeedingReview: LiveGuide[];
   corrections: LiveCorrection[];
+  homeTasks: HomeTaskPromptRecord[];
   topicSignals: (TopicSignalRow & { subgroupName?: string; topSubTags?: string[] })[];
   suggestions: GuideSuggestion[];
   syncState: SyncStateRecord[];
@@ -381,6 +391,15 @@ export async function reviewPartnerEvent(
   return fetchJson(`api/admin/partner-events/${encodeURIComponent(id)}/review`, {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export async function updateHomeTaskOrder(
+  taskIds: string[],
+): Promise<{ homeTasks: HomeTaskPromptRecord[] }> {
+  return fetchJson("api/admin/home-tasks/order", {
+    method: "PUT",
+    body: JSON.stringify({ taskIds }),
   });
 }
 

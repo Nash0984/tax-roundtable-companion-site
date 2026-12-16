@@ -3,9 +3,12 @@ import { Router, type IRouter, type Response } from "express";
 import { z } from "zod";
 import { getNeonPool, NeonNotConfiguredError } from "@workspace/db/neon";
 import { logger } from "../lib/logger";
+import {
+  isModeratorRole,
+  resolvePartnerAccess,
+  type PartnerAuthDeps,
+} from "../lib/partner-auth";
 import { containsPersonalDetails } from "../lib/privacy";
-
-const router: IRouter = Router();
 
 function toIsoDate(value: unknown): string {
   if (!value) return "";
@@ -188,9 +191,41 @@ function resolveDeep<T>(
   return value;
 }
 
+export interface SiteContentRouterDeps {
+  getPool?: () => ReturnType<typeof getNeonPool>;
+  authDeps?: PartnerAuthDeps;
+}
+
+const homeTaskOrderSchema = z.object({
+  taskIds: z
+    .array(z.string().trim().min(1, "Task ID cannot be empty.").max(120))
+    .min(1, "Provide at least one homepage task.")
+    .max(100),
+});
+
+function mapHomeTaskRow(
+  row: Record<string, unknown>,
+  ctx: { activeTaxYear: number; guideTaxYear: number; params: ParameterLookup },
+) {
+  return resolveDeep(
+    {
+      id: String(row.id),
+      label: String(row.label),
+      href: String(row.href ?? ""),
+      iconName: String(row.icon_name ?? ""),
+      sortOrder: Number(row.sort_order ?? 0),
+    },
+    ctx,
+  );
+}
+
+export function createSiteContentRouter(deps: SiteContentRouterDeps = {}): IRouter {
+  const router: IRouter = Router();
+  const resolvePool = () => (deps.getPool ? deps.getPool() : getNeonPool());
+
 router.get("/site/bootstrap", async (_req, res) => {
   try {
-    const pool = getNeonPool();
+    const pool = resolvePool();
     const trainingSchemaRes = await pool.query(
       `SELECT to_regclass('public.training_roles') AS training_roles_table`,
     );
@@ -313,7 +348,7 @@ router.get("/site/bootstrap", async (_req, res) => {
         `SELECT id, placement, label, href, icon_name, sort_order
          FROM site_prompts
          WHERE is_active = true
-         ORDER BY placement ASC, sort_order ASC`,
+         ORDER BY placement ASC, sort_order ASC, id ASC`,
       ),
       pool.query(`SELECT setting_key, value_text FROM site_settings`),
       pool.query(
@@ -422,6 +457,7 @@ router.get("/site/bootstrap", async (_req, res) => {
           label: String(row.label),
           href: String(row.href ?? ""),
           iconName: String(row.icon_name ?? ""),
+          sortOrder: Number(row.sort_order ?? 0),
         },
         siteCtx,
       ),
@@ -574,8 +610,9 @@ router.get("/site/bootstrap", async (_req, res) => {
 
 router.get("/site/moderator", async (_req, res) => {
   try {
-    const pool = getNeonPool();
-    const [guidesRes, correctionsRes, signalsRes, suggestionsRes, syncRes] = await Promise.all([
+    const pool = resolvePool();
+    const [guidesRes, correctionsRes, signalsRes, suggestionsRes, syncRes, homeTasksRes, seasonRes] =
+      await Promise.all([
       pool.query(
         `SELECT *, (next_review_on IS NOT NULL AND next_review_on <= CURRENT_DATE) AS review_due
          FROM guides
@@ -601,7 +638,22 @@ router.get("/site/moderator", async (_req, res) => {
          FROM sync_state
          ORDER BY source_key ASC`,
       ),
+      pool.query(
+        `SELECT id, label, href, icon_name, sort_order
+         FROM site_prompts
+         WHERE placement = 'home_task' AND is_active = true
+         ORDER BY sort_order ASC, id ASC`,
+      ),
+      pool.query(
+        `SELECT tax_year
+         FROM tax_seasons
+         ORDER BY is_active DESC, tax_year DESC
+         LIMIT 1`,
+      ),
     ]);
+
+    const activeTaxYear = Number(seasonRes.rows[0]?.tax_year ?? new Date().getFullYear());
+    const taskCtx = { activeTaxYear, guideTaxYear: activeTaxYear, params: new Map<string, string>() };
 
     const allGuides = guidesRes.rows.map(mapGuideRow);
     const publishedGuides = allGuides.filter((g) => g.status === "published");
@@ -617,6 +669,7 @@ router.get("/site/moderator", async (_req, res) => {
       drafts,
       guidesNeedingReview,
       corrections: correctionsRes.rows.map(mapCorrectionRow),
+      homeTasks: homeTasksRes.rows.map((row) => mapHomeTaskRow(row, taskCtx)),
       topicSignals: signalsRes.rows.map((row) => ({
         month: String(row.month),
         topicArea: String(row.topic_area),
@@ -672,7 +725,7 @@ router.get("/parameters", async (req, res) => {
   }
 
   try {
-    const pool = getNeonPool();
+    const pool = resolvePool();
     const clauses = ["status = 'active'"];
     const values: unknown[] = [];
 
@@ -729,7 +782,7 @@ router.post("/guides/:slug/helpful", async (req, res) => {
   }
 
   try {
-    const pool = getNeonPool();
+    const pool = resolvePool();
     const column = parsed.data.helpful ? "helpful_yes" : "helpful_no";
     const result = await pool.query(
       `UPDATE guides
@@ -805,7 +858,7 @@ router.post("/errata/reports", async (req, res) => {
   }
 
   try {
-    const pool = getNeonPool();
+    const pool = resolvePool();
     const seasonRes = await pool.query(
       `SELECT tax_year FROM tax_seasons ORDER BY is_active DESC, tax_year DESC LIMIT 1`,
     );
@@ -841,4 +894,97 @@ router.post("/errata/reports", async (req, res) => {
   }
 });
 
-export default router;
+router.put("/admin/home-tasks/order", async (req, res) => {
+  try {
+    const pool = resolvePool();
+    const access = await resolvePartnerAccess(req, pool, deps.authDeps);
+    if (!access.authenticated || !access.userId) {
+      res.status(401).json({
+        error: "Sign in with a moderator account to reorder homepage tasks.",
+        code: "UNAUTHORIZED",
+      });
+      return;
+    }
+    if (!access.verifiedMember || !isModeratorRole(access.role)) {
+      res.status(403).json({
+        error: "Moderator access is required to reorder homepage tasks.",
+        code: "MODERATOR_REQUIRED",
+      });
+      return;
+    }
+
+    const parsed = homeTaskOrderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Provide an ordered list of active homepage task IDs.",
+        code: "INVALID_HOME_TASK_ORDER",
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+
+    const { taskIds } = parsed.data;
+    if (new Set(taskIds).size !== taskIds.length) {
+      res.status(400).json({
+        error: "Task order cannot contain duplicate task IDs.",
+        code: "INVALID_HOME_TASK_ORDER",
+      });
+      return;
+    }
+
+    const [existingRes, seasonRes] = await Promise.all([
+      pool.query(
+        `SELECT id
+         FROM site_prompts
+         WHERE placement = 'home_task' AND is_active = true
+         ORDER BY sort_order ASC, id ASC`,
+      ),
+      pool.query(
+        `SELECT tax_year
+         FROM tax_seasons
+         ORDER BY is_active DESC, tax_year DESC
+         LIMIT 1`,
+      ),
+    ]);
+
+    const activeIds = existingRes.rows.map((row) => String(row.id));
+    const activeIdSet = new Set(activeIds);
+    const matchesExactly =
+      activeIds.length === taskIds.length && taskIds.every((id) => activeIdSet.has(id));
+
+    if (!matchesExactly) {
+      res.status(400).json({
+        error: "Task order must include every active homepage task exactly once.",
+        code: "INVALID_HOME_TASK_ORDER",
+      });
+      return;
+    }
+
+    const updateRes = await pool.query(
+      `UPDATE site_prompts AS prompt
+       SET sort_order = ordered.position::integer,
+           updated_at = now()
+       FROM unnest($1::text[]) WITH ORDINALITY AS ordered(id, position)
+       WHERE prompt.id = ordered.id
+         AND prompt.placement = 'home_task'
+         AND prompt.is_active = true
+       RETURNING prompt.id, prompt.label, prompt.href, prompt.icon_name, prompt.sort_order`,
+      [taskIds],
+    );
+
+    const activeTaxYear = Number(seasonRes.rows[0]?.tax_year ?? new Date().getFullYear());
+    const taskCtx = { activeTaxYear, guideTaxYear: activeTaxYear, params: new Map<string, string>() };
+    const homeTasks = updateRes.rows
+      .map((row) => mapHomeTaskRow(row, taskCtx))
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
+
+    res.json({ homeTasks });
+  } catch (err) {
+    handleDbError(res, err, "PUT /api/admin/home-tasks/order");
+  }
+});
+
+  return router;
+}
+
+export default createSiteContentRouter();

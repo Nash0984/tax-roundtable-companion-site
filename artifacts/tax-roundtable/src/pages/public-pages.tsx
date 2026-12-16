@@ -112,7 +112,9 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
   const newest = [...data.guides]
     .sort((a, b) => b.lastReviewedOn.localeCompare(a.lastReviewedOn))
     .slice(0, 4);
-  const tasks = data.prompts.filter((p) => p.placement === "home_task");
+  const tasks = [...data.prompts]
+    .filter((p) => p.placement === "home_task")
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   const primaryTasks = tasks.slice(0, 4);
   const secondaryTasks = tasks.slice(4);
   const groupsIoUrl = safeHttpsHref(data.settings.groups_io_url || "");

@@ -10,6 +10,7 @@ import {
 } from "@workspace/api-zod";
 import app from "../app";
 import { apiNotFoundHandler, errorHandler } from "../middlewares/error-handler";
+import { createSiteContentRouter } from "./site-content";
 
 async function startServer(
   handler: express.Express,
@@ -683,6 +684,29 @@ describe("API server endpoints", () => {
             ],
           };
         }
+        if (sql.includes("FROM site_prompts")) {
+          return {
+            rows: [
+              {
+                id: "task-scope",
+                label: "Check if we can prepare this return",
+                href: "/guides/?topic=virtual-diy-and-scope&year=all",
+                icon_name: "Check",
+                sort_order: 1,
+              },
+              {
+                id: "task-current-numbers",
+                label: "Look up a {{active_tax_year}} number",
+                href: "/guides/?topic=tax-law-and-forms",
+                icon_name: "Search",
+                sort_order: 2,
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM tax_seasons")) {
+          return { rows: [{ tax_year: 2026 }] };
+        }
         return { rows: [] };
       });
 
@@ -692,6 +716,7 @@ describe("API server endpoints", () => {
         publishedGuides: { slug: string }[];
         drafts: { slug: string }[];
         guidesNeedingReview: { slug: string }[];
+        homeTasks: { id: string; label: string; sortOrder: number }[];
       };
 
       assert.equal(body.publishedGuides.length, 3);
@@ -703,6 +728,22 @@ describe("API server endpoints", () => {
         body.guidesNeedingReview.map((g) => g.slug),
         ["needs-review-date", "needs-review-source"],
       );
+      assert.deepEqual(body.homeTasks, [
+        {
+          id: "task-scope",
+          label: "Check if we can prepare this return",
+          href: "/guides/?topic=virtual-diy-and-scope&year=all",
+          iconName: "Check",
+          sortOrder: 1,
+        },
+        {
+          id: "task-current-numbers",
+          label: "Look up a 2026 number",
+          href: "/guides/?topic=tax-law-and-forms",
+          iconName: "Search",
+          sortOrder: 2,
+        },
+      ]);
     });
   });
 
@@ -1333,5 +1374,187 @@ describe("API unexpected error handling", () => {
       error: "Internal server error.",
       code: "INTERNAL_SERVER_ERROR",
     });
+  });
+});
+
+describe("PUT /api/admin/home-tasks/order", () => {
+  async function withSiteContentServer(
+    query: QueryStub,
+    authDeps: NonNullable<Parameters<typeof createSiteContentRouter>[0]>["authDeps"],
+    run: (url: string) => Promise<void>,
+  ) {
+    const subApp = express();
+    subApp.use(express.json());
+    subApp.use(
+      "/api",
+      createSiteContentRouter({
+        getPool: () => ({ query }) as never,
+        authDeps,
+      }),
+    );
+    const { server, baseUrl } = await startServer(subApp);
+    try {
+      await run(baseUrl);
+    } finally {
+      await stopServer(server);
+    }
+  }
+
+  it("returns 401 when unauthenticated and 403 when signed in as a non-moderator member", async () => {
+    await withSiteContentServer(
+      async () => ({ rows: [] }),
+      { getUserId: () => null },
+      async (url) => {
+        const res = await fetch(`${url}/api/admin/home-tasks/order`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ taskIds: ["task-scope"] }),
+        });
+        assert.equal(res.status, 401);
+        const body = (await res.json()) as { code: string };
+        assert.equal(body.code, "UNAUTHORIZED");
+      },
+    );
+
+    await withSiteContentServer(
+      async () => ({ rows: [] }),
+      {
+        getUserId: () => "user_member",
+        getVerifiedEmails: async () => ["member@partner.org"],
+        lookupModeratorRole: async () => null,
+        lookupGroupsIoRole: async () => "member",
+        hasGroupsIoConfig: () => true,
+      },
+      async (url) => {
+        const res = await fetch(`${url}/api/admin/home-tasks/order`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ taskIds: ["task-scope"] }),
+        });
+        assert.equal(res.status, 403);
+        const body = (await res.json()) as { code: string };
+        assert.equal(body.code, "MODERATOR_REQUIRED");
+      },
+    );
+  });
+
+  it("rejects duplicate, missing, or unknown task IDs with 400", async () => {
+    const moderatorAuth = {
+      getUserId: () => "user_mod",
+      getVerifiedEmails: async () => ["mod@partner.org"],
+      lookupModeratorRole: async () => "moderator" as const,
+      hasGroupsIoConfig: () => false,
+    };
+
+    await withSiteContentServer(
+      async (sql) => {
+        if (sql.includes("FROM site_prompts")) {
+          return { rows: [{ id: "task-a" }, { id: "task-b" }] };
+        }
+        if (sql.includes("FROM tax_seasons")) {
+          return { rows: [{ tax_year: 2026 }] };
+        }
+        return { rows: [] };
+      },
+      moderatorAuth,
+      async (url) => {
+        for (const payload of [
+          { taskIds: [] },
+          { taskIds: ["task-a", "task-a"] },
+          { taskIds: ["task-a"] },
+          { taskIds: ["task-a", "task-unknown"] },
+        ]) {
+          const res = await fetch(`${url}/api/admin/home-tasks/order`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          assert.equal(res.status, 400);
+          const body = (await res.json()) as { code: string };
+          assert.equal(body.code, "INVALID_HOME_TASK_ORDER");
+        }
+      },
+    );
+  });
+
+  it("atomically updates sort_order for verified moderators and returns the reordered tasks", async () => {
+    const tasks = [
+      {
+        id: "task-scope",
+        label: "Check if we can prepare this return",
+        href: "/guides/?topic=virtual-diy-and-scope&year=all",
+        icon_name: "Check",
+        sort_order: 1,
+      },
+      {
+        id: "task-current-numbers",
+        label: "Look up a {{active_tax_year}} number",
+        href: "/guides/?topic=tax-law-and-forms",
+        icon_name: "Search",
+        sort_order: 2,
+      },
+      {
+        id: "task-efile-reject",
+        label: "Fix an e-file reject",
+        href: "/guides/?topic=software-and-efile&year=all",
+        icon_name: "FileText",
+        sort_order: 3,
+      },
+    ];
+
+    let capturedOrder: string[] | null = null;
+    await withSiteContentServer(
+      async (sql, values) => {
+        if (sql.includes("SELECT id") && sql.includes("FROM site_prompts")) {
+          return { rows: tasks.map((t) => ({ id: t.id })) };
+        }
+        if (sql.includes("FROM tax_seasons")) {
+          return { rows: [{ tax_year: 2026 }] };
+        }
+        if (sql.includes("UPDATE site_prompts")) {
+          const orderedIds = (values?.[0] as string[]) ?? [];
+          capturedOrder = orderedIds;
+          return {
+            rows: orderedIds.map((id, idx) => {
+              const found = tasks.find((t) => t.id === id)!;
+              return { ...found, sort_order: idx + 1 };
+            }),
+          };
+        }
+        return { rows: [] };
+      },
+      {
+        getUserId: () => "user_mod",
+        getVerifiedEmails: async () => ["mod@partner.org"],
+        lookupModeratorRole: async () => "moderator",
+        hasGroupsIoConfig: () => false,
+      },
+      async (url) => {
+        const res = await fetch(`${url}/api/admin/home-tasks/order`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            taskIds: ["task-efile-reject", "task-current-numbers", "task-scope"],
+          }),
+        });
+        assert.equal(res.status, 200);
+        const body = (await res.json()) as {
+          homeTasks: { id: string; label: string; sortOrder: number }[];
+        };
+        assert.deepEqual(capturedOrder, [
+          "task-efile-reject",
+          "task-current-numbers",
+          "task-scope",
+        ]);
+        assert.deepEqual(
+          body.homeTasks.map((t) => ({ id: t.id, label: t.label, sortOrder: t.sortOrder })),
+          [
+            { id: "task-efile-reject", label: "Fix an e-file reject", sortOrder: 1 },
+            { id: "task-current-numbers", label: "Look up a 2026 number", sortOrder: 2 },
+            { id: "task-scope", label: "Check if we can prepare this return", sortOrder: 3 },
+          ],
+        );
+      },
+    );
   });
 });
