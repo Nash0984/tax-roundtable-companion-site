@@ -14,10 +14,6 @@ COPY artifacts/api-server ./artifacts/api-server
 COPY artifacts/tax-roundtable ./artifacts/tax-roundtable
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @workspace/api-server run build
-ARG VITE_CLERK_PUBLISHABLE_KEY
-ARG VITE_CLERK_PROXY_URL=""
-ENV VITE_CLERK_PUBLISHABLE_KEY=$VITE_CLERK_PUBLISHABLE_KEY
-ENV VITE_CLERK_PROXY_URL=$VITE_CLERK_PROXY_URL
 RUN BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build
 
 FROM --platform=linux/amd64 node:24-slim AS runtime

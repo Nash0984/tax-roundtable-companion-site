@@ -13,8 +13,6 @@
     "sync:groupsio-topics": "tsx ./src/scripts/sync-groupsio-topics.ts"
   },
   "dependencies": {
-    "@clerk/express": "^2.1.109",
-    "@clerk/shared": "^4.53.3",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
     "cookie-parser": "^1.4.7",
@@ -22,6 +20,7 @@
     "drizzle-orm": "catalog:",
     "express": "^5.3.0",
     "http-proxy-middleware": "^4.2.2",
+    "jose": "^6.3.1",
     "pino": "^9.14.0",
     "pino-http": "^10.5.0",
     "zod": "catalog:"

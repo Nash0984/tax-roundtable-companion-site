@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Show, useClerk } from "@clerk/react";
 import { Link } from "wouter";
+import { useAuth } from "@/lib/auth";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -294,7 +294,7 @@ const EMPTY_FORM = {
 };
 
 export function CalendarSubmitPage() {
-  const { signOut } = useClerk();
+  const { isSignedIn, signOut } = useAuth();
   const { data: siteData } = useSiteData();
   const access = usePartnerAccess();
   const verified = Boolean(access.data?.verifiedMember);
@@ -378,18 +378,17 @@ export function CalendarSubmitPage() {
               <p>{access.data?.message || "Event submissions are available to verified members of participating partner groups."}</p>
               <p>After signing in, your Groups.io membership must be verified before the submission form is available.</p>
               <div className="btn-row">
-                <Show when="signed-out">
+                {!isSignedIn ? (
                   <Link className="btn" href="/sign-in">Continue to sign in</Link>
-                </Show>
-                <Show when="signed-in">
+                ) : (
                   <button
                     className="btn btn-outline"
                     type="button"
-                    onClick={() => void signOut({ redirectUrl: `${basePath}/sign-in` })}
+                    onClick={() => void signOut(`${basePath}/sign-in`)}
                   >
                     <LogOut size={16} aria-hidden="true" /> Switch account
                   </button>
-                </Show>
+                )}
               </div>
             </div>
           </section>
@@ -448,7 +447,7 @@ export function CalendarSubmitPage() {
                 <button
                   className="linkbtn small"
                   type="button"
-                  onClick={() => void signOut({ redirectUrl: basePath || "/" })}
+                  onClick={() => void signOut(basePath || "/")}
                 >
                   Sign out
                 </button>
@@ -465,7 +464,7 @@ export function CalendarSubmitPage() {
 }
 
 export function AdminEventsPage() {
-  const { signOut } = useClerk();
+  const { isSignedIn, signOut } = useAuth();
   const access = usePartnerAccess();
   const canReview = Boolean(
     access.data?.verifiedMember && ["moderator", "admin"].includes(access.data?.role || ""),
@@ -529,15 +528,15 @@ export function AdminEventsPage() {
           <div><p className="eyebrow">Moderator workspace</p><h1>Partner event review</h1></div>
           <div className="btn-row">
             <Link href="/calendar/">View public calendar</Link>
-            <Show when="signed-in">
+            {isSignedIn && (
               <button
                 className="linkbtn"
                 type="button"
-                onClick={() => void signOut({ redirectUrl: basePath || "/" })}
+                onClick={() => void signOut(basePath || "/")}
               >
                 Sign out
               </button>
-            </Show>
+            )}
           </div>
         </div>
         <p className="lead">Check relevance and completeness before a partner event is published. Only approved partner events appear publicly.</p>

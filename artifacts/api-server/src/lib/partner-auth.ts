@@ -1,6 +1,7 @@
 import type { Request } from "express";
-import { clerkClient, getAuth } from "@clerk/express";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 import type { getNeonPool } from "@workspace/db/neon";
+import { resolveNeonAuthUrl } from "../middlewares/neonAuthProxy";
 import {
   fetchGroupsIoGroupAndSubgroups,
   lookupGroupsIoMemberRole,
@@ -24,11 +25,17 @@ export interface PartnerAccessResolution {
 }
 
 export interface PartnerAuthDeps {
-  getUserId?: (req: Request) => string | null;
-  getVerifiedEmails?: (userId: string) => Promise<string[]>;
+  getUserId?: (req: Request) => string | null | Promise<string | null>;
+  getVerifiedEmails?: (userId: string, req?: Request) => Promise<string[]>;
   lookupGroupsIoRole?: (email: string) => Promise<AppRole | null>;
   lookupModeratorRole?: (pool: NeonPool, email: string) => Promise<AppRole | null>;
   hasGroupsIoConfig?: () => boolean;
+}
+
+interface VerifiedNeonSession {
+  userId: string;
+  email: string | null;
+  emailVerified: boolean;
 }
 
 const DOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
@@ -59,30 +66,105 @@ export function isModeratorRole(role: PartnerRole): boolean {
   return role === "moderator" || role === "admin";
 }
 
-function defaultGetUserId(req: Request): string | null {
+const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+
+function getRemoteJwks(neonAuthUrl: string) {
+  const jwksUrl = `${neonAuthUrl}/.well-known/jwks.json`;
+  let cached = jwksCache.get(jwksUrl);
+  if (!cached) {
+    cached = createRemoteJWKSet(new URL(jwksUrl));
+    jwksCache.set(jwksUrl, cached);
+  }
+  return cached;
+}
+
+const sessionRequestCache = new WeakMap<Request, Promise<VerifiedNeonSession | null>>();
+
+async function resolveNeonAuthSessionUncached(req: Request): Promise<VerifiedNeonSession | null> {
+  const neonAuthUrl = resolveNeonAuthUrl();
+  if (!neonAuthUrl) return null;
+
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+    const token = authHeader.slice(7).trim();
+    if (token) {
+      try {
+        const origin = new URL(neonAuthUrl).origin;
+        const { payload } = await jwtVerify(token, getRemoteJwks(neonAuthUrl), {
+          issuer: origin,
+          audience: origin,
+        });
+        const userId =
+          typeof payload.sub === "string"
+            ? payload.sub
+            : typeof payload.id === "string"
+              ? payload.id
+              : null;
+        if (!userId) return null;
+        const email =
+          typeof payload.email === "string" ? payload.email.trim().toLowerCase() : null;
+        return {
+          userId,
+          email,
+          emailVerified: payload.emailVerified === true || payload.email_verified === true,
+        };
+      } catch (err) {
+        logger.debug({ err }, "Bearer JWT verification failed against Neon Auth JWKS");
+        return null;
+      }
+    }
+  }
+
+  const cookieHeader = req.headers.cookie;
+  if (!cookieHeader) return null;
+
   try {
-    const auth = getAuth(req);
-    const claimsUserId =
-      auth?.sessionClaims && typeof auth.sessionClaims.userId === "string"
-        ? auth.sessionClaims.userId
-        : null;
-    return claimsUserId || auth?.userId || null;
-  } catch {
+    const response = await fetch(`${neonAuthUrl}/get-session`, {
+      method: "GET",
+      headers: {
+        cookie: cookieHeader,
+        accept: "application/json",
+      },
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as {
+      session?: { userId?: unknown } | null;
+      user?: { id?: unknown; email?: unknown; emailVerified?: unknown } | null;
+    } | null;
+
+    if (!data?.session || !data?.user?.id) return null;
+    const userId = String(data.user.id);
+    const email =
+      typeof data.user.email === "string" ? data.user.email.trim().toLowerCase() : null;
+    return {
+      userId,
+      email,
+      emailVerified: data.user.emailVerified === true,
+    };
+  } catch (err) {
+    logger.warn({ err }, "Neon Auth session lookup failed");
     return null;
   }
 }
 
-async function defaultGetVerifiedEmails(userId: string): Promise<string[]> {
-  const user = await clerkClient.users.getUser(userId);
-  const verified = (user.emailAddresses ?? [])
-    .filter((entry) => entry.verification?.status === "verified" && Boolean(entry.emailAddress))
-    .sort((a, b) => {
-      if (a.id === user.primaryEmailAddressId) return -1;
-      if (b.id === user.primaryEmailAddressId) return 1;
-      return 0;
-    })
-    .map((entry) => entry.emailAddress.trim().toLowerCase());
-  return [...new Set(verified)];
+export function resolveNeonAuthSession(req: Request): Promise<VerifiedNeonSession | null> {
+  const cached = sessionRequestCache.get(req);
+  if (cached) return cached;
+  const pending = resolveNeonAuthSessionUncached(req);
+  sessionRequestCache.set(req, pending);
+  return pending;
+}
+
+async function defaultGetUserId(req: Request): Promise<string | null> {
+  const session = await resolveNeonAuthSession(req);
+  return session?.userId ?? null;
+}
+
+async function defaultGetVerifiedEmails(_userId: string, req?: Request): Promise<string[]> {
+  if (!req) return [];
+  const session = await resolveNeonAuthSession(req);
+  if (!session?.email || !session.emailVerified) return [];
+  return [session.email];
 }
 
 async function defaultLookupModeratorRole(pool: NeonPool, email: string): Promise<AppRole | null> {
@@ -139,7 +221,7 @@ export async function resolvePartnerAccess(
   deps: PartnerAuthDeps = {},
 ): Promise<PartnerAccessResolution> {
   const getUserId = deps.getUserId ?? defaultGetUserId;
-  const userId = getUserId(req);
+  const userId = await getUserId(req);
 
   if (!userId) {
     return {
@@ -155,9 +237,9 @@ export async function resolvePartnerAccess(
   const getVerifiedEmails = deps.getVerifiedEmails ?? defaultGetVerifiedEmails;
   let verifiedEmails: string[];
   try {
-    verifiedEmails = await getVerifiedEmails(userId);
+    verifiedEmails = await getVerifiedEmails(userId, req);
   } catch (err) {
-    logger.error({ err }, "Failed to read verified email addresses from Clerk");
+    logger.error({ err }, "Failed to read verified email addresses from Neon Auth");
     return {
       authenticated: true,
       userId,
