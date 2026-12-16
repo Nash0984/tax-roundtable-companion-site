@@ -1,6 +1,5 @@
-import { useEffect } from "react";
 import { SignIn, SignUp } from "@clerk/react";
-import { Route, Switch, useLocation } from "wouter";
+import { Route, Switch } from "wouter";
 import { basePath } from "@/App";
 import { Breadcrumbs, SiteShell } from "@/components/content-ui";
 import { AssistantPage } from "@/pages/assistant-page";
@@ -18,7 +17,6 @@ import {
   SiteOpsPage,
   SiteSearchPage,
 } from "@/pages/public-pages";
-import { useSiteData } from "@/lib/site-data";
 
 function ClerkSignInPage() {
   return (
@@ -57,54 +55,6 @@ function ClerkSignUpPage() {
 }
 
 export function RouteTable() {
-  const [location] = useLocation();
-  const { data } = useSiteData();
-
-  useEffect(() => {
-    const slug = location.match(/^\/guides\/([^/]+)/)?.[1];
-    const guide = slug ? data?.guides.find((item) => item.slug === slug) : undefined;
-    const title =
-      location.startsWith("/guides") && guide
-        ? `${location.includes("/print/") ? "Print: " : ""}${guide.title}`
-        : location.startsWith("/guides")
-          ? "Tax Prep Reference"
-          : location.startsWith("/site-ops")
-            ? "Site Operations"
-            : location.startsWith("/search")
-              ? "Search"
-              : location.startsWith("/errata")
-                ? "Pub corrections"
-                : location.startsWith("/files")
-                  ? "Forms & IRS pubs"
-                  : location.startsWith("/training")
-                    ? "Learn & Certify"
-                    : location.startsWith("/assistant")
-                      ? "Ask"
-                  : location.startsWith("/calendar/submit")
-                    ? "Submit a partner event"
-                    : location.startsWith("/calendar")
-                      ? "Tax-season calendar"
-                      : location.startsWith("/admin/events")
-                        ? "Partner event review"
-                        : location.startsWith("/admin/sign-in")
-                          ? "Moderator sign-in"
-                          : location.startsWith("/admin")
-                            ? "Moderator desk"
-                            : location.startsWith("/sign-in")
-                              ? "Sign in"
-                              : location.startsWith("/sign-up")
-                                ? "Create account"
-                                : location === "/"
-                                  ? data?.settings.site_title || ""
-                                  : "Page not found";
-    const siteTitle = data?.settings.site_title || "";
-    if (siteTitle) {
-      document.title = !title || title === siteTitle ? siteTitle : `${title} | ${siteTitle}`;
-    } else if (title) {
-      document.title = title;
-    }
-  }, [location, data?.guides, data?.settings]);
-
   return (
     <Switch>
       <Route path="/" component={HomePage} />
