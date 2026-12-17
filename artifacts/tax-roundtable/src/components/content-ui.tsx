@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { updatePageMetadata } from "@/components/page-metadata";
 import {
@@ -209,6 +210,47 @@ export function Breadcrumbs({ trail }: { trail: { label: string; href?: string }
         ))}
       </ol>
     </nav>
+  );
+}
+
+export function CollapsibleNotice({
+  tone = "info",
+  title,
+  summary,
+  defaultOpen = false,
+  className = "",
+  testId,
+  role,
+  ariaLive,
+  children,
+}: {
+  tone?: "info" | "warn" | "ok";
+  title: string;
+  summary?: string;
+  defaultOpen?: boolean;
+  className?: string;
+  testId?: string;
+  role?: "note" | "status" | "alert";
+  ariaLive?: "polite" | "assertive" | "off";
+  children: ReactNode;
+}) {
+  return (
+    <details
+      className={`alert alert-${tone} alert-disclosure${className ? ` ${className}` : ""}`}
+      open={defaultOpen || undefined}
+      data-testid={testId}
+      role={role}
+      aria-live={ariaLive}
+    >
+      <summary className="alert-disclosure-summary">
+        <span className="alert-disclosure-heading">
+          <strong>{title}</strong>
+          {summary ? <span className="alert-disclosure-preview">{summary}</span> : null}
+        </span>
+        <ChevronDown className="alert-disclosure-icon" size={18} aria-hidden="true" />
+      </summary>
+      <div className="alert-disclosure-body">{children}</div>
+    </details>
   );
 }
 

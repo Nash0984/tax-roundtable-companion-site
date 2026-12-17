@@ -1,7 +1,13 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Breadcrumbs, External, SiteDataGate, SiteShell } from "@/components/content-ui";
+import {
+  Breadcrumbs,
+  CollapsibleNotice,
+  External,
+  SiteDataGate,
+  SiteShell,
+} from "@/components/content-ui";
 import { containsPersonalDetails } from "@/privacy/find-taxpayer-id-numbers";
 import {
   askGroundedAssistant,
@@ -118,30 +124,50 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
         </div>
       </section>
       <div className="wrap page section-body">
-        <div className="alert alert-info" role="note">
-          <strong>Privacy notice:</strong> The Roundtable does not store question text in its
-          reference database. To search passages and generate an answer, it sends your question to
-          the configured embedding provider (for vector search) and sends your question and selected
-          tax year to the configured answer provider; this page does not make claims about either
-          provider’s retention. Your question and answer remain in this page’s temporary memory
-          until you clear the conversation or reload. Automatic checks flag common taxpayer-ID,
-          email, and phone patterns, but do not reliably identify names, addresses, or every
-          sensitive detail. Do not enter taxpayer or client information.
-        </div>
+        <CollapsibleNotice
+          tone="info"
+          title="Privacy notice"
+          summary="No taxpayer details; questions go to search and answer providers"
+          role="note"
+        >
+          <p>
+            The Roundtable does not store question text in its reference database. To search
+            passages and generate an answer, it sends your question to the configured embedding
+            provider (for vector search) and sends your question and selected tax year to the
+            configured answer provider; this page does not make claims about either provider’s
+            retention. Your question and answer remain in this page’s temporary memory until you
+            clear the conversation or reload. Automatic checks flag common taxpayer-ID, email, and
+            phone patterns, but do not reliably identify names, addresses, or every sensitive
+            detail. Do not enter taxpayer or client information.
+          </p>
+        </CollapsibleNotice>
 
-        <div
-          className={`alert assistant-status${statusQuery.isLoading ? " assistant-status-loading" : ""} ${status?.providerConfigured ? "alert-ok" : "alert-warn"}`}
-          data-testid="status-assistant-library"
+        <CollapsibleNotice
+          tone={status?.providerConfigured ? "ok" : "warn"}
+          className={`assistant-status${statusQuery.isLoading ? " assistant-status-loading" : ""}`}
+          testId="status-assistant-library"
           role={statusQuery.isError ? "alert" : "status"}
-          aria-live="polite"
+          ariaLive="polite"
+          defaultOpen={Boolean(statusQuery.isError || (status && !status.providerConfigured))}
+          title={
+            status
+              ? status.providerConfigured
+                ? "Grounded answers are available."
+                : "Generated answers are not available yet."
+              : statusQuery.isError
+                ? `${formatApiError(statusQuery.error, "assistant").title}.`
+                : "Checking the current reference library…"
+          }
+          summary={
+            status
+              ? `${status.ragChunksCount.toLocaleString()} IRS passages${
+                  status.embeddedChunksCount > 0 ? " (vector search)" : " (full-text search)"
+                }`
+              : undefined
+          }
         >
           {status ? (
-            <>
-              <strong>
-                {status.providerConfigured
-                  ? "Grounded answers are available."
-                  : "Generated answers are not available yet."}
-              </strong>{" "}
+            <p>
               This reference currently checks {status.taxParametersCount} verified tax{" "}
               {status.taxParametersCount === 1 ? "parameter" : "parameters"},{" "}
               {status.publishedGuidesCount} published{" "}
@@ -161,22 +187,23 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
                   directly rather than presenting an unsupported answer.
                 </>
               )}
-            </>
+            </p>
           ) : statusQuery.isError ? (
             (() => {
               const statusError = formatApiError(statusQuery.error, "assistant");
               return (
-                <>
-                  <strong>{statusError.title}.</strong> {statusError.message}
-                  {" "}
-                  <button className="linkbtn" type="button" onClick={() => void statusQuery.refetch()}>Try again</button>
-                </>
+                <p>
+                  {statusError.message}{" "}
+                  <button className="linkbtn" type="button" onClick={() => void statusQuery.refetch()}>
+                    Try again
+                  </button>
+                </p>
               );
             })()
           ) : (
-            <>Checking the current reference library…</>
+            <p>Loading the reference library status…</p>
           )}
-        </div>
+        </CollapsibleNotice>
 
         <div className="assistant">
           <section className="assistant-main" aria-label="Volunteer reference question and answer">
@@ -331,9 +358,7 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
                 Your question
               </label>
               <p className="hint" id="assistant-hint">
-                Do not enter taxpayer or client details. The automatic filter checks common
-                taxpayer-ID, email, and phone patterns; it does not reliably identify names,
-                addresses, or every sensitive detail.
+                Do not enter taxpayer or client details. Expand Privacy notice above for details.
               </p>
               <textarea
                 data-testid="input-assistant-question"

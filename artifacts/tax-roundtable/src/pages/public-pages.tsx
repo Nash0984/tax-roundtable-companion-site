@@ -17,6 +17,7 @@ import {
 import {
   Badge,
   Breadcrumbs,
+  CollapsibleNotice,
   External,
   GuideCard,
   GuideContent,
@@ -1071,10 +1072,16 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
       </section>
       <div className="wrap page section-body">
         {verifiedCount === 0 && (
-          <div className="alert alert-warn">
-            <strong>Source-checked entries only.</strong> Current entries are checked against cited
-            IRS sources and are awaiting final moderator verification.
-          </div>
+          <CollapsibleNotice
+            tone="warn"
+            title="Source-checked entries only"
+            summary="Awaiting final moderator verification"
+          >
+            <p>
+              Current entries are checked against cited IRS sources and are awaiting final moderator
+              verification.
+            </p>
+          </CollapsibleNotice>
         )}
         <p>
           <a className="btn btn-outline" href="#report-correction">
@@ -1155,12 +1162,18 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
         </div>
         <section className="formbox" id="report-correction">
           <h2>Report a correction</h2>
-          <div className="alert alert-info">
-            The publication, page, description, and optional IRS source link are saved for moderator
-            review. A report appears publicly only after source verification. Do not include
-            taxpayer or client details. The automatic filter checks common taxpayer-ID, email, and
-            phone patterns; it does not reliably identify names or addresses.
-          </div>
+          <CollapsibleNotice
+            tone="info"
+            title="Review & privacy details"
+            summary="Reviewed before publishing; no taxpayer details"
+          >
+            <p>
+              The publication, page, description, and optional IRS source link are saved for
+              moderator review. A report appears publicly only after source verification. Do not
+              include taxpayer or client details. The automatic filter checks common taxpayer-ID,
+              email, and phone patterns; it does not reliably identify names or addresses.
+            </p>
+          </CollapsibleNotice>
           {notice && (
             <div
               className={`alert ${notice.kind === "error" ? "alert-warn" : "alert-ok"}`}
@@ -1287,10 +1300,16 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
         </div>
       </section>
       <div className="wrap page section-body">
-        <div className="alert alert-info">
-          External IRS publications link directly to their official source; no copy is stored in
-          this app.
-        </div>
+        <CollapsibleNotice
+          tone="info"
+          title="Direct IRS links"
+          summary="Links open official IRS sources; no local PDF copies"
+        >
+          <p>
+            External IRS publications link directly to their official source; no copy is stored in
+            this app.
+          </p>
+        </CollapsibleNotice>
         {tools.length > 0 && (
           <section className="card files-top">
             <h2>Official IRS tools</h2>
