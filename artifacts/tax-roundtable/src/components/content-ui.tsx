@@ -29,12 +29,12 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
   }, [data?.guides, location, siteTitle]);
 
   const nav = [
-    { label: "Home", href: "/", id: "home" },
     { label: "Learn & Certify", href: "/training/", id: "training" },
     { label: "Tax Prep Reference", href: "/guides/", id: "guides" },
     { label: "Site Operations", href: "/site-ops/", id: "site-ops" },
     { label: "Calendar", href: "/calendar/", id: "calendar" },
-    { label: "Ask", href: "/assistant/", id: "assistant" },
+    { label: "Ask the guides", href: "/assistant/", id: "assistant" },
+    { label: "Search", href: "/search/", id: "search" },
   ];
 
   return (
@@ -51,7 +51,12 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
       )}
       <header className="site-header">
         <div className="wrap hdr-row">
-          <Link className="brand" href="/">
+          <Link
+            className="brand"
+            href="/"
+            aria-current={section === "home" ? "page" : undefined}
+            aria-label={`${siteTitle || "Roundtable"} home`}
+          >
             <span className="brand-mark" aria-hidden="true">
               FT
             </span>
@@ -98,6 +103,12 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
             {footerDisclaimer && <p className="ft-disc">{footerDisclaimer}</p>}
             {contentAsOf && <p>Live reference data as of {formatDate(contentAsOf)}.</p>}
           </div>
+          <nav className="footer-links" aria-label="More site pages">
+            <Link href="/files/">Forms &amp; IRS publications</Link>
+            <Link href="/errata/">Pub corrections</Link>
+            <Link href="/calendar/submit/">Submit a partner event</Link>
+            <Link href="/admin/sign-in/">Moderator sign-in</Link>
+          </nav>
           {groupsIoUrl && (
             <div>
               <a href={groupsIoUrl} target="_blank" rel="noopener noreferrer">

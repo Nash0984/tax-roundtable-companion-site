@@ -852,7 +852,7 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
     guides.length + corrections.length + files.length + links.length + parameters.length;
 
   return (
-    <SiteShell>
+    <SiteShell section="search">
       <div className="wrap page">
         <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Search" }]} />
         {!q ? (

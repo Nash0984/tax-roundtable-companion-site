@@ -317,6 +317,15 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
               <p><strong>Keep the source in view.</strong> IRS requirements and certification are official only when confirmed through IRS guidance and your site. Partner and software materials support learning; they do not replace IRS requirements.</p>
             </div>
 
+            <nav className="training-jump-nav" aria-label="On this page">
+              <span>On this page</span>
+              <a href="#universal-heading">Start here</a>
+              <a href="#roles-heading">Choose roles</a>
+              <a href="#paths-heading">Learning paths</a>
+              <a href="#sources-heading">Sources</a>
+              {data.trainingTracks.length > 0 && <a href="#tracks-heading">Certification</a>}
+            </nav>
+
             <section className="training-section" aria-labelledby="universal-heading">
               <div className="training-section-heading">
                 <div>

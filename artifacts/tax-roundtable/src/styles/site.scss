@@ -1308,10 +1308,12 @@ textarea.input { min-height: 128px; resize: vertical; }
 
 /* footer */
 .site-footer { margin-top: 96px; padding: 40px 0; background: #fff; border-top: 1px solid var(--line); font-size: 15px; color: var(--ink2); }
-.ft { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 48px; align-items: start; }
+.ft { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
 .ft p { margin: 0 0 6px; }
 .ft-disc { color: var(--ink); font-weight: 500; }
 .ft a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.footer-links a { min-height: 36px; }
 
 /* Clerk input placeholder contrast */
 .cl-formFieldInput::placeholder { color: #565C65; opacity: 1; }
@@ -1399,6 +1401,10 @@ textarea.input { min-height: 128px; resize: vertical; }
 .training-info-strip p { margin: 0; max-width: none; color: var(--ink2); font-size: 15px; }
 .training-info-strip strong { color: var(--navy); }
 .training-info-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--b10); color: var(--navy); }
+.training-jump-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: -24px 0 8px; }
+.training-jump-nav > span { margin-right: 4px; color: var(--ink3); font-size: 14px; font-weight: 600; }
+.training-jump-nav a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--navy); font-size: 14px; font-weight: 600; text-decoration: none; }
+.training-jump-nav a:hover { border-color: var(--blue); background: var(--b5); }
 .training-section { margin-top: 54px; }
 .training-section-heading {
   display: flex;
