@@ -129,8 +129,8 @@ describe("API server endpoints", () => {
 
   describe("middleware, headers, and error handling", () => {
     it("sets security headers and removes x-powered-by", async () => {
-      const res = await fetch(`${baseUrl}/api/healthz`);
-      assert.equal(res.status, 200);
+      const res = await fetch(`${baseUrl}/api/does-not-exist`);
+      assert.equal(res.status, 404);
       assert.equal(res.headers.get("x-powered-by"), null);
       assert.equal(res.headers.get("x-content-type-options"), "nosniff");
       assert.equal(res.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
@@ -163,10 +163,10 @@ describe("API server endpoints", () => {
   });
 
   describe("GET /api/healthz", () => {
-    it("reports unconfigured when NEON_DATABASE_URL is not set", async () => {
+    it("returns 503 when the required database is not configured", async () => {
       const res = await fetch(`${baseUrl}/api/healthz`);
-      assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), { status: "ok", database: "unconfigured" });
+      assert.equal(res.status, 503);
+      assert.deepEqual(await res.json(), { status: "degraded", database: "unconfigured" });
     });
 
     it("reports connected when the database ping succeeds", async () => {
@@ -1287,6 +1287,8 @@ describe("API server endpoints", () => {
       assert.equal(parsed.evidence.length, 1);
       assert.equal(parsed.evidence[0]?.label, "S1");
       assert.match(parsed.evidence[0]?.text ?? "", /\$5,300/);
+      assert.match(parsed.message, /Automated answers are unavailable/);
+      assert.doesNotMatch(parsed.message, /credential|secret/i);
     });
   });
 });

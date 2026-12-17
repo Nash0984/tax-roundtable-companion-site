@@ -27,6 +27,7 @@ const EMPTY_VERIFICATION = {
   unverifiedFigures: [] as string[],
   unknownCitations: [] as string[],
   failedQuotes: [] as string[],
+  uncitedSentenceCount: 0,
   citationCount: 0,
 };
 
@@ -131,7 +132,7 @@ router.post("/assistant/ask", async (req, res): Promise<void> => {
       answer: null,
       providerId: null,
       message:
-        "No LLM provider credential is configured in server secrets yet. Showing the matched effective-dated tax parameters and verified sources directly instead of generating an answer.",
+        "Automated answers are unavailable right now. The matched tax parameters and verified sources are shown below instead.",
       verification: EMPTY_VERIFICATION,
       evidence,
     });
@@ -171,6 +172,7 @@ router.post("/assistant/ask", async (req, res): Promise<void> => {
         unknownCitations: verification.unknownCitations.length,
         unverifiedFigures: verification.unverifiedFigures.length,
         failedQuotes: verification.failedQuotes.length,
+        uncitedSentenceCount: verification.uncitedSentenceCount,
         citationCount: verification.citationCount,
       },
       "Model response failed deterministic citation/figure verification",
@@ -180,7 +182,7 @@ router.post("/assistant/ask", async (req, res): Promise<void> => {
       answer: null,
       providerId: provider.id,
       message:
-        "The generated answer failed deterministic citation, figure, or quotation checks, so it was withheld. Review the matched tax parameters and verified sources below.",
+        "The generated answer did not pass sentence-level citation, figure, or quotation checks, so it was withheld. Review the matched tax parameters and verified sources below.",
       verification,
       evidence,
     });

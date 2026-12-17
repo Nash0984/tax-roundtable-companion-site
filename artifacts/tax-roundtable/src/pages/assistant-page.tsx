@@ -210,7 +210,7 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
                       {response.status === "verified_answer" && response.answer ? (
                         <div data-testid={`result-assistant-answer-${index + 1}`}>
                           <div className="assistant-verdict" role="status">
-                            <strong>Verified grounded answer</strong>
+                            <strong>Automated checks passed</strong>
                             {response.providerId ? ` (${response.providerId})` : ""} —{" "}
                             {response.verification.citationCount} source{" "}
                             {response.verification.citationCount === 1 ? "citation" : "citations"}
@@ -223,6 +223,10 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
                               : ""}
                             .
                           </div>
+                          <p className="assistant-steps">
+                            These checks validate citations, figures, and direct quotes; review the
+                            linked guidance to confirm it supports the answer.
+                          </p>
                           <div className="answer-copy">
                             {response.answer.split(/\n{2,}/).map((paragraph, pIndex) => (
                               <p key={pIndex}>
@@ -254,6 +258,13 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
                                   : null,
                                 response.verification.failedQuotes.length > 0
                                   ? `${response.verification.failedQuotes.length} unverified quotation(s)`
+                                  : null,
+                                response.verification.uncitedSentenceCount > 0
+                                  ? `${response.verification.uncitedSentenceCount} uncited ${
+                                      response.verification.uncitedSentenceCount === 1
+                                        ? "sentence"
+                                        : "sentences"
+                                    }`
                                   : null,
                                 response.verification.citationCount === 0
                                   ? "no source citations included"

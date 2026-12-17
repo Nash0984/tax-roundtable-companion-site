@@ -12,5 +12,7 @@ export interface AssistantVerification {
   unverifiedFigures: string[];
   unknownCitations: string[];
   failedQuotes: string[];
+  /** @minimum 0 */
+  uncitedSentenceCount: number;
   citationCount: number;
 }

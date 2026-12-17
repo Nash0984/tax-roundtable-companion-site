@@ -15,6 +15,18 @@ export class NeonNotConfiguredError extends Error {
 
 let cachedPool: pg.Pool | null = null;
 let cachedConnectionString: string | null = null;
+const LEGACY_SSL_MODES = new Set(["prefer", "require", "verify-ca"]);
+
+export function normalizeNeonConnectionString(connectionString: string): string {
+  const url = new URL(connectionString);
+  const sslMode = url.searchParams.get("sslmode")?.toLowerCase();
+
+  if (sslMode && LEGACY_SSL_MODES.has(sslMode)) {
+    url.searchParams.set("sslmode", "verify-full");
+  }
+
+  return url.toString();
+}
 
 export function isNeonConfigured(): boolean {
   return Boolean(process.env.NEON_DATABASE_URL?.trim());
@@ -31,7 +43,7 @@ export function getNeonPool(): pg.Pool {
       void cachedPool.end().catch(() => undefined);
     }
     cachedPool = new Pool({
-      connectionString,
+      connectionString: normalizeNeonConnectionString(connectionString),
       max: 10,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,

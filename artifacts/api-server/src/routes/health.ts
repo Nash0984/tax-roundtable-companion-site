@@ -3,9 +3,13 @@ import { getNeonPool, isNeonConfigured } from "@workspace/db/neon";
 
 const router: IRouter = Router();
 
-router.get("/healthz", async (_req, res) => {
+router.get("/healthz", async (req, res) => {
   if (!isNeonConfigured()) {
-    res.json({ status: "ok", database: "unconfigured" });
+    req.log.error(
+      { dependency: "neon_database", reason: "not_configured" },
+      "Readiness check failed",
+    );
+    res.status(503).json({ status: "degraded", database: "unconfigured" });
     return;
   }
 
@@ -13,7 +17,20 @@ router.get("/healthz", async (_req, res) => {
     const pool = getNeonPool();
     await pool.query("SELECT 1");
     res.json({ status: "ok", database: "connected" });
-  } catch {
+  } catch (err) {
+    let errorCode: string | undefined;
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      typeof err.code === "string"
+    ) {
+      errorCode = err.code;
+    }
+    req.log.error(
+      { dependency: "neon_database", errorCode },
+      "Readiness check failed",
+    );
     res.status(503).json({ status: "degraded", database: "error" });
   }
 });

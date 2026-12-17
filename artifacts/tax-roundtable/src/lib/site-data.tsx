@@ -296,6 +296,7 @@ export interface AssistantVerificationData {
   unverifiedFigures: string[];
   unknownCitations: string[];
   failedQuotes: string[];
+  uncitedSentenceCount: number;
   citationCount: number;
 }
 

@@ -302,6 +302,7 @@ components:
         - unverifiedFigures
         - unknownCitations
         - failedQuotes
+        - uncitedSentenceCount
         - citationCount
       properties:
         passed:
@@ -322,6 +323,9 @@ components:
           type: array
           items:
             type: string
+        uncitedSentenceCount:
+          type: integer
+          minimum: 0
         citationCount:
           type: integer
     AssistantAnswer:

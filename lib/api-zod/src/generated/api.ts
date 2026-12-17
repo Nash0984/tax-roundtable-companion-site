@@ -52,6 +52,10 @@ export const AskAssistantBody = zod.object({
   "taxYear": zod.int().min(askAssistantBodyTaxYearMin).max(askAssistantBodyTaxYearMax).optional()
 })
 
+export const askAssistantResponseVerificationUncitedSentenceCountMin = 0;
+
+
+
 export const AskAssistantResponse = zod.object({
   "status": zod.enum(['verified_answer', 'provider_not_configured', 'verification_failed', 'no_matching_evidence', 'provider_error']),
   "answer": zod.string().nullable(),
@@ -63,6 +67,7 @@ export const AskAssistantResponse = zod.object({
   "unverifiedFigures": zod.array(zod.string()),
   "unknownCitations": zod.array(zod.string()),
   "failedQuotes": zod.array(zod.string()),
+  "uncitedSentenceCount": zod.int().min(askAssistantResponseVerificationUncitedSentenceCountMin),
   "citationCount": zod.int()
 }),
   "evidence": zod.array(zod.object({
