@@ -112,20 +112,21 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
           <p className="eyebrow">Grounded reference lookup</p>
           <h1>Ask a tax question</h1>
           <p className="lead">
-            Ask about published VITA and TCE volunteer guidance and official IRS publications, not
-            an individual taxpayer’s situation.
+            Ask about VITA and TCE volunteer guidance and individual federal tax filing rules from
+            official IRS publications, not an individual taxpayer’s personal details.
           </p>
         </div>
       </section>
       <div className="wrap page section-body">
         <div className="alert alert-info" role="note">
           <strong>Privacy notice:</strong> The Roundtable does not store question text in its
-          reference database. To generate an answer, it sends your question and selected tax year to
-          the configured answer provider; this page does not make claims about that provider’s
-          retention. Your question and answer remain in this page’s temporary memory until you clear
-          the conversation or reload. Automatic checks flag common taxpayer-ID, email, and phone
-          patterns, but do not reliably identify names, addresses, or every sensitive detail. Do not
-          enter taxpayer or client information.
+          reference database. To search passages and generate an answer, it sends your question to
+          the configured embedding provider (for vector search) and sends your question and selected
+          tax year to the configured answer provider; this page does not make claims about either
+          provider’s retention. Your question and answer remain in this page’s temporary memory
+          until you clear the conversation or reload. Automatic checks flag common taxpayer-ID,
+          email, and phone patterns, but do not reliably identify names, addresses, or every
+          sensitive detail. Do not enter taxpayer or client information.
         </div>
 
         <div

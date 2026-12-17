@@ -122,30 +122,32 @@ async function main(): Promise<void> {
 
       const client = await pool.connect();
       try {
+        const ids = pendingRes.rows.map((row) => row.id);
+        const vecLiterals = vectors.map((vector) => formatPgVector(vector));
+        const hashes = pendingRes.rows.map((row) => row.content_sha256);
+
         await client.query("BEGIN");
-        for (let i = 0; i < pendingRes.rows.length; i++) {
-          const row = pendingRes.rows[i];
-          const vecLiteral = formatPgVector(vectors[i]);
-          await client.query(
-            `UPDATE public.rag_chunks
-             SET embedding = $1::vector,
-                 embedding_model = $2,
-                 embedded_at = now(),
-                 updated_at = now()
-             WHERE id = $3`,
-            [vecLiteral, provider.id, row.id],
-          );
-          await client.query(
-            `INSERT INTO public.rag_embedding_checkpoints
-               (chunk_id, embedding_model, dimensions, content_sha256, outcome)
-             VALUES ($1, $2, $3, $4, 'embedded')
-             ON CONFLICT (chunk_id, embedding_model) DO UPDATE
-               SET content_sha256 = EXCLUDED.content_sha256,
-                   outcome = EXCLUDED.outcome,
-                   completed_at = now()`,
-            [row.id, provider.id, RAG_EMBEDDING_DIMENSIONS, row.content_sha256],
-          );
-        }
+        await client.query(
+          `UPDATE public.rag_chunks AS target
+           SET embedding = batch.vec::vector,
+               embedding_model = $1,
+               embedded_at = now(),
+               updated_at = now()
+           FROM unnest($2::uuid[], $3::text[]) AS batch(id, vec)
+           WHERE target.id = batch.id`,
+          [provider.id, ids, vecLiterals],
+        );
+        await client.query(
+          `INSERT INTO public.rag_embedding_checkpoints
+             (chunk_id, embedding_model, dimensions, content_sha256, outcome)
+           SELECT batch.id, $1, $2, batch.sha, 'embedded'
+           FROM unnest($3::uuid[], $4::text[]) AS batch(id, sha)
+           ON CONFLICT (chunk_id, embedding_model) DO UPDATE
+             SET content_sha256 = EXCLUDED.content_sha256,
+                 outcome = EXCLUDED.outcome,
+                 completed_at = now()`,
+          [provider.id, RAG_EMBEDDING_DIMENSIONS, ids, hashes],
+        );
         await client.query("COMMIT");
       } catch (err) {
         await client.query("ROLLBACK");

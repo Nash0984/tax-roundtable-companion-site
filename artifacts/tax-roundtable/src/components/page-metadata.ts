@@ -56,7 +56,7 @@ const pages: Record<string, PageMetadata> = {
   "/assistant": {
     title: "Ask a tax question",
     description:
-      "Ask about published VITA/TCE volunteer guidance and official IRS publications. Do not enter taxpayer details; questions are sent to the configured answer provider.",
+      "Ask about VITA/TCE volunteer guidance and individual federal tax filing rules from official IRS publications. Do not enter taxpayer details; questions are sent to the configured search and answer providers.",
     noIndex: true,
   },
   "/calendar": {
