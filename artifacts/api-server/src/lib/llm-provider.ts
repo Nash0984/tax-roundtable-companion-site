@@ -19,9 +19,9 @@ export const SUPPORTED_LLM_PROVIDERS = [
 export type LlmProviderName = (typeof SUPPORTED_LLM_PROVIDERS)[number];
 
 export const DEFAULT_LLM_MODELS: Record<LlmProviderName, string> = {
-  anthropic: "claude-sonnet-5-5",
-  openai: "gpt-6.1-sol",
-  gemini: "gemini-4-neon",
+  anthropic: "claude-haiku-5-5",
+  openai: "gpt-6-luna",
+  gemini: "gemini-4-hydrogen",
   "openai-compatible": "default",
 };
 
@@ -336,24 +336,6 @@ export function resolveConfiguredLlmProvider(): LlmProvider | null {
       return null;
     }
     const allowedHosts = [...extraAllowedHosts];
-    if (explicitProvider === "gemini" && !process.env["GEMINI_API_KEY"]?.trim()) {
-      const replitGeminiKey = process.env["AI_INTEGRATIONS_GEMINI_API_KEY"]?.trim();
-      const replitGeminiBase = process.env["AI_INTEGRATIONS_GEMINI_BASE_URL"]?.trim();
-      if (replitGeminiKey && replitGeminiBase) {
-        try {
-          allowedHosts.push(new URL(replitGeminiBase).hostname);
-        } catch {
-          return null;
-        }
-        const provider = createLlmProvider("gemini", {
-          model: explicitModel,
-          apiKey: replitGeminiKey,
-          baseUrl: replitGeminiBase,
-          allowedHosts,
-        });
-        return provider.configured() ? provider : null;
-      }
-    }
     if (explicitBaseUrl) {
       try {
         allowedHosts.push(new URL(explicitBaseUrl).hostname);
@@ -369,9 +351,9 @@ export function resolveConfiguredLlmProvider(): LlmProvider | null {
     return provider.configured() ? provider : null;
   }
 
-  // Auto-detect from configured server-side credentials in deterministic order.
-  if (process.env["ANTHROPIC_API_KEY"]?.trim()) {
-    return createLlmProvider("anthropic", {
+  // Auto-detect from configured direct vendor API keys (portable across Replit and Railway).
+  if (process.env["GEMINI_API_KEY"]?.trim()) {
+    return createLlmProvider("gemini", {
       model: explicitModel,
       allowedHosts: extraAllowedHosts,
     });
@@ -382,26 +364,11 @@ export function resolveConfiguredLlmProvider(): LlmProvider | null {
       allowedHosts: extraAllowedHosts,
     });
   }
-  if (process.env["GEMINI_API_KEY"]?.trim()) {
-    return createLlmProvider("gemini", {
+  if (process.env["ANTHROPIC_API_KEY"]?.trim()) {
+    return createLlmProvider("anthropic", {
       model: explicitModel,
       allowedHosts: extraAllowedHosts,
     });
-  }
-  const replitGeminiKey = process.env["AI_INTEGRATIONS_GEMINI_API_KEY"]?.trim();
-  const replitGeminiBase = process.env["AI_INTEGRATIONS_GEMINI_BASE_URL"]?.trim();
-  if (replitGeminiKey && replitGeminiBase) {
-    try {
-      const host = new URL(replitGeminiBase).hostname;
-      return createLlmProvider("gemini", {
-        model: explicitModel,
-        apiKey: replitGeminiKey,
-        baseUrl: replitGeminiBase,
-        allowedHosts: [...extraAllowedHosts, host],
-      });
-    } catch {
-      return null;
-    }
   }
   if (process.env["OPENAI_COMPATIBLE_API_KEY"]?.trim() && explicitBaseUrl) {
     try {

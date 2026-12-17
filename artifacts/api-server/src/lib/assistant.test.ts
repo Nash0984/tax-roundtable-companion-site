@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import {
   assertOutboundHostAllowed,
   createLlmProvider,
+  DEFAULT_LLM_MODELS,
   normalizeProviderBaseUrl,
+  resolveConfiguredLlmProvider,
 } from "./llm-provider";
 import {
   buildGroundedPrompt,
@@ -78,6 +80,41 @@ describe("LLM provider adapter", () => {
     assert.throws(() => assertOutboundHostAllowed("https://169.254.169.254/latest", ["169.254.169.254"]), /blocked/);
     assert.throws(() => assertOutboundHostAllowed("https://10.0.0.5/v1", ["10.0.0.5"]), /blocked/);
     assert.throws(() => assertOutboundHostAllowed("https://evil.example.com/v1", ["api.openai.com"]), /allowlist/);
+  });
+
+  it("defaults each direct provider to its economical model and ignores Replit-only proxy vars", () => {
+    assert.equal(DEFAULT_LLM_MODELS.gemini, "gemini-4-hydrogen");
+    assert.equal(DEFAULT_LLM_MODELS.openai, "gpt-6-luna");
+    assert.equal(DEFAULT_LLM_MODELS.anthropic, "claude-haiku-5-5");
+
+    const keys = [
+      "LLM_PROVIDER",
+      "LLM_MODEL",
+      "LLM_BASE_URL",
+      "GEMINI_API_KEY",
+      "OPENAI_API_KEY",
+      "ANTHROPIC_API_KEY",
+      "OPENAI_COMPATIBLE_API_KEY",
+      "AI_INTEGRATIONS_GEMINI_API_KEY",
+      "AI_INTEGRATIONS_GEMINI_BASE_URL",
+    ] as const;
+    const saved = new Map<string, string | undefined>(keys.map((key) => [key, process.env[key]]));
+    try {
+      for (const key of keys) delete process.env[key];
+      process.env["AI_INTEGRATIONS_GEMINI_API_KEY"] = "proxy-only-key";
+      process.env["AI_INTEGRATIONS_GEMINI_BASE_URL"] = "https://proxy.example.com";
+      assert.equal(resolveConfiguredLlmProvider(), null);
+
+      process.env["GEMINI_API_KEY"] = "direct-key";
+      const resolved = resolveConfiguredLlmProvider();
+      assert.equal(resolved?.provider, "gemini");
+      assert.equal(resolved?.model, "gemini-4-hydrogen");
+    } finally {
+      for (const [key, value] of saved.entries()) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
   });
 });
 
