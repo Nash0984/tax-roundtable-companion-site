@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   resolveNeonAuthUrl,
   rewriteSetCookieForFirstParty,
+  stripForwardedHostHeaders,
 } from "./neonAuthProxy";
 
 describe("resolveNeonAuthUrl", () => {
@@ -63,6 +64,23 @@ describe("rewriteSetCookieForFirstParty", () => {
     );
     assert.deepEqual(result, [
       "better-auth.session_token=abc; Path=/; HttpOnly; SameSite=Lax",
+    ]);
+  });
+});
+
+describe("stripForwardedHostHeaders", () => {
+  it("removes reverse-proxy host headers rejected by Neon Auth", () => {
+    const removed: string[] = [];
+    stripForwardedHostHeaders({
+      removeHeader(name: string) {
+        removed.push(name);
+      },
+    });
+    assert.deepEqual(removed, [
+      "x-forwarded-host",
+      "x-forwarded-port",
+      "x-forwarded-prefix",
+      "forwarded",
     ]);
   });
 });

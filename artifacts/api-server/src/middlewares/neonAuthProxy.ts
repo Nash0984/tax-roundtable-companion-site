@@ -59,6 +59,15 @@ export function rewriteSetCookieForFirstParty(
   });
 }
 
+export function stripForwardedHostHeaders(proxyReq: {
+  removeHeader: (name: string) => void;
+}): void {
+  proxyReq.removeHeader("x-forwarded-host");
+  proxyReq.removeHeader("x-forwarded-port");
+  proxyReq.removeHeader("x-forwarded-prefix");
+  proxyReq.removeHeader("forwarded");
+}
+
 /**
  * Proxies same-origin /api/auth/* requests to the active branch's Neon Auth
  * service so browser session cookies are first-party and no build-time auth
@@ -88,6 +97,11 @@ export function neonAuthProxyMiddleware(): RequestHandler {
       return `${baseAuthPath}${stripped.startsWith("/") ? stripped : `/${stripped}`}`;
     },
     on: {
+      proxyReq: (proxyReq) => {
+        // Reverse proxies (such as Railway) attach x-forwarded-host for the
+        // app's public domain, which Neon Auth rejects with INVALID_HOSTNAME.
+        stripForwardedHostHeaders(proxyReq);
+      },
       proxyRes: (proxyRes, req) => {
         const proto = req.headers["x-forwarded-proto"];
         const isHttps =
