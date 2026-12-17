@@ -267,6 +267,120 @@ describe("calendar and partner event routes", () => {
     );
   });
 
+  it("GET /api/partner-events/mine rejects anonymous/non-member requests and isolates submissions per user", async () => {
+    const storedEvents = [
+      {
+        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        title: "Alice Partner Workshop",
+        organization_name: "Alice Org",
+        organization_domain: "alice.org",
+        description: "Workshop for Alice's volunteers.",
+        starts_at: "2027-03-01T15:00:00.000Z",
+        ends_at: "2027-03-01T16:00:00.000Z",
+        time_zone: "America/New_York",
+        event_format: "online",
+        location: "",
+        event_url: "https://alice.org/workshop",
+        status: "pending",
+        review_reason: "",
+        created_at: "2027-01-10T12:00:00.000Z",
+        reviewed_at: null,
+        submitter_user_id: "user_alice",
+        intended_roles: [],
+      },
+      {
+        id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        title: "Bob Partner Briefing",
+        organization_name: "Bob Org",
+        organization_domain: "bob.org",
+        description: "Briefing for Bob's volunteers.",
+        starts_at: "2027-03-02T15:00:00.000Z",
+        ends_at: "2027-03-02T16:00:00.000Z",
+        time_zone: "America/New_York",
+        event_format: "online",
+        location: "",
+        event_url: "https://bob.org/briefing",
+        status: "rejected",
+        review_reason: "Needs clearer description.",
+        created_at: "2027-01-11T12:00:00.000Z",
+        reviewed_at: "2027-01-12T12:00:00.000Z",
+        submitter_user_id: "user_bob",
+        intended_roles: [],
+      },
+    ];
+
+    const query: MockPoolQuery = async (sql, params) => {
+      if (sql.includes("FROM partner_events") && sql.includes("WHERE event.submitter_user_id = $1")) {
+        const userId = params?.[0];
+        const rows = storedEvents.filter((row) => row.submitter_user_id === userId);
+        return { rowCount: rows.length, rows };
+      }
+      return { rowCount: 0, rows: [] };
+    };
+
+    // Anonymous request is rejected with 401
+    await withServer(query, { getUserId: () => null }, async (baseUrl) => {
+      const res = await fetch(`${baseUrl}/api/partner-events/mine`);
+      assert.equal(res.status, 401);
+    });
+
+    // Signed-in non-member is rejected with 403
+    await withServer(
+      query,
+      {
+        getUserId: () => "user_nonmember",
+        getVerifiedEmails: async () => ["guest@example.org"],
+        hasGroupsIoConfig: () => true,
+        lookupGroupsIoRole: async () => null,
+        lookupModeratorRole: async () => null,
+      },
+      async (baseUrl) => {
+        const res = await fetch(`${baseUrl}/api/partner-events/mine`);
+        assert.equal(res.status, 403);
+      },
+    );
+
+    // User Alice sees only Alice's submissions, never Bob's
+    await withServer(
+      query,
+      {
+        getUserId: () => "user_alice",
+        getVerifiedEmails: async () => ["alice@alice.org"],
+        hasGroupsIoConfig: () => true,
+        lookupGroupsIoRole: async () => "member",
+        lookupModeratorRole: async () => null,
+      },
+      async (baseUrl) => {
+        const res = await fetch(`${baseUrl}/api/partner-events/mine`);
+        assert.equal(res.status, 200);
+        const items = (await res.json()) as Array<{ id: string; title: string }>;
+        assert.equal(items.length, 1);
+        assert.equal(items[0].id, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+        assert.equal(items[0].title, "Alice Partner Workshop");
+      },
+    );
+
+    // User Bob sees only Bob's submissions, never Alice's
+    await withServer(
+      query,
+      {
+        getUserId: () => "user_bob",
+        getVerifiedEmails: async () => ["bob@bob.org"],
+        hasGroupsIoConfig: () => true,
+        lookupGroupsIoRole: async () => "member",
+        lookupModeratorRole: async () => null,
+      },
+      async (baseUrl) => {
+        const res = await fetch(`${baseUrl}/api/partner-events/mine`);
+        assert.equal(res.status, 200);
+        const items = (await res.json()) as Array<{ id: string; title: string }>;
+        assert.equal(items.length, 1);
+        assert.equal(items[0].id, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+        assert.equal(items[0].title, "Bob Partner Briefing");
+      },
+    );
+  });
+
   it("validates, stores, and publishes partner-supplied intended volunteer roles", async () => {
     let roleInsertParams: unknown[] | undefined;
     const query: MockPoolQuery = async (sql, params) => {
