@@ -16,6 +16,7 @@ import {
 import { basePath } from "@/App";
 import {
   Breadcrumbs,
+  CollapsibleNotice,
   External,
   safeHttpsHref,
   SiteShell,
@@ -172,18 +173,10 @@ export function CalendarPage() {
   return (
     <SiteShell section="calendar">
       <div className="calendar-intro">
-        <div className="wrap calendar-intro-grid">
-          <div>
-            <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Calendar" }]} />
-            <p className="eyebrow">Dates worth keeping close</p>
-            <h1>Tax season, in one clear view.</h1>
-            <p className="lead">Federal filing dates from the IRS, alongside partner learning events that have been reviewed and approved.</p>
-          </div>
-          <div className="calendar-stamp" aria-label="Calendar scope">
-            <CalendarDays size={25} aria-hidden="true" />
-            <strong>Federal dates<br />+ approved events</strong>
-            <span>No local appointments or volunteer shifts</span>
-          </div>
+        <div className="wrap">
+          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Calendar" }]} />
+          <h1>Tax-season calendar</h1>
+          <p className="lead">Federal IRS filing dates and approved partner learning events.</p>
         </div>
       </div>
       <div className="wrap page calendar-page">
@@ -251,11 +244,20 @@ export function CalendarPage() {
             )) : <div className="empty-panel"><CalendarDays size={22} aria-hidden="true" /><h3>No IRS dates are published here yet</h3><p>Check the IRS source for current filing-season information.</p></div>}
           </div>
         )}
-        <div className="calendar-source-note">
-          <ShieldCheck size={19} aria-hidden="true" />
-          <p>IRS dates are reference points, not a substitute for current IRS instructions. Dates can vary by circumstance.</p>
-          {data?.locatorUrl && safeHttpsHref(data.locatorUrl) && <External href={safeHttpsHref(data.locatorUrl)}>IRS Free Tax Prep locator</External>}
-        </div>
+        <CollapsibleNotice
+          tone="info"
+          title="Calendar scope & IRS reference note"
+          summary="Reference dates only; no local tax-site schedules, shifts, or appointments"
+          role="note"
+        >
+          <p>
+            IRS dates are reference points and can vary by circumstance; confirm deadlines with
+            current IRS instructions.{" "}
+            {data?.locatorUrl && safeHttpsHref(data.locatorUrl) && (
+              <External href={safeHttpsHref(data.locatorUrl)}>IRS Free Tax Prep locator</External>
+            )}
+          </p>
+        </CollapsibleNotice>
 
         <section className="partner-events-section">
           <div className="calendar-controls">
@@ -270,11 +272,9 @@ export function CalendarPage() {
             : error ? null
             : events.length ? <div className="calendar-event-list">{events.map((event: PartnerEvent) => <EventCard event={event} key={event.id} />)}</div>
             : <div className="empty-panel empty-events" data-testid="empty-approved-events">
-              <div className="empty-calendar-icon"><CalendarDays size={23} aria-hidden="true" /></div>
-              <div><h3>No partner events are listed right now</h3><p>When a partner event is reviewed and approved, it will appear here. This calendar does not list local tax-site schedules, appointments, or volunteer shifts.</p></div>
+              <div><h3>No partner events are listed right now</h3><p>Approved partner training sessions appear here.</p></div>
             </div>}
         </section>
-        <p className="calendar-boundary">This is a reference calendar for IRS tax-season dates and approved partner events only.</p>
       </div>
     </SiteShell>
   );
@@ -362,8 +362,7 @@ export function CalendarSubmitPage() {
       <div className="wrap page calendar-submit-page">
         <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Calendar", href: "/calendar/" }, { label: "Submit an event" }]} />
         <div className="submission-heading">
-          <div><p className="eyebrow">Partner calendar</p><h1>Share a learning event.</h1><p className="lead">Submissions are reviewed before they appear on the public calendar. Only partner events are accepted—not tax-site schedules, shifts, or appointments.</p></div>
-          <div className="submission-mark"><UsersRound size={23} aria-hidden="true" /><span>For verified<br />partner members</span></div>
+          <div><p className="eyebrow">Partner calendar</p><h1>Share a learning event</h1><p className="lead">Partner training and briefings are reviewed before publishing (no local site shifts or appointments).</p></div>
         </div>
         {access.isLoading ? (
           <div className="form-skeleton" role="status" aria-label="Checking partner membership"><span /><span /><span /></div>
@@ -371,12 +370,10 @@ export function CalendarSubmitPage() {
           <div className="alert alert-warn" role="alert"><strong>Membership could not be checked.</strong> Try again before submitting. <button className="linkbtn" type="button" onClick={() => void access.refetch()}>Retry check</button></div>
         ) : !verified ? (
           <section className="access-panel" aria-labelledby="access-title">
-            <div className="access-icon"><ShieldCheck size={24} aria-hidden="true" /></div>
             <div>
               <p className="eyebrow">Member verification required</p>
               <h2 id="access-title">Sign in with your partner account</h2>
-              <p>{access.data?.message || "Event submissions are available to verified members of participating partner groups."}</p>
-              <p>After signing in, your Groups.io membership must be verified before the submission form is available.</p>
+              <p>{access.data?.message || "Sign in so we can verify your Groups.io partner membership before opening the form."}</p>
               <div className="btn-row">
                 {!isSignedIn ? (
                   <Link className="btn" href="/sign-in">Continue to sign in</Link>

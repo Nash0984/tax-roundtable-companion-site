@@ -1526,7 +1526,7 @@ textarea.input { min-height: 128px; resize: vertical; }
 .training-step.is-complete .training-check { background: var(--g5); border-color: var(--gbd); color: var(--ink); }
 .training-resources { list-style: none; display: grid; gap: 10px; margin: 14px 0 0; padding: 0; }
 .training-resources li { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--head); }
-.training-resources a { display: inline-flex; align-items: center; gap: 5px; font-weight: 650; }
+.training-resources a { display: flex; width: fit-content; align-items: center; gap: 5px; margin-top: 4px; font-weight: 650; }
 .training-resources li p { margin: 4px 0 0; color: var(--ink2); font-size: 14px; }
 .training-source {
   display: block;

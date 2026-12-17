@@ -143,14 +143,10 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
               returns or schedule site visits.
             </p>
             <div className="home-learning-callout">
-              <span className="home-learning-ic" aria-hidden="true">
-                <GraduationCap size={20} />
-              </span>
               <div className="home-learning-copy">
                 <p className="home-learning-title">New or returning volunteer?</p>
                 <p className="home-learning-desc">
-                  Browse role-based learning paths, VSC requirements, and official IRS
-                  certification links—no account needed.
+                  Role-based learning paths, VSC requirements, and IRS certification links.
                 </p>
                 <Link
                   data-testid="link-home-learn-certify"
@@ -222,15 +218,13 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
       )}
       <section className="wrap quick-reference-strip" aria-label="Calendar and free tax preparation">
         <div className="quick-ref-copy">
-          <span className="quick-ref-icon"><CalendarDays size={20} aria-hidden="true" /></span>
           <div>
-            <p className="eyebrow">Plan the season</p>
-            <h2>Keep the important dates in view.</h2>
-            <p>IRS filing dates and approved partner learning events, without local site schedules or shifts.</p>
+            <h2>Tax-season calendar</h2>
+            <p>Federal IRS filing dates and approved partner learning events.</p>
           </div>
         </div>
         <div className="quick-ref-links">
-          <Link className="btn btn-outline" href="/calendar/">Open the tax-season calendar <ChevronRight size={17} aria-hidden="true" /></Link>
+          <Link className="btn btn-outline" href="/calendar/">Open calendar <ChevronRight size={17} aria-hidden="true" /></Link>
           {locatorHref && <External href={locatorHref}>{locatorLink?.title || "IRS VITA/TCE site locator"}</External>}
         </div>
       </section>
@@ -245,9 +239,6 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
                 : `/guides/?topic=${topic.id}&year=all`;
             return (
               <article className="card topic" key={topic.id}>
-                <span className="t-ic">
-                  <BookOpen size={22} />
-                </span>
                 <h3>
                   <Link href={topicHref}>{topic.name}</Link>
                 </h3>
@@ -1358,11 +1349,9 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
             <ul className="flist">
               {files.map((file) => {
                 const externalUrl = safeHttpsHref(file.externalUrl || "");
+                const cleanNote = (file.note || "").replace(/\.+$/, "");
                 return (
                   <li className="fitem" key={file.id}>
-                    <span className="f-ic">
-                      <FileText />
-                    </span>
                     <div className="f-body">
                       <h3>
                         <a
@@ -1375,10 +1364,7 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
                           <span className="sr-only"> (opens in a new tab)</span>
                         </a>
                       </h3>
-                      <p>
-                        {file.note && `${file.note}. `}External publication. Opens in a new tab; no
-                        copy is stored in this app.
-                      </p>
+                      {cleanNote && <p>{cleanNote}.</p>}
                     </div>
                     <Badge tone="b-gray">{file.tag}</Badge>
                   </li>

@@ -209,11 +209,6 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
           <section className="assistant-main" aria-label="Volunteer reference question and answer">
             {!history.length && (
               <div className="assistant-starters">
-                <p>
-                  Ask a question about a tax rule, threshold, or VITA/TCE procedure. Every
-                  generated answer is checked deterministically against retrieved tax parameters,
-                  citations, figures, and quotations before it is shown.
-                </p>
                 {starters.map((starter, index) => (
                   <button
                     data-testid={`button-assistant-starter-${index + 1}`}

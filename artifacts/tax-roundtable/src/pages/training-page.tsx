@@ -4,14 +4,13 @@ import {
   BookOpen,
   Check,
   CircleHelp,
-  ClipboardCheck,
   ExternalLink,
-  GraduationCap,
   ShieldCheck,
 } from "lucide-react";
 import { Link } from "wouter";
 import {
   Breadcrumbs,
+  CollapsibleNotice,
   External,
   SiteShell,
   safeHttpsHref,
@@ -165,7 +164,6 @@ function RolePath({
           <h3 id={`role-path-${role.id}`}>{plain(role.title)}</h3>
           <p>{plain(role.duties)}</p>
         </div>
-        <span className="training-role-mark" aria-hidden="true"><ClipboardCheck size={20} /></span>
       </header>
       <div className="training-guidance">
         <div>
@@ -250,14 +248,14 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
   const referenceLinks = data.links.filter(
     (link) => Boolean(link.isCoreTrainingReference) && Boolean(safeHttpsHref(link.url)),
   );
-  const universalResources = universalSteps.flatMap((step) => step.resources);
-  const uniqueUniversalResources = universalResources.filter(
-    (resource, index) => universalResources.findIndex((item) => item.id === resource.id) === index,
-  );
-  const allResourceRecords = allSteps.flatMap((step) => step.resources)
+  const referenceLinkUrls = new Set(referenceLinks.map((link) => link.url));
+  const allResourceRecords = allSteps
+    .flatMap((step) => step.resources)
     .concat(data.trainingRoles.flatMap((role) => role.resources));
-  const allResources = allResourceRecords.filter(
-    (resource, index) => allResourceRecords.findIndex((item) => item.id === resource.id) === index,
+  const supplementalResources = allResourceRecords.filter(
+    (resource, index) =>
+      !referenceLinkUrls.has(resource.url) &&
+      allResourceRecords.findIndex((item) => item.id === resource.id) === index,
   );
   const universalDone = universalSteps.filter((step) => completed.includes(step.id)).length;
 
@@ -266,26 +264,15 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
       <div className="training-hero">
         <div className="wrap training-hero-inner">
           <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Learn & Certify" }]} />
-          <div className="training-hero-layout">
-            <div>
-              <p className="eyebrow">Volunteer learning reference · Tax year {data.activeTaxYear}</p>
-              <h1>Know your role. Learn the work. Ask when scope is unclear.</h1>
-              <p className="lead">
-                A role-based reference for VITA and TCE volunteers, built from published IRS,
-                partner, and tax-software resources. Use it alongside your site’s current procedures.
-              </p>
-              <p className="training-year-note">
-                Tax year {data.activeTaxYear} is the year income was earned
-                {activeSeason
-                  ? `; ${activeSeason.filingSeasonYear} is the filing season when returns are prepared and filed.`
-                  : "."}
-              </p>
-            </div>
-            <aside className="training-boundary">
-              <GraduationCap size={22} aria-hidden="true" />
-              <strong>Reference, not certification</strong>
-              <p>Roundtable does not prepare returns, schedule appointments, issue certification, or track learner accounts.</p>
-            </aside>
+          <div>
+            <p className="eyebrow">
+              Tax year {data.activeTaxYear}
+              {activeSeason ? ` · ${activeSeason.filingSeasonYear} filing season` : ""}
+            </p>
+            <h1>Volunteer learning &amp; certification paths</h1>
+            <p className="lead">
+              IRS, partner, and tax-software training steps organized by VITA/TCE volunteer duties.
+            </p>
           </div>
         </div>
       </div>
@@ -297,9 +284,8 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
               <p className="eyebrow">Training reference unavailable</p>
               <h2 id="training-unavailable-heading">This section is being updated.</h2>
               <p>
-                Current role-based learning data has not been published yet. We are migrating this
-                reference; older learning statements are intentionally not shown as current guidance.
-                Check the IRS and your site coordinator for current requirements.
+                Current role-based learning data has not been published yet. Check the IRS and your
+                site coordinator for current requirements.
               </p>
               {referenceLinks.length > 0 && (
                 <ul className="training-quick-links">
@@ -312,10 +298,19 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
           </section>
         ) : (
           <>
-            <div className="training-info-strip" role="note">
-              <span className="training-info-icon"><ShieldCheck size={18} aria-hidden="true" /></span>
-              <p><strong>Keep the source in view.</strong> IRS requirements and certification are official only when confirmed through IRS guidance and your site. Partner and software materials support learning; they do not replace IRS requirements.</p>
-            </div>
+            <CollapsibleNotice
+              tone="info"
+              title="Reference only — not official certification"
+              summary="Verify requirements with the IRS and your site; checklist saves only in this browser"
+              role="note"
+            >
+              <p>
+                Roundtable does not prepare returns, schedule appointments, issue certification, or
+                track learner accounts. IRS requirements are official only when confirmed through
+                IRS guidance and your site coordinator. Checklist marks are stored only in this
+                browser for tax year {data.activeTaxYear}.
+              </p>
+            </CollapsibleNotice>
 
             <nav className="training-jump-nav" aria-label="On this page">
               <span>On this page</span>
@@ -329,12 +324,11 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
             <section className="training-section" aria-labelledby="universal-heading">
               <div className="training-section-heading">
                 <div>
-                  <p className="eyebrow">Start here · Applies across roles</p>
-                  <h2 id="universal-heading">Universal requirement and shared start</h2>
+                  <p className="eyebrow">Start here · Every volunteer</p>
+                  <h2 id="universal-heading">Universal requirements</h2>
                   <p>
-                    The annual Volunteer Standards of Conduct test and signed Form 13615 apply to
-                    every volunteer. Confirming your assigned duties is an orientation step, not an
-                    IRS certification; other training depends on the work you are assigned.
+                    Every volunteer passes the annual Volunteer Standards of Conduct test, signs
+                    Form 13615, and confirms assigned duties with their site coordinator.
                   </p>
                 </div>
                 {universalSteps.length > 0 && (
@@ -342,20 +336,17 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
                 )}
               </div>
               {universalSteps.length ? (
-                <>
-                  <ol className="training-step-list training-universal-list">
-                    {universalSteps.map((step, index) => (
-                      <StepCard
-                        key={step.id}
-                        step={step}
-                        number={index + 1}
-                        complete={completed.includes(step.id)}
-                        onToggle={() => toggleStep(step.id)}
-                      />
-                    ))}
-                  </ol>
-                  <ResourceList resources={uniqueUniversalResources} className="training-universal-resources" />
-                </>
+                <ol className="training-step-list training-universal-list">
+                  {universalSteps.map((step, index) => (
+                    <StepCard
+                      key={step.id}
+                      step={step}
+                      number={index + 1}
+                      complete={completed.includes(step.id)}
+                      onToggle={() => toggleStep(step.id)}
+                    />
+                  ))}
+                </ol>
               ) : (
                 <div className="training-empty">
                   <p>No universal steps are published yet. Check the IRS and your site coordinator for current requirements.</p>
@@ -368,7 +359,7 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
                 <div>
                   <p className="eyebrow">Build your learning view</p>
                   <h2 id="roles-heading">Which duties will you take on?</h2>
-                  <p>Select every role that applies. Paths combine without changing your checklist for other roles.</p>
+                  <p>Select every role that applies to combine their paths below.</p>
                 </div>
                 <span className="training-role-count">{selectedRoles.length} selected</span>
               </div>
@@ -414,10 +405,8 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
                 </div>
               ) : (
                 <div className="training-empty training-empty-select">
-                  <span className="training-empty-mark"><ClipboardCheck size={22} aria-hidden="true" /></span>
                   <div>
-                    <h3>Select one or more roles to see duty-specific learning.</h3>
-                    <p>Role paths can be combined. Universal requirements remain separate above.</p>
+                    <h3>Select one or more roles above to see duty-specific steps.</h3>
                   </div>
                 </div>
               )}
@@ -426,43 +415,40 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
             <section className="training-section training-sources" aria-labelledby="sources-heading">
               <div className="training-section-heading">
                 <div>
-                  <p className="eyebrow">Verify each claim at its source</p>
+                  <p className="eyebrow">Primary links</p>
                   <h2 id="sources-heading">IRS, partner &amp; software references</h2>
-                  <p>Resources below come from the published training data. Their source type and tax year are labeled where provided.</p>
                 </div>
               </div>
-              {referenceLinks.length > 0 && (
-                <div className="training-reference-links">
-                  <h3>IRS role guidance and core publications</h3>
-                  <ul className="training-quick-links">
-                    {referenceLinks.map((link) => (
-                      <li key={link.id}>
-                        <External href={link.url}>{plain(link.title)} <ExternalLink size={14} aria-hidden="true" /></External>
-                        {link.description && <p>{plain(link.description)}</p>}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {allResources.length > 0 ? (
-                <ResourceList resources={allResources} className="training-all-resources" />
-              ) : (
-                <div className="training-empty">
-                  <p>No role resources have been published here yet. Use current IRS guidance and ask a coordinator when a source or duty is unclear.</p>
-                </div>
-              )}
-              <p className="training-disclaimer">
-                A Roundtable checklist is a personal reference only. Marking a step does not represent official IRS training, exam completion, certification, or site authorization.
-              </p>
+              <CollapsibleNotice
+                tone="info"
+                title={`Browse all ${referenceLinks.length + supplementalResources.length} training references`}
+                summary="Official IRS manuals, Link & Learn, TaxSlayer Practice Lab, and partner links"
+              >
+                {referenceLinks.length > 0 && (
+                  <div className="training-reference-links">
+                    <h3>IRS role guidance and core publications</h3>
+                    <ul className="training-quick-links">
+                      {referenceLinks.map((link) => (
+                        <li key={link.id}>
+                          <External href={link.url}>{plain(link.title)} <ExternalLink size={14} aria-hidden="true" /></External>
+                          {link.description && <p>{plain(link.description)}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {supplementalResources.length > 0 && (
+                  <ResourceList resources={supplementalResources} className="training-all-resources" />
+                )}
+              </CollapsibleNotice>
             </section>
 
             {data.trainingTracks.length > 0 && (
               <section className="training-section training-tracks" aria-labelledby="tracks-heading">
                 <div className="training-section-heading">
                   <div>
-                    <p className="eyebrow">Official requirements are determined by IRS</p>
+                    <p className="eyebrow">IRS certification levels</p>
                     <h2 id="tracks-heading">Certification reference</h2>
-                    <p>Use role guidance and the official IRS training route for the selected tax year. This site does not issue or verify certifications.</p>
                   </div>
                 </div>
                 <div className="training-track-list">
@@ -479,10 +465,6 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
                 </div>
               </section>
             )}
-            <footer className="training-local-note">
-              <span><Check size={17} aria-hidden="true" /></span>
-              <p>Checklist marks are stored only in this browser for tax year {data.activeTaxYear}. Selecting roles does not save a profile or change progress for another role. No account or learner tracking is created.</p>
-            </footer>
           </>
         )}
       </div>
