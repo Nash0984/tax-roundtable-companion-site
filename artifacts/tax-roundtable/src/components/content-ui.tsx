@@ -33,7 +33,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
     { label: "Tax Prep Reference", href: "/guides/", id: "guides" },
     { label: "Site Operations", href: "/site-ops/", id: "site-ops" },
     { label: "Calendar", href: "/calendar/", id: "calendar" },
-    { label: "Ask the guides", href: "/assistant/", id: "assistant" },
+    { label: "Ask a tax question", href: "/assistant/", id: "assistant" },
     { label: "Search", href: "/search/", id: "search" },
   ];
 

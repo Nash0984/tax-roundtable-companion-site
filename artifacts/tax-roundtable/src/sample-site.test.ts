@@ -64,7 +64,7 @@ describe("sample site content validation", () => {
   });
 });
 
-describe("Ask the guides passage search and answer check", () => {
+describe("Ask a tax question passage search and answer check", () => {
   it("ranks qualifying-relative and educator passages, excludes unverified corrections, and rejects unverified figures", () => {
     const content = loadSamplePublicSiteContent();
     const passages = buildPassages(content);

@@ -14,4 +14,5 @@ export const AssistantEvidenceItemKind = {
   shared_rule: 'shared_rule',
   guide: 'guide',
   correction: 'correction',
+  irs_publication: 'irs_publication',
 } as const;

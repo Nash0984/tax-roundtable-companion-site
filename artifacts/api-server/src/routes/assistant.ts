@@ -60,6 +60,8 @@ router.get("/assistant/status", async (req, res): Promise<void> => {
       publishedGuidesCount: summary.publishedGuidesCount,
       verifiedCorrectionsCount: summary.verifiedCorrectionsCount,
       taxParametersCount: summary.taxParametersCount,
+      ragChunksCount: summary.ragChunksCount,
+      embeddedChunksCount: summary.embeddedChunksCount,
     });
     res.json(payload);
   } catch (err) {

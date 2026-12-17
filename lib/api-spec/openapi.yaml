@@ -208,6 +208,8 @@ components:
         - publishedGuidesCount
         - verifiedCorrectionsCount
         - taxParametersCount
+        - ragChunksCount
+        - embeddedChunksCount
       properties:
         providerConfigured:
           type: boolean
@@ -230,6 +232,10 @@ components:
         verifiedCorrectionsCount:
           type: integer
         taxParametersCount:
+          type: integer
+        ragChunksCount:
+          type: integer
+        embeddedChunksCount:
           type: integer
     AssistantQuestionInput:
       type: object
@@ -275,7 +281,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [tax_parameter, shared_rule, guide, correction]
+          enum: [tax_parameter, shared_rule, guide, correction, irs_publication]
         title:
           type: string
         section:

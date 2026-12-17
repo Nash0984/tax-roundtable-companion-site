@@ -274,12 +274,14 @@ export interface AssistantStatusData {
   publishedGuidesCount: number;
   verifiedCorrectionsCount: number;
   taxParametersCount: number;
+  ragChunksCount: number;
+  embeddedChunksCount: number;
 }
 
 export interface AssistantEvidenceItemData {
   label: string;
   id: string;
-  kind: "tax_parameter" | "shared_rule" | "guide" | "correction";
+  kind: "tax_parameter" | "shared_rule" | "guide" | "correction" | "irs_publication";
   title: string;
   section: string;
   text: string;

@@ -31,7 +31,9 @@ export const GetAssistantStatusResponse = zod.object({
   "activeTaxYear": zod.int(),
   "publishedGuidesCount": zod.int(),
   "verifiedCorrectionsCount": zod.int(),
-  "taxParametersCount": zod.int()
+  "taxParametersCount": zod.int(),
+  "ragChunksCount": zod.int(),
+  "embeddedChunksCount": zod.int()
 })
 
 
@@ -73,7 +75,7 @@ export const AskAssistantResponse = zod.object({
   "evidence": zod.array(zod.object({
   "label": zod.string(),
   "id": zod.string(),
-  "kind": zod.enum(['tax_parameter', 'shared_rule', 'guide', 'correction']),
+  "kind": zod.enum(['tax_parameter', 'shared_rule', 'guide', 'correction', 'irs_publication']),
   "title": zod.string(),
   "section": zod.string(),
   "text": zod.string(),

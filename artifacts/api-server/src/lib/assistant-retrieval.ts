@@ -1,4 +1,8 @@
 import { getNeonPool } from "@workspace/db/neon";
+import {
+  formatPgVector,
+  resolveConfiguredEmbeddingProvider,
+} from "./embedding-provider";
 import { assertOutboundHostAllowed, normalizeProviderBaseUrl } from "./llm-provider";
 import type { EvidenceRecord } from "./assistant-verification";
 
@@ -7,7 +11,8 @@ import type { EvidenceRecord } from "./assistant-verification";
  * 1. Live Neon effective-dated tax_parameters
  * 2. Live Neon published guides (with {{param:...}} resolved against tax_parameters)
  * 3. Live Neon verified Pub corrections
- * 4. Optional external benefit-and-tax-rules HTTP API (when RULES_API_BASE_URL is configured)
+ * 4. Live Neon official IRS publication & VITA alert passages (rag_chunks: PostgreSQL FTS + pgvector hybrid RRF)
+ * 5. Optional external benefit-and-tax-rules HTTP API (when RULES_API_BASE_URL is configured)
  */
 
 const WORD = /[a-z0-9$%.,'-]+/g;
@@ -37,6 +42,7 @@ interface CandidateEvidence {
   asOf: string;
   primarySources: { label: string; url: string }[];
   boost: number;
+  floorScore?: number;
 }
 
 export interface AssistantCorpusSummary {
@@ -44,6 +50,8 @@ export interface AssistantCorpusSummary {
   publishedGuidesCount: number;
   verifiedCorrectionsCount: number;
   taxParametersCount: number;
+  ragChunksCount: number;
+  embeddedChunksCount: number;
   rulesApiConnected: boolean;
   rulesSource: string;
 }
@@ -204,15 +212,154 @@ async function fetchSharedRulesCandidates(
   }
 }
 
+interface RagChunkRow {
+  id: string;
+  pub_code: string;
+  source_title: string;
+  tax_year: number | null;
+  section_heading: string;
+  page_number: number | null;
+  content: string;
+  source_url: string;
+  effective_from: unknown;
+  verified_on: unknown;
+  rank_score?: number;
+  cosine_sim?: number;
+}
+
+function buildSafeOrTsQuery(question: string): string {
+  const rawTerms = (question.toLowerCase().match(/[a-z0-9]+/g) ?? [])
+    .filter((word) => word.length >= MIN_WORD_LENGTH && !STOP_WORDS.has(word));
+  const uniqueTerms = [...new Set(rawTerms)].slice(0, 12);
+  return uniqueTerms.join(" | ");
+}
+
+function ragRowToCandidate(row: RagChunkRow, rrfScore: number, preferredTaxYear: number): CandidateEvidence {
+  const pubCode = String(row.pub_code ?? "").trim();
+  const sourceTitle = String(row.source_title ?? "").trim();
+  const sectionHeading = String(row.section_heading ?? "").trim();
+  const pageNumber = row.page_number ? Number(row.page_number) : null;
+  const pageSuffix = pageNumber ? ` (p. ${pageNumber})` : "";
+  const section = sectionHeading ? `${sectionHeading}${pageSuffix}` : `Passage${pageSuffix}`;
+  const title = sourceTitle || pubCode || "Official IRS publication";
+  const sourceUrl = String(row.source_url ?? "").trim();
+  const sourceLabel = `${pubCode || title}${pageNumber ? `, p. ${pageNumber}` : ""}`;
+  const taxYear = row.tax_year ? Number(row.tax_year) : null;
+  const yearBoost = taxYear === preferredTaxYear ? 1.15 : 1.05;
+
+  return {
+    id: `rag_chunk:${String(row.id)}`,
+    kind: "irs_publication",
+    title,
+    section,
+    text: String(row.content ?? "").replace(/\s+/g, " ").trim(),
+    url: sourceUrl.startsWith("https://") ? sourceUrl : null,
+    taxYear,
+    effectiveFrom: toIsoDate(row.effective_from) || null,
+    asOf: toIsoDate(row.verified_on),
+    primarySources: sourceUrl.startsWith("https://")
+      ? [{ label: sourceLabel, url: sourceUrl }]
+      : [],
+    boost: yearBoost,
+    floorScore: rrfScore > 0 ? Math.min(3.5, 1.15 + rrfScore * 60) : undefined,
+  };
+}
+
+async function retrieveRagChunkCandidates(
+  question: string,
+  requestedTaxYear: number | undefined,
+  activeTaxYear: number,
+  embeddedChunksCount: number,
+): Promise<CandidateEvidence[]> {
+  const pool = getNeonPool();
+  const preferredTaxYear = requestedTaxYear ?? activeTaxYear;
+  const orTsQuery = buildSafeOrTsQuery(question);
+
+  const ftsPromise = orTsQuery
+    ? pool.query<RagChunkRow>(
+        `WITH strict_q AS (SELECT websearch_to_tsquery('english', $1) AS q),
+              broad_q  AS (SELECT to_tsquery('english', $2) AS q)
+         SELECT c.id, c.pub_code, c.source_title, c.tax_year, c.section_heading,
+                c.page_number, c.content, c.source_url, c.effective_from, c.verified_on,
+                (
+                  COALESCE(ts_rank_cd(c.content_tsv, strict_q.q, 32), 0) * 2.5 +
+                  COALESCE(ts_rank_cd(c.content_tsv, broad_q.q, 32), 0)
+                ) * CASE
+                      WHEN c.tax_year = $3 THEN 1.25
+                      WHEN c.tax_year IS NULL THEN 1.05
+                      ELSE 0.95
+                    END AS rank_score
+         FROM public.rag_chunks c, strict_q, broad_q
+         WHERE (strict_q.q <> ''::tsquery AND c.content_tsv @@ strict_q.q)
+            OR c.content_tsv @@ broad_q.q
+         ORDER BY rank_score DESC
+         LIMIT 12`,
+        [question, orTsQuery, preferredTaxYear],
+      )
+    : Promise.resolve({ rows: [] as RagChunkRow[] });
+
+  const embeddingProvider = embeddedChunksCount > 0 ? resolveConfiguredEmbeddingProvider() : null;
+  const vectorPromise = (async (): Promise<RagChunkRow[]> => {
+    if (!embeddingProvider) return [];
+    try {
+      const [queryVector] = await embeddingProvider.embed([question], "query");
+      const vecLiteral = formatPgVector(queryVector);
+      const res = await pool.query<RagChunkRow>(
+        `SELECT id, pub_code, source_title, tax_year, section_heading,
+                page_number, content, source_url, effective_from, verified_on,
+                1 - (embedding <=> $1::vector) AS cosine_sim
+         FROM public.rag_chunks
+         WHERE embedding IS NOT NULL
+         ORDER BY embedding <=> $1::vector ASC
+         LIMIT 12`,
+        [vecLiteral],
+      );
+      return res.rows.filter((row) => Number(row.cosine_sim ?? 0) >= 0.35);
+    } catch {
+      return [];
+    }
+  })();
+
+  const [ftsRes, vectorRows] = await Promise.all([ftsPromise, vectorPromise]);
+  const ftsRows = ftsRes.rows;
+
+  const rrfScores = new Map<string, { row: RagChunkRow; score: number }>();
+  const RRF_K = 60;
+
+  ftsRows.forEach((row, index) => {
+    const id = String(row.id);
+    const prev = rrfScores.get(id);
+    const gain = 1 / (RRF_K + index + 1);
+    rrfScores.set(id, { row, score: (prev?.score ?? 0) + gain });
+  });
+
+  vectorRows.forEach((row, index) => {
+    const id = String(row.id);
+    const prev = rrfScores.get(id);
+    const gain = 1.15 / (RRF_K + index + 1);
+    rrfScores.set(id, { row: prev?.row ?? row, score: (prev?.score ?? 0) + gain });
+  });
+
+  return [...rrfScores.values()]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10)
+    .map(({ row, score }) => ragRowToCandidate(row, score, preferredTaxYear));
+}
+
 export async function getAssistantCorpusSummary(): Promise<AssistantCorpusSummary> {
   const pool = getNeonPool();
-  const [seasonRes, guidesRes, correctionsRes, paramsRes] = await Promise.all([
+  const [seasonRes, guidesRes, correctionsRes, paramsRes, ragRes] = await Promise.all([
     pool.query(`SELECT tax_year FROM tax_seasons WHERE is_active = true ORDER BY tax_year DESC LIMIT 1`),
     pool.query(`SELECT count(*)::int AS cnt FROM guides WHERE status = 'published'`),
     pool.query(
       `SELECT count(*)::int AS cnt FROM pub_corrections WHERE status = 'Verified' AND show_on_site = true`,
     ),
     pool.query(`SELECT count(*)::int AS cnt FROM tax_parameters WHERE status = 'active'`),
+    pool.query(
+      `SELECT count(*)::int AS total_cnt,
+              count(*) FILTER (WHERE embedding IS NOT NULL)::int AS embedded_cnt
+       FROM public.rag_chunks`,
+    ),
   ]);
 
   const activeTaxYear = Number(seasonRes.rows[0]?.tax_year ?? new Date().getUTCFullYear());
@@ -223,10 +370,12 @@ export async function getAssistantCorpusSummary(): Promise<AssistantCorpusSummar
     publishedGuidesCount: Number(guidesRes.rows[0]?.cnt ?? 0),
     verifiedCorrectionsCount: Number(correctionsRes.rows[0]?.cnt ?? 0),
     taxParametersCount: Number(paramsRes.rows[0]?.cnt ?? 0),
+    ragChunksCount: Number(ragRes.rows[0]?.total_cnt ?? 0),
+    embeddedChunksCount: Number(ragRes.rows[0]?.embedded_cnt ?? 0),
     rulesApiConnected: Boolean(rulesApiBase),
     rulesSource: rulesApiBase
-      ? "benefit_and_tax_rules_api+neon_tax_parameters"
-      : "neon_tax_parameters_and_guides",
+      ? "benefit_and_tax_rules_api+neon_tax_parameters+irs_rag_chunks"
+      : "neon_tax_parameters_guides_and_irs_rag_chunks",
   };
 }
 
@@ -236,7 +385,7 @@ export async function retrieveGroundedEvidence(
   limit = 6,
 ): Promise<{ evidence: EvidenceRecord[]; rulesApiConnected: boolean }> {
   const pool = getNeonPool();
-  const [seasonRes, paramsRes, guidesRes, correctionsRes] = await Promise.all([
+  const [seasonRes, paramsRes, guidesRes, correctionsRes, ragStatsRes] = await Promise.all([
     pool.query(`SELECT tax_year FROM tax_seasons WHERE is_active = true ORDER BY tax_year DESC LIMIT 1`),
     pool.query(
       `SELECT id, parameter_key, label, jurisdiction, tax_year, effective_from, effective_to,
@@ -257,9 +406,14 @@ export async function retrieveGroundedEvidence(
        WHERE status = 'Verified' AND show_on_site = true
        ORDER BY verified_on DESC`,
     ),
+    pool.query(
+      `SELECT count(*) FILTER (WHERE embedding IS NOT NULL)::int AS embedded_cnt
+       FROM public.rag_chunks`,
+    ),
   ]);
 
   const activeTaxYear = Number(seasonRes.rows[0]?.tax_year ?? new Date().getUTCFullYear());
+  const embeddedChunksCount = Number(ragStatsRes.rows[0]?.embedded_cnt ?? 0);
   const paramLookup = new Map<string, string>();
   const candidates: CandidateEvidence[] = [];
 
@@ -426,10 +580,11 @@ export async function retrieveGroundedEvidence(
   }
 
   const rulesApiBase = getConfiguredRulesApiBaseUrl();
-  if (rulesApiBase) {
-    const sharedRules = await fetchSharedRulesCandidates(question, rulesApiBase);
-    candidates.push(...sharedRules);
-  }
+  const [ragCandidates, sharedRules] = await Promise.all([
+    retrieveRagChunkCandidates(question, requestedTaxYear, activeTaxYear, embeddedChunksCount),
+    rulesApiBase ? fetchSharedRulesCandidates(question, rulesApiBase) : Promise.resolve([]),
+  ]);
+  candidates.push(...ragCandidates, ...sharedRules);
 
   const queryTerms = [...new Set(tokenizeForSearch(question))];
   if (queryTerms.length === 0 || candidates.length === 0) {
@@ -456,7 +611,9 @@ export async function retrieveGroundedEvidence(
         const lenNorm = BM25_K1 * (1 - BM25_B + (BM25_B * length) / avgLen);
         return total + (idf * freq * (BM25_K1 + 1)) / (freq + lenNorm);
       }, 0);
-      return { candidate, score: bm25 * candidate.boost };
+      const bm25Score = bm25 * candidate.boost;
+      const score = candidate.floorScore ? Math.max(bm25Score, candidate.floorScore) : bm25Score;
+      return { candidate, score };
     })
     .filter((entry) => entry.score >= 1.1)
     .sort((a, b) => b.score - a.score)

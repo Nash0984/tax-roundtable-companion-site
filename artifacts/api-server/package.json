@@ -9,6 +9,7 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "test": "NODE_ENV=test LOG_LEVEL=silent tsx --test 'src/**/*.test.ts'",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "backfill:rag-embeddings": "tsx ./src/scripts/backfill-rag-embeddings.ts",
     "ingest:irs-pdfs": "tsx ./src/scripts/ingest-irs-pdfs.ts",
     "sync:groupsio-topics": "tsx ./src/scripts/sync-groupsio-topics.ts"
   },

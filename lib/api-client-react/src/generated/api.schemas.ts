@@ -54,6 +54,8 @@ export interface AssistantStatus {
   publishedGuidesCount: number;
   verifiedCorrectionsCount: number;
   taxParametersCount: number;
+  ragChunksCount: number;
+  embeddedChunksCount: number;
 }
 
 export interface AssistantQuestionInput {
@@ -82,6 +84,7 @@ export const AssistantEvidenceItemKind = {
   shared_rule: 'shared_rule',
   guide: 'guide',
   correction: 'correction',
+  irs_publication: 'irs_publication',
 } as const;
 
 export interface AssistantEvidenceItem {

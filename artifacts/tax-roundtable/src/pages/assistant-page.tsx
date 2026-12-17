@@ -22,6 +22,7 @@ const EVIDENCE_KIND_LABEL: Record<AssistantEvidenceItemData["kind"], string> = {
   shared_rule: "Shared rule record",
   guide: "Published VITA/TCE guide",
   correction: "Verified Pub correction",
+  irs_publication: "Official IRS publication",
 };
 
 function renderParagraphWithCitations(
@@ -107,12 +108,12 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
     <SiteShell section="assistant">
       <section className="section-intro">
         <div className="wrap">
-          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Ask" }]} />
+          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Ask a tax question" }]} />
           <p className="eyebrow">Grounded reference lookup</p>
-          <h1>Ask the guides</h1>
+          <h1>Ask a tax question</h1>
           <p className="lead">
-            Ask about published VITA and TCE volunteer guidance, not an individual taxpayer’s
-            situation.
+            Ask about published VITA and TCE volunteer guidance and official IRS publications, not
+            an individual taxpayer’s situation.
           </p>
         </div>
       </section>
@@ -143,12 +144,15 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
               This reference currently checks {status.taxParametersCount} verified tax{" "}
               {status.taxParametersCount === 1 ? "parameter" : "parameters"},{" "}
               {status.publishedGuidesCount} published{" "}
-              {status.publishedGuidesCount === 1 ? "guide" : "guides"}, and{" "}
+              {status.publishedGuidesCount === 1 ? "guide" : "guides"},{" "}
               {status.verifiedCorrectionsCount} verified{" "}
-              {status.verifiedCorrectionsCount === 1 ? "correction" : "corrections"}
-              {status.rulesApiConnected
-                ? " with the shared rules service."
-                : ". The shared rules service is not connected."}
+              {status.verifiedCorrectionsCount === 1 ? "correction" : "corrections"}, and{" "}
+              {status.ragChunksCount.toLocaleString()} official IRS publication{" "}
+              {status.ragChunksCount === 1 ? "passage" : "passages"}
+              {status.embeddedChunksCount > 0
+                ? ` (${status.embeddedChunksCount.toLocaleString()} with vector search)`
+                : " (full-text search)"}
+              {status.rulesApiConnected ? ", plus the shared rules service." : "."}
               {!status.providerConfigured && (
                 <>
                   {" "}
@@ -354,7 +358,7 @@ function AssistantPageContent({ data }: { data: SiteBootstrapData }) {
                   className="btn"
                   disabled={!question.trim() || isSubmitting}
                 >
-                  {isSubmitting ? "Checking rules & sources..." : "Ask the assistant"}
+                  {isSubmitting ? "Checking rules & sources..." : "Ask question"}
                 </button>
                 {!!history.length && (
                   <button
