@@ -315,7 +315,7 @@ export function CommandPalette({
           <span>
             <kbd>↑</kbd> <kbd>↓</kbd> navigate · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close
           </span>
-          <span>Live Neon reference data</span>
+          <span>Verified IRS &amp; volunteer references</span>
         </footer>
       </div>
     </div>

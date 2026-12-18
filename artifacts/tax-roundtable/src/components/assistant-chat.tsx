@@ -388,7 +388,7 @@ export function AssistantChat({
                 </button>
               </div>
               {status && (
-                <span className="chat-corpus-pill" title="Verified IRS passages indexed with vector search">
+                <span className="chat-corpus-pill" title="Official IRS publications and volunteer guides indexed for citation checks">
                   <span
                     className={`chat-dot${status.providerConfigured ? " is-ok" : " is-warn"}`}
                     aria-hidden="true"

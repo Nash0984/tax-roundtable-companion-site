@@ -118,8 +118,8 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
             <div>
               <h1>{currentYear} &amp; {priorYear} Tax Figures Desk Sheet</h1>
               <p className="lead">
-                Verified IRS thresholds and deductions pulled live from Neon, with side-by-side
-                year-over-year changes and primary legal citations.
+                Verified IRS thresholds and deductions for VITA and TCE volunteers, with
+                side-by-side year-over-year changes and primary legal citations.
               </p>
             </div>
             <button

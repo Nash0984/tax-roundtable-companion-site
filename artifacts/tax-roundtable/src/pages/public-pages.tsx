@@ -285,6 +285,7 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
             <h2>Where the answers come from</h2>
             <ul>
               <li>Each published guide is written from IRS sources and links to them.</li>
+              <li>Tax Law Assistant answers are checked against cited IRS sources before finalizing.</li>
               <li>Nothing from Groups.io is posted: no messages and no names.</li>
               <li>
                 Correction entries are checked against cited IRS sources before being marked
@@ -293,12 +294,15 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
             </ul>
           </section>
         </div>
-        {groupsIoUrl && (
-          <p className="ask">
-            <MessageCircle size={20} /> Can&apos;t find your answer?{" "}
-            <External href={groupsIoUrl}>{groupsIoLabel}</External>
-          </p>
-        )}
+        <p className="ask">
+          <MessageCircle size={20} aria-hidden="true" /> Can&apos;t find your answer?{" "}
+          <Link href="/assistant/">Ask the Tax Law Assistant</Link>
+          {groupsIoUrl && (
+            <>
+              {" "}or <External href={groupsIoUrl}>{groupsIoLabel}</External>
+            </>
+          )}
+        </p>
       </section>
     </SiteShell>
   );
@@ -965,11 +969,17 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
               Nothing found for ‘{q}’ in {yearLabel}.
             </h1>
             <p className="lead">
-              Try a form number, a Pub page such as C-3, or a reject code such as IND-181-01.
+              Try a form number, a Pub page such as C-3, or a reject code such as IND-181-01 — or
+              ask the Tax Law Assistant to search all official IRS publications.
             </p>
-            <Link className="btn btn-outline" href="/errata/">
-              Check Pub corrections
-            </Link>
+            <div className="row-actions">
+              <Link className="btn" href="/assistant/">
+                Ask Tax Law Assistant
+              </Link>
+              <Link className="btn btn-outline" href="/errata/">
+                Check Pub corrections
+              </Link>
+            </div>
             <div className="card stack-gap">
               <SearchForm key={q} label="Search again" defaultValue={q} />
             </div>
