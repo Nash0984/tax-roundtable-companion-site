@@ -931,7 +931,7 @@ router.get("/site/moderator", async (req, res) => {
       pool.query(
         `SELECT id, month, topic_area, message_count, top_sub_tags, named_references, status, draft_outline, created_at
          FROM guide_suggestions
-         ORDER BY created_at DESC`,
+         ORDER BY month DESC, message_count DESC, topic_area ASC`,
       ),
       pool.query(
         `SELECT source_key, source_type, target_url, last_attempt_at, last_success_at, last_status, last_error

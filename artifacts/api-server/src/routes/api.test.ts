@@ -700,6 +700,42 @@ describe("API server endpoints", () => {
       assert.equal(member.queriedModeratorTables, false);
     });
 
+    it("orders guide suggestions by month, not by load time", async () => {
+      const queries: string[] = [];
+      const subApp = express();
+      subApp.use(express.json());
+      subApp.use(
+        "/api",
+        createSiteContentRouter({
+          getPool: () =>
+            ({
+              query: async (sql: string) => {
+                queries.push(sql);
+                if (sql.includes("FROM tax_seasons")) return { rows: [{ tax_year: 2026 }] };
+                return { rows: [] };
+              },
+            }) as never,
+          authDeps: {
+            getUserId: () => "user_mod",
+            getVerifiedEmails: async () => ["mod@partner.org"],
+            lookupModeratorRole: async () => "moderator",
+            lookupGroupsIoRole: async () => null,
+            hasGroupsIoConfig: () => false,
+          },
+        }),
+      );
+      const { server, baseUrl: url } = await startServer(subApp);
+      try {
+        const res = await fetch(`${url}/api/site/moderator`);
+        assert.equal(res.status, 200);
+        const suggestionsSql = queries.find((sql) => /FROM guide_suggestions\s+ORDER BY/.test(sql));
+        assert.ok(suggestionsSql, "expected the moderator desk to query guide_suggestions");
+        assert.match(suggestionsSql, /ORDER BY month DESC, message_count DESC/);
+      } finally {
+        server.close();
+      }
+    });
+
     it("separates published guides, drafts, and guides needing review for verified moderators", async () => {
       const subApp = express();
       subApp.use(express.json());
