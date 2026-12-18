@@ -172,8 +172,21 @@ describe("API server endpoints", () => {
 
       const res = await fetch(`${baseUrl}/api/healthz`);
       assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), { status: "ok", database: "connected" });
+      assert.ok(res.headers.get("x-request-id"), "sets X-Request-Id correlation header");
+      const body = (await res.json()) as {
+        status: string;
+        database: string;
+        dbLatencyMs: number;
+        uptimeSeconds: number;
+      };
+      assert.equal(body.status, "ok");
+      assert.equal(body.database, "connected");
+      assert.equal(typeof body.dbLatencyMs, "number");
+      assert.equal(typeof body.uptimeSeconds, "number");
       assert.equal(recorded[0]?.sql, "SELECT 1");
+
+      const aliasRes = await fetch(`${baseUrl}/health`);
+      assert.equal(aliasRes.status, 200);
     });
 
     it("returns 503 degraded when the database ping fails", async () => {

@@ -17,7 +17,13 @@ import { containsPersonalDetails } from "@/privacy/find-taxpayer-id-numbers";
 
 interface PaletteItem {
   id: string;
-  group: "Actions" | "Tax figures" | "Volunteer guides" | "Pub corrections" | "IRS publications";
+  group:
+    | "Actions"
+    | "E-file reject codes"
+    | "Tax figures"
+    | "Volunteer guides"
+    | "Pub corrections"
+    | "IRS publications";
   title: string;
   subtitle: string;
   badge?: string;
@@ -39,12 +45,17 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
       setQuery("");
       setActiveIndex(0);
       window.setTimeout(() => inputRef.current?.focus(), 20);
+    } else if (previousFocusRef.current) {
+      previousFocusRef.current.focus();
+      previousFocusRef.current = null;
     }
   }, [open]);
 
@@ -98,6 +109,29 @@ export function CommandPalette({
           href: "/calendar/",
         },
       );
+    }
+
+    // E-File Reject Codes
+    const matchedRejects = (data.rejectCodes ?? [])
+      .filter(
+        (rc) =>
+          !q ||
+          rc.code.toLowerCase().includes(q) ||
+          rc.title.toLowerCase().includes(q) ||
+          rc.category.toLowerCase().includes(q) ||
+          rc.taxslayerPath.toLowerCase().includes(q),
+      )
+      .slice(0, q ? 5 : 2);
+
+    for (const rc of matchedRejects) {
+      out.push({
+        id: `reject-${rc.code}`,
+        group: "E-file reject codes",
+        title: `${rc.code} — ${rc.title}`,
+        subtitle: rc.taxslayerPath || rc.summary.slice(0, 100),
+        badge: rc.category,
+        href: "/reject-codes/",
+      });
     }
 
     // Tax parameters (live dollar/percent figures!)
@@ -244,6 +278,7 @@ export function CommandPalette({
   }
 
   if (!open) return null;
+  const activeOptionId = items[activeIndex] ? `cmdk-opt-${items[activeIndex].id}` : undefined;
 
   return (
     <div
@@ -265,12 +300,17 @@ export function CommandPalette({
           <input
             ref={inputRef}
             type="search"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="cmdk-listbox"
+            aria-activedescendant={activeOptionId}
+            aria-autocomplete="list"
             className="cmdk-input"
             data-testid="input-command-palette"
-            placeholder="Jump to a guide, 2026 figure, IRS Pub, or ask a question…"
+            placeholder="Jump to a guide, reject code, 2026 figure, or ask a question…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search guides, figures, IRS publications, or ask Tax Law Assistant"
+            aria-label="Search guides, reject codes, figures, IRS publications, or ask Tax Law Assistant"
           />
           <button
             type="button"
@@ -282,17 +322,18 @@ export function CommandPalette({
           </button>
         </div>
 
-        <div className="cmdk-results" role="listbox" aria-label="Matching results">
+        <div className="cmdk-results" id="cmdk-listbox" role="listbox" aria-label="Matching results">
           {hasPrivacyBlock ? (
             <p className="cmdk-empty" role="alert">
               A taxpayer-ID, email, or phone pattern was flagged. Remove personal details before searching.
             </p>
           ) : items.length === 0 ? (
-            <p className="cmdk-empty">No matching guides, figures, or publications.</p>
+            <p className="cmdk-empty">No matching guides, reject codes, figures, or publications.</p>
           ) : (
             items.map((item, idx) => (
               <button
                 key={item.id}
+                id={`cmdk-opt-${item.id}`}
                 type="button"
                 role="option"
                 aria-selected={idx === activeIndex}

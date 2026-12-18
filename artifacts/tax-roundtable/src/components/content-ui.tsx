@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { FloatingAssistant } from "@/components/assistant-chat";
@@ -18,6 +18,7 @@ import {
 export function SiteShell({ children, section = "none" }: { children: ReactNode; section?: string }) {
   const [open, setOpen] = useState(false);
   const [cmdkOpen, setCmdkOpen] = useState(false);
+  const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   const [location] = useLocation();
   const { data } = useSiteData();
 
@@ -26,11 +27,15 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setCmdkOpen((v) => !v);
+      } else if (event.key === "Escape" && open) {
+        event.preventDefault();
+        setOpen(false);
+        menuBtnRef.current?.focus();
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [open]);
   const settings = data?.settings ?? {};
   const siteTitle = settings.site_title || "";
   const siteTagline = settings.site_tagline || "";
@@ -81,6 +86,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
             </span>
           </Link>
           <button
+            ref={menuBtnRef}
             className="menu-btn"
             data-testid="button-menu"
             type="button"

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import express, { type Express } from "express";
@@ -9,6 +10,7 @@ import {
   neonAuthProxyMiddleware,
 } from "./middlewares/neonAuthProxy";
 import router from "./routes";
+import healthRouter from "./routes/health";
 import { logger } from "./lib/logger";
 import { apiNotFoundHandler, errorHandler } from "./middlewares/error-handler";
 
@@ -110,6 +112,16 @@ app.use((_req, res, next) => {
 app.use(
   pinoHttp({
     logger,
+    genReqId(req, res) {
+      const incoming = req.headers["x-request-id"];
+      const raw = Array.isArray(incoming) ? incoming[0] : incoming;
+      const safe =
+        typeof raw === "string" && /^[A-Za-z0-9._-]{4,128}$/.test(raw.trim())
+          ? raw.trim()
+          : randomUUID();
+      res.setHeader("X-Request-Id", safe);
+      return safe;
+    },
     serializers: {
       req(req) {
         return {
@@ -133,6 +145,7 @@ app.use(cors({ credentials: true, origin: true }));
 app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: true, limit: "64kb" }));
 
+app.use(healthRouter);
 app.use("/api", router);
 app.use("/api", apiNotFoundHandler);
 

@@ -2749,3 +2749,78 @@ textarea.input { min-height: 128px; resize: vertical; }
   .nav-cmdk-btn { min-height: 44px; width: 100%; justify-content: center; }
   .floating-assistant-launcher { min-height: 48px; }
 }
+
+/* Mobile-first polish, touch tap targets, and overflow prevention */
+html, body {
+  overflow-x: clip;
+}
+
+@media (max-width: 640px) {
+  .hdr-row {
+    flex-wrap: nowrap;
+    gap: 10px;
+    min-height: 58px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .brand {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 10px;
+  }
+  .brand-title {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .menu-btn {
+    flex: none;
+    padding: 0 13px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .nav {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    padding: 8px 16px 14px;
+    box-shadow: 0 12px 24px rgba(22, 46, 81, 0.1);
+  }
+  .subnav-tabs a,
+  .reject-chip {
+    min-height: 40px;
+  }
+  .reject-card-foot {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .figures-row-actions {
+    flex-wrap: wrap;
+  }
+  .floating-assistant-launcher {
+    right: 12px;
+    bottom: 12px;
+    padding: 0 14px;
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .site-footer {
+    padding-bottom: 84px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

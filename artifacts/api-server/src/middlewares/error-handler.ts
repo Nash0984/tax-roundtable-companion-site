@@ -58,13 +58,15 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     return;
   }
 
+  const requestId = typeof req.id === "string" || typeof req.id === "number" ? String(req.id) : undefined;
   logger.error(
-    { err, method: req.method, path: req.path },
+    { err, reqId: requestId, method: req.method, path: req.path },
     "Unhandled request error",
   );
 
   res.status(500).json({
     error: "Internal server error.",
     code: "INTERNAL_SERVER_ERROR",
+    ...(requestId ? { requestId } : {}),
   });
 };
