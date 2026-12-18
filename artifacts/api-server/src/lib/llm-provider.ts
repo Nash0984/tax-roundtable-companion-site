@@ -115,7 +115,11 @@ export function normalizeProviderBaseUrl(value: string): string {
   ) {
     throw new Error("LLM provider base URL must use HTTPS (or localhost for local models)");
   }
-  return url.href.replace(/\/+$/, "");
+  let href = url.href;
+  while (href.endsWith("/")) {
+    href = href.slice(0, -1);
+  }
+  return href;
 }
 
 function isBlockedPrivateIp(hostname: string): boolean {

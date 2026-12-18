@@ -168,7 +168,11 @@ function hasParentTraversalSegment(rawPath: string): boolean {
 }
 
 function normalizeRoutePath(rawPath: string): string {
-  return rawPath.replace(/^\/+|\/+$/g, "");
+  let start = 0;
+  let end = rawPath.length;
+  while (start < end && rawPath.charCodeAt(start) === 47) start += 1;
+  while (end > start && rawPath.charCodeAt(end - 1) === 47) end -= 1;
+  return rawPath.slice(start, end);
 }
 
 function resolveContentDirectory(

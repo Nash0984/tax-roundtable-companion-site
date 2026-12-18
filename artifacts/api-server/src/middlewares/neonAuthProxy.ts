@@ -12,12 +12,20 @@ export const NEON_AUTH_PROXY_PATH = "/api/auth";
  *    (e.g. ep-foo-pooler.c-5.us-east-1.aws.neon.tech/neondb ->
  *     https://ep-foo.neonauth.c-5.us-east-1.aws.neon.tech/neondb/auth)
  */
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 export function resolveNeonAuthUrl(
   env: Record<string, string | undefined> = process.env,
 ): string | null {
   const explicit = env.NEON_AUTH_URL?.trim();
   if (explicit) {
-    return explicit.replace(/\/+$/, "");
+    return stripTrailingSlashes(explicit);
   }
 
   const dbUrl = env.NEON_DATABASE_URL?.trim();
@@ -87,7 +95,7 @@ export function neonAuthProxyMiddleware(): RequestHandler {
   }
 
   const targetUrl = new URL(authUrl);
-  const baseAuthPath = targetUrl.pathname.replace(/\/+$/, "");
+  const baseAuthPath = stripTrailingSlashes(targetUrl.pathname);
 
   return createProxyMiddleware({
     target: targetUrl.origin,

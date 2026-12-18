@@ -15,7 +15,14 @@ const path = require('path');
 
 const STATIC_ROOT = path.resolve(__dirname, '..', 'static-build');
 const TEMPLATE_PATH = path.resolve(__dirname, 'templates', 'landing-page.html');
-const basePath = (process.env.BASE_PATH || '/').replace(/\/+$/, '');
+function stripTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+const basePath = stripTrailingSlashes(process.env.BASE_PATH || '/');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -148,7 +155,7 @@ const server = http.createServer((req, res) => {
   serveStaticFile(pathname, res);
 });
 
-const port = parseInt(process.env.PORT || '3000', 10);
+const port = Number.parseInt(process.env.PORT || '3000', 10);
 server.listen(port, '0.0.0.0', () => {
   console.log(`Serving static Expo build on port ${port}`);
 });

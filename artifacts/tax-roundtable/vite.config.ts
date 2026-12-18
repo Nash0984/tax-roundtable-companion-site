@@ -50,10 +50,11 @@ function pageMetadataPlugin() {
       order: 'pre' as const,
       handler(html: string, context: { path: string; originalUrl?: string }) {
         const requestUrl = context.originalUrl ?? context.path;
-        const pathname = new URL(requestUrl, 'http://vite.local').pathname
-          .replace(/\/index\.html$/, '/')
-          .replace(/\/+$/, '') || '/';
-        return injectPageMetadata(html, pathname);
+        let pathname = new URL(requestUrl, 'https://vite.local').pathname.replace(/\/index\.html$/, '/');
+        while (pathname.length > 1 && pathname.endsWith('/')) {
+          pathname = pathname.slice(0, -1);
+        }
+        return injectPageMetadata(html, pathname || '/');
       },
     },
     generateBundle: {

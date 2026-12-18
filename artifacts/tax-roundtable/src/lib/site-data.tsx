@@ -768,8 +768,28 @@ export function useAdminRejectCodes(enabled = true) {
   });
 }
 
-export const plain = (text: string) =>
-  text.replace(/`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+export const plain = (text: string) => {
+  const noTicks = text.replaceAll("`", "");
+  let result = "";
+  let i = 0;
+  while (i < noTicks.length) {
+    const openBracket = noTicks.indexOf("[", i);
+    if (openBracket === -1) {
+      result += noTicks.slice(i);
+      break;
+    }
+    const mid = noTicks.indexOf("](", openBracket + 1);
+    const closeParen = mid === -1 ? -1 : noTicks.indexOf(")", mid + 2);
+    if (mid !== -1 && closeParen !== -1 && mid > openBracket + 1 && closeParen > mid + 2) {
+      result += noTicks.slice(i, openBracket) + noTicks.slice(openBracket + 1, mid);
+      i = closeParen + 1;
+    } else {
+      result += noTicks.slice(i, openBracket + 1);
+      i = openBracket + 1;
+    }
+  }
+  return result;
+};
 
 export const formatDate = (iso: string) =>
   iso

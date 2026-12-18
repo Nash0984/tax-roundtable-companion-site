@@ -46,7 +46,8 @@ BEGIN
     SELECT 1
     FROM site_settings
     WHERE setting_key = required_key
-      AND btrim(value_text) <> ''
+      AND value_text IS NOT NULL
+      AND length(btrim(value_text)) > 0
   );
 
   IF missing_keys IS NOT NULL THEN

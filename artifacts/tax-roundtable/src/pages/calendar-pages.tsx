@@ -605,7 +605,6 @@ export function AdminEventsPage() {
                         value={rejectReason}
                         onChange={(e) => setRejectReason(e.target.value)}
                         placeholder="Explain what needs to change or why this event is outside calendar scope."
-                        autoFocus
                       />
                       {rejectError && (
                         <p className="hint" role="alert">

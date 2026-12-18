@@ -1476,7 +1476,10 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
             <ul className="flist">
               {files.map((file) => {
                 const externalUrl = safeHttpsHref(file.externalUrl || "");
-                const cleanNote = (file.note || "").replace(/\.+$/, "");
+                let cleanNote = file.note || "";
+                while (cleanNote.endsWith(".")) {
+                  cleanNote = cleanNote.slice(0, -1);
+                }
                 return (
                   <li className="fitem" key={file.id}>
                     <div className="f-body">

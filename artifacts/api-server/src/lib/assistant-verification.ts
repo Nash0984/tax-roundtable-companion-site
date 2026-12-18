@@ -34,10 +34,10 @@ export interface VerificationResult {
 
 const CITATION_PATTERN = /\[S(\d{1,2})\]/g;
 const DOLLAR_PATTERN = /\$\d[\d,]*(?:\.\d+)?/g;
-const PERCENT_PATTERN = /\d+(?:\.\d+)?%/g;
+const PERCENT_PATTERN = /\b\d{1,6}(?:\.\d{1,4})?%/g;
 const QUOTED_PATTERN = /["“]([^"”]{12,300})["”]/g;
 const SENTENCE_BOUNDARY_PATTERN =
-  /[.!?]+["'”’)\]]*(?:\s+\[S\d{1,2}\])*\s+(?=["“'()]?[A-Z0-9])/g;
+  /[.!?]{1,3}["'”’)\]]{0,2}(?: \[S\d{1,2}\]){0,4}\s+(?=["“'()]?[A-Z0-9])/g;
 const ABBREVIATION_END_PATTERN =
   /\b(?:e\.g|i\.e|mr|mrs|ms|dr|prof|rev|proc|pub|sec|subsec|par|reg|ch|art|p|pp|no|vs|u\.s)\.$/i;
 const COMMA = /,/g;

@@ -45,8 +45,11 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
   const groupsIoLabel = settings.groups_io_label || groupsIoUrl;
   const contentAsOf = data?.contentAsOf ?? "";
   useEffect(() => {
-    const pathname = new URL(location, window.location.origin).pathname.replace(/\/+$/, "") || "/";
-    updatePageMetadata(pathname, data?.guides ?? [], siteTitle);
+    let pathname = new URL(location, window.location.origin).pathname;
+    while (pathname.length > 1 && pathname.endsWith("/")) {
+      pathname = pathname.slice(0, -1);
+    }
+    updatePageMetadata(pathname || "/", data?.guides ?? [], siteTitle);
   }, [data?.guides, location, siteTitle]);
 
   const nav = [
@@ -310,14 +313,62 @@ export function safeHttpsHref(href: string): string {
   }
 }
 
+type InlineToken =
+  | { kind: "text"; value: string }
+  | { kind: "code"; value: string }
+  | { kind: "link"; label: string; href: string };
+
+function tokenizeInlineText(text: string): InlineToken[] {
+  const tokens: InlineToken[] = [];
+  let i = 0;
+  let plainStart = 0;
+
+  const flushPlain = (end: number) => {
+    if (end > plainStart) {
+      tokens.push({ kind: "text", value: text.slice(plainStart, end) });
+    }
+  };
+
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === "`") {
+      const closeTick = text.indexOf("`", i + 1);
+      if (closeTick > i + 1) {
+        flushPlain(i);
+        tokens.push({ kind: "code", value: text.slice(i + 1, closeTick) });
+        i = closeTick + 1;
+        plainStart = i;
+        continue;
+      }
+    } else if (ch === "[") {
+      const mid = text.indexOf("](", i + 1);
+      const closeParen = mid === -1 ? -1 : text.indexOf(")", mid + 2);
+      if (mid > i + 1 && closeParen > mid + 2) {
+        flushPlain(i);
+        tokens.push({
+          kind: "link",
+          label: text.slice(i + 1, mid),
+          href: text.slice(mid + 2, closeParen).trim(),
+        });
+        i = closeParen + 1;
+        plainStart = i;
+        continue;
+      }
+    }
+    i += 1;
+  }
+
+  flushPlain(text.length);
+  return tokens;
+}
+
 export function InlineText({ text }: { text: string }) {
-  const chunks = text.split(/(`[^`]+`|\[[^\]]+\]\([^)]+\))/g).filter(Boolean);
+  const tokens = tokenizeInlineText(text);
   return (
     <>
-      {chunks.map((chunk, index) => {
-        const link = chunk.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-        if (link) {
-          const target = link[2].trim();
+      {tokens.map((token, index) => {
+        if (token.kind === "link") {
+          const target = token.href;
           const external = safeHttpsHref(target);
           if (external)
             return (
@@ -327,23 +378,23 @@ export function InlineText({ text }: { text: string }) {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {link[1]}
+                {token.label}
               </a>
             );
           if (target.startsWith("/") && !target.startsWith("//"))
             return (
               <Link key={`${index}-${target}`} href={target}>
-                {link[1]}
+                {token.label}
               </Link>
             );
-          return link[1];
+          return token.label;
         }
-        return chunk.startsWith("`") ? (
-          <code className="mono" key={`${index}-${chunk}`}>
-            {chunk.slice(1, -1)}
+        return token.kind === "code" ? (
+          <code className="mono" key={`${index}-${token.value}`}>
+            {token.value}
           </code>
         ) : (
-          chunk
+          token.value
         );
       })}
     </>

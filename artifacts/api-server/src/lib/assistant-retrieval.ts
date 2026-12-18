@@ -16,7 +16,14 @@ import type { EvidenceRecord } from "./assistant-verification";
  */
 
 const WORD = /[a-z0-9$%.,'-]+/g;
-const EDGE_MARKS = /^[.,'-]+|[.,'-]+$/g;
+const EDGE_MARK_CHARS = new Set([".", ",", "'", "-"]);
+function trimEdgeMarks(word: string): string {
+  let start = 0;
+  let end = word.length;
+  while (start < end && EDGE_MARK_CHARS.has(word[start])) start += 1;
+  while (end > start && EDGE_MARK_CHARS.has(word[end - 1])) end -= 1;
+  return word.slice(start, end);
+}
 const POSSESSIVE = /'s$/;
 const SUFFIX = /(ing|ed|es|s)$/;
 const STOP_WORDS = new Set([
@@ -64,7 +71,25 @@ function toIsoDate(value: unknown): string {
 }
 
 function stripInlineMarkup(text: string): string {
-  return text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1").replace(/\s+/g, " ").trim();
+  let stripped = "";
+  let i = 0;
+  while (i < text.length) {
+    const openBracket = text.indexOf("[", i);
+    if (openBracket === -1) {
+      stripped += text.slice(i);
+      break;
+    }
+    const mid = text.indexOf("](", openBracket + 1);
+    const closeParen = mid === -1 ? -1 : text.indexOf(")", mid + 2);
+    if (mid !== -1 && closeParen !== -1 && mid > openBracket + 1 && closeParen > mid + 2) {
+      stripped += text.slice(i, openBracket) + text.slice(openBracket + 1, mid);
+      i = closeParen + 1;
+    } else {
+      stripped += text.slice(i, openBracket + 1);
+      i = openBracket + 1;
+    }
+  }
+  return stripped.replace(/\s+/g, " ").trim();
 }
 
 function stem(word: string): string {
@@ -77,7 +102,7 @@ function stem(word: string): string {
 
 export function tokenizeForSearch(text: string): string[] {
   return (text.toLowerCase().match(WORD) ?? [])
-    .map((word) => word.replace(EDGE_MARKS, ""))
+    .map(trimEdgeMarks)
     .filter((word) => word.length >= MIN_WORD_LENGTH && !STOP_WORDS.has(word))
     .map(stem);
 }
@@ -95,12 +120,29 @@ function resolveTemplateTokens(
   ctx: { activeTaxYear: number; guideTaxYear: number; params: Map<string, string> },
 ): string {
   if (!input.includes("{{")) return input;
-  return input.replace(/\{\{([^}]+)\}\}/g, (match, rawToken: string) => {
-    const token = rawToken.trim();
-    if (token === "active_tax_year") return String(ctx.activeTaxYear);
-    if (token === "guide_tax_year") return String(ctx.guideTaxYear);
-    if (token === "prior_tax_year") return String(ctx.guideTaxYear - 1);
-    if (token.startsWith("param:")) {
+  let result = "";
+  let i = 0;
+  while (i < input.length) {
+    const start = input.indexOf("{{", i);
+    if (start === -1) {
+      result += input.slice(i);
+      break;
+    }
+    const end = input.indexOf("}}", start + 2);
+    if (end === -1) {
+      result += input.slice(i);
+      break;
+    }
+    result += input.slice(i, start);
+    const match = input.slice(start, end + 2);
+    const token = input.slice(start + 2, end).trim();
+    if (token === "active_tax_year") {
+      result += String(ctx.activeTaxYear);
+    } else if (token === "guide_tax_year") {
+      result += String(ctx.guideTaxYear);
+    } else if (token === "prior_tax_year") {
+      result += String(ctx.guideTaxYear - 1);
+    } else if (token.startsWith("param:")) {
       const rest = token.slice("param:".length);
       const [key, yearSpec] = rest.split("@");
       const targetYear =
@@ -111,10 +153,13 @@ function resolveTemplateTokens(
             : ctx.guideTaxYear;
       const found =
         ctx.params.get(`${key}@${targetYear}`) ?? ctx.params.get(`${key}@${ctx.activeTaxYear}`);
-      if (found !== undefined) return found;
+      result += found !== undefined ? found : match;
+    } else {
+      result += match;
     }
-    return match;
-  });
+    i = end + 2;
+  }
+  return result;
 }
 
 function extractBlockText(block: unknown): string {

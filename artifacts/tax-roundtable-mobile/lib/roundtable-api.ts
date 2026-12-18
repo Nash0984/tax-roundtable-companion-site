@@ -77,14 +77,22 @@ export interface AssistantStreamResult {
 
 const DEFAULT_PRODUCTION_API_URL = "https://tax-roundtable-production.up.railway.app";
 
+function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 function getConfiguredProductionUrl(): string {
   const extra = Constants.expoConfig?.extra as { productionApiUrl?: unknown } | undefined;
   const fromConfig = typeof extra?.productionApiUrl === "string" ? extra.productionApiUrl.trim() : "";
-  return (fromConfig || DEFAULT_PRODUCTION_API_URL).replace(/\/+$/, "");
+  return stripTrailingSlashes(fromConfig || DEFAULT_PRODUCTION_API_URL);
 }
 
 function normalizeUrl(raw: string): string {
-  const trimmed = raw.trim().replace(/\/+$/, "");
+  const trimmed = stripTrailingSlashes(raw.trim());
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
   return `https://${trimmed}`;
 }

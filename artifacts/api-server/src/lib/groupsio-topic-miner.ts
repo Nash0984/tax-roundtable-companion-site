@@ -262,7 +262,7 @@ export function extractNamedReferences(scrubbedText: string): string[] {
       }
     }
   }
-  return Array.from(found).sort();
+  return Array.from(found).sort((a, b) => a.localeCompare(b));
 }
 
 const TOPIC_KEYWORDS: Array<{ area: TopicAreaId; patterns: RegExp[]; subTag: string }> = [
@@ -312,7 +312,7 @@ const TOPIC_KEYWORDS: Array<{ area: TopicAreaId; patterns: RegExp[]; subTag: str
     area: "training-cert-and-errata",
     subTag: "cert-errata",
     patterns: [
-      /\blink\s*&?\s*learn\b/i,
+      /\blink(?:\s*&\s*|\s+)learn\b/i,
       /\bcert(?:ification)?\s+(?:exam|test|retest)\b/i,
       /\b6744\b/i,
       /\berrata\b/i,
@@ -372,12 +372,15 @@ const ERROR_SIGNAL_REGEX =
   /\b(wrong|error|errata|typo|incorrect|conflict(?:s|ing)?|mismatch|mistake|outdated|discrepancy)\b/i;
 
 function normalizeSubTag(raw: string): string | null {
-  const cleaned = scrubPersonalDetails(raw)
+  let cleaned = scrubPersonalDetails(raw)
     .toLowerCase()
     .replace(/^#/, "")
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
+    .replace(/[^a-z0-9-]+/g, "-");
+  let start = 0;
+  let end = cleaned.length;
+  while (start < end && cleaned.charCodeAt(start) === 45) start += 1;
+  while (end > start && cleaned.charCodeAt(end - 1) === 45) end -= 1;
+  cleaned = cleaned.slice(start, end).slice(0, 32);
   if (cleaned.length < 2 || cleaned.includes("redacted")) return null;
   return cleaned;
 }

@@ -211,7 +211,7 @@ function parseContent(value: unknown): SampleSiteContent {
     throw new Error("Sample site content must include a guides array");
   }
   const contentAsOf = requireString(value, "contentAsOf", "content");
-  const guides = value.guides.map(parseGuide);
+  const guides = value.guides.map((guide, index) => parseGuide(guide, index));
   const slugs = new Set<string>();
   for (const guide of guides) {
     if (slugs.has(guide.slug)) {

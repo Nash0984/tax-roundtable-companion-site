@@ -15,7 +15,7 @@ const CITATION = /\[S(\d{1,2})\]/g;
 const DOLLARS = /\$\d[\d,]*(?:\.\d+)?/g;
 // A percent. Matches "7.65%" and "10%". Rejects "10 percent".
 // Test it: https://regex101.com/?regex=%5Cd%2B%28%3F%3A%5C.%5Cd%2B%29%3F%25&flags=g&testString=7.65%25%20and%2010%25%20but%20not%2010%20percent
-const PERCENT = /\d+(?:\.\d+)?%/g;
+const PERCENT = /\b\d{1,6}(?:\.\d{1,4})?%/g;
 // A quoted phrase of 12 to 300 characters. Matches "gross income must be under $5,300". Rejects "ok".
 // Test it: https://regex101.com/?regex=%5B%5C%22%E2%80%9C%5D%28%5B%5E%5C%22%E2%80%9D%5D%7B12%2C300%7D%29%5B%5C%22%E2%80%9D%5D&flags=g&testString=%22gross%20income%20must%20be%20under%20%245%2C300%22%20and%20%22ok%22
 const QUOTED = /["“]([^"”]{12,300})["”]/g;

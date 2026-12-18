@@ -8,7 +8,14 @@ import type { Passage } from "./passages";
 const WORD = /[a-z0-9$%.,'-]+/g;
 // Marks left on the edges of a word after splitting.
 // Matches the leading "." in ".5" and the trailing "," in "limit,". Rejects "limit".
-const EDGE_MARKS = /^[.,'-]+|[.,'-]+$/g;
+const EDGE_MARK_CHARS = new Set([".", ",", "'", "-"]);
+function trimEdgeMarks(word: string): string {
+  let start = 0;
+  let end = word.length;
+  while (start < end && EDGE_MARK_CHARS.has(word[start])) start += 1;
+  while (end > start && EDGE_MARK_CHARS.has(word[end - 1])) end -= 1;
+  return word.slice(start, end);
+}
 // A possessive ending. Matches "'s" in "taxpayer's". Rejects "taxpayers".
 const POSSESSIVE = /'s$/;
 // A common word ending. Matches "ing" in "filing" and "s" in "credits". Rejects "credit".
@@ -35,7 +42,7 @@ function stem(word: string): string {
 
 export function tokenize(text: string): string[] {
   return (text.toLowerCase().match(WORD) ?? [])
-    .map((word) => word.replace(EDGE_MARKS, ""))
+    .map(trimEdgeMarks)
     .filter((word) => word.length >= MIN_WORD_LENGTH && !STOP_WORDS.has(word))
     .map(stem);
 }
