@@ -5,6 +5,7 @@ import {
 } from "./embedding-provider";
 import { assertOutboundHostAllowed, normalizeProviderBaseUrl } from "./llm-provider";
 import type { EvidenceRecord } from "./assistant-verification";
+import { resolveGuideTemplateTokens, stripMarkdownLinks } from "./text-utils";
 
 /**
  * Server-side evidence retrieval across:
@@ -71,25 +72,7 @@ function toIsoDate(value: unknown): string {
 }
 
 function stripInlineMarkup(text: string): string {
-  let stripped = "";
-  let i = 0;
-  while (i < text.length) {
-    const openBracket = text.indexOf("[", i);
-    if (openBracket === -1) {
-      stripped += text.slice(i);
-      break;
-    }
-    const mid = text.indexOf("](", openBracket + 1);
-    const closeParen = mid === -1 ? -1 : text.indexOf(")", mid + 2);
-    if (mid !== -1 && closeParen !== -1 && mid > openBracket + 1 && closeParen > mid + 2) {
-      stripped += text.slice(i, openBracket) + text.slice(openBracket + 1, mid);
-      i = closeParen + 1;
-    } else {
-      stripped += text.slice(i, openBracket + 1);
-      i = openBracket + 1;
-    }
-  }
-  return stripped.replace(/\s+/g, " ").trim();
+  return stripMarkdownLinks(text).replace(/\s+/g, " ").trim();
 }
 
 function stem(word: string): string {
@@ -115,52 +98,7 @@ function countTerms(tokens: string[]): Map<string, number> {
   return map;
 }
 
-function resolveTemplateTokens(
-  input: string,
-  ctx: { activeTaxYear: number; guideTaxYear: number; params: Map<string, string> },
-): string {
-  if (!input.includes("{{")) return input;
-  let result = "";
-  let i = 0;
-  while (i < input.length) {
-    const start = input.indexOf("{{", i);
-    if (start === -1) {
-      result += input.slice(i);
-      break;
-    }
-    const end = input.indexOf("}}", start + 2);
-    if (end === -1) {
-      result += input.slice(i);
-      break;
-    }
-    result += input.slice(i, start);
-    const match = input.slice(start, end + 2);
-    const token = input.slice(start + 2, end).trim();
-    if (token === "active_tax_year") {
-      result += String(ctx.activeTaxYear);
-    } else if (token === "guide_tax_year") {
-      result += String(ctx.guideTaxYear);
-    } else if (token === "prior_tax_year") {
-      result += String(ctx.guideTaxYear - 1);
-    } else if (token.startsWith("param:")) {
-      const rest = token.slice("param:".length);
-      const [key, yearSpec] = rest.split("@");
-      const targetYear =
-        yearSpec === "prior"
-          ? ctx.guideTaxYear - 1
-          : yearSpec && /^\d{4}$/.test(yearSpec)
-            ? Number(yearSpec)
-            : ctx.guideTaxYear;
-      const found =
-        ctx.params.get(`${key}@${targetYear}`) ?? ctx.params.get(`${key}@${ctx.activeTaxYear}`);
-      result += found !== undefined ? found : match;
-    } else {
-      result += match;
-    }
-    i = end + 2;
-  }
-  return result;
-}
+const resolveTemplateTokens = resolveGuideTemplateTokens;
 
 function extractBlockText(block: unknown): string {
   if (!block || typeof block !== "object") return "";

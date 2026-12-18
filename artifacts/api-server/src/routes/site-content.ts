@@ -9,6 +9,7 @@ import {
   type PartnerAuthDeps,
 } from "../lib/partner-auth";
 import { containsPersonalDetails } from "../lib/privacy";
+import { resolveGuideTemplateTokens } from "../lib/text-utils";
 
 
 const SITE_SETTING_KEYS = [
@@ -394,52 +395,7 @@ function buildParameterLookup(
   return map;
 }
 
-function resolveString(
-  input: string,
-  ctx: { activeTaxYear: number; guideTaxYear: number; params: ParameterLookup },
-): string {
-  if (!input.includes("{{")) return input;
-  let result = "";
-  let i = 0;
-  while (i < input.length) {
-    const start = input.indexOf("{{", i);
-    if (start === -1) {
-      result += input.slice(i);
-      break;
-    }
-    const end = input.indexOf("}}", start + 2);
-    if (end === -1) {
-      result += input.slice(i);
-      break;
-    }
-    result += input.slice(i, start);
-    const match = input.slice(start, end + 2);
-    const token = input.slice(start + 2, end).trim();
-    if (token === "active_tax_year") {
-      result += String(ctx.activeTaxYear);
-    } else if (token === "guide_tax_year") {
-      result += String(ctx.guideTaxYear);
-    } else if (token === "prior_tax_year") {
-      result += String(ctx.guideTaxYear - 1);
-    } else if (token.startsWith("param:")) {
-      const rest = token.slice("param:".length);
-      const [key, yearSpec] = rest.split("@");
-      const targetYear =
-        yearSpec === "prior"
-          ? ctx.guideTaxYear - 1
-          : yearSpec && /^\d{4}$/.test(yearSpec)
-            ? Number(yearSpec)
-            : ctx.guideTaxYear;
-      const found =
-        ctx.params.get(`${key}@${targetYear}`) ?? ctx.params.get(`${key}@${ctx.activeTaxYear}`);
-      result += found !== undefined ? found : match;
-    } else {
-      result += match;
-    }
-    i = end + 2;
-  }
-  return result;
-}
+const resolveString = resolveGuideTemplateTokens;
 
 function resolveDeep<T>(
   value: T,

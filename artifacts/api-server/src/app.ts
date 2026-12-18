@@ -13,6 +13,7 @@ import router from "./routes";
 import healthRouter from "./routes/health";
 import { logger } from "./lib/logger";
 import { apiNotFoundHandler, errorHandler } from "./middlewares/error-handler";
+import { plainText, stripTrailingSlashes } from "./lib/text-utils";
 
 function escapeHtml(value: string): string {
   return value
@@ -20,37 +21,6 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
-}
-
-function stripTrailingSlashes(value: string): string {
-  let end = value.length;
-  while (end > 0 && value.charCodeAt(end - 1) === 47) {
-    end -= 1;
-  }
-  return value.slice(0, end);
-}
-
-function plainText(value: string): string {
-  const noTicks = value.replaceAll("`", "");
-  let result = "";
-  let i = 0;
-  while (i < noTicks.length) {
-    const openBracket = noTicks.indexOf("[", i);
-    if (openBracket === -1) {
-      result += noTicks.slice(i);
-      break;
-    }
-    const mid = noTicks.indexOf("](", openBracket + 1);
-    const closeParen = mid === -1 ? -1 : noTicks.indexOf(")", mid + 2);
-    if (mid !== -1 && closeParen !== -1 && mid > openBracket + 1 && closeParen > mid + 2) {
-      result += noTicks.slice(i, openBracket) + noTicks.slice(openBracket + 1, mid);
-      i = closeParen + 1;
-    } else {
-      result += noTicks.slice(i, openBracket + 1);
-      i = openBracket + 1;
-    }
-  }
-  return result;
 }
 
 function replaceMetaContent(html: string, attribute: "name" | "property", key: string, content: string): string {

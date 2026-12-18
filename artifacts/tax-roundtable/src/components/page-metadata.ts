@@ -196,25 +196,12 @@ function setMetaContent(selector: string, content: string): void {
   if (element) element.content = content;
 }
 
-function plainText(text: string): string {
-  const noTicks = text.replaceAll("`", "");
-  let result = "";
-  let i = 0;
-  while (i < noTicks.length) {
-    const openBracket = noTicks.indexOf("[", i);
-    if (openBracket === -1) {
-      result += noTicks.slice(i);
-      break;
-    }
-    const mid = noTicks.indexOf("](", openBracket + 1);
-    const closeParen = mid === -1 ? -1 : noTicks.indexOf(")", mid + 2);
-    if (mid !== -1 && closeParen !== -1 && mid > openBracket + 1 && closeParen > mid + 2) {
-      result += noTicks.slice(i, openBracket) + noTicks.slice(openBracket + 1, mid);
-      i = closeParen + 1;
-    } else {
-      result += noTicks.slice(i, openBracket + 1);
-      i = openBracket + 1;
-    }
+export function plainText(text: string): string {
+  const parts = text.replaceAll("`", "").split("[");
+  for (let i = 1; i < parts.length; i += 1) {
+    const mid = parts[i].indexOf("](");
+    const end = mid > 0 ? parts[i].indexOf(")", mid + 2) : -1;
+    parts[i] = end > mid + 2 ? parts[i].slice(0, mid) + parts[i].slice(end + 1) : `[${parts[i]}`;
   }
-  return result;
+  return parts.join("");
 }
