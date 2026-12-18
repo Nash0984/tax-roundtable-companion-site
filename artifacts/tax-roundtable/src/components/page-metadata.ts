@@ -53,6 +53,12 @@ const pages: Record<string, PageMetadata> = {
       "Side-by-side 2026 and 2025 federal tax thresholds, deductions, and IRS authority citations for VITA and TCE volunteers.",
     noIndex: false,
   },
+  "/reject-codes": {
+    title: "E-file reject code lookup | Tax Prep Reference",
+    description:
+      "Step-by-step fixes, TaxSlayer navigation paths, and IRS references for the most common VITA and TCE e-file reject codes.",
+    noIndex: false,
+  },
   "/training": {
     title: "Learn & Certify",
     description:
