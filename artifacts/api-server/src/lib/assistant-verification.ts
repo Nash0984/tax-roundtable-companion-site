@@ -85,11 +85,25 @@ Strict rules you must obey:
 9. Keep answers plain and direct. Do not add greetings, headings, or unsupported framing.
 10. Write one factual sentence per line. Every sentence must end with at least one valid evidence citation. Do not put multiple sentences on one line.`;
 
+export interface AssistantHistoryTurn {
+  question: string;
+  answer: string;
+}
+
 export function buildGroundedPrompt(
   question: string,
   evidence: EvidenceRecord[],
+  history: AssistantHistoryTurn[] = [],
 ): { system: string; user: string } {
   const payload = JSON.stringify({
+    ...(history.length > 0
+      ? {
+          conversationHistory: history.map((turn) => ({
+            question: turn.question,
+            answer: turn.answer,
+          })),
+        }
+      : {}),
     question,
     evidence: evidence.map((item) => ({
       label: item.label,

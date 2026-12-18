@@ -1,5 +1,6 @@
 import { Router as WouterRouter } from "wouter";
 import { RouteTable } from "@/components/route-table";
+import { AssistantProvider } from "@/lib/assistant-context";
 import { AuthProvider } from "@/lib/auth";
 import { SiteDataProvider } from "@/lib/site-data";
 
@@ -10,7 +11,9 @@ function App() {
     <WouterRouter base={basePath}>
       <SiteDataProvider>
         <AuthProvider>
-          <RouteTable />
+          <AssistantProvider>
+            <RouteTable />
+          </AssistantProvider>
         </AuthProvider>
       </SiteDataProvider>
     </WouterRouter>

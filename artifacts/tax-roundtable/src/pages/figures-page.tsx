@@ -1,0 +1,266 @@
+import { useMemo, useState } from "react";
+import { Check, Copy, Printer, Search, Sparkles } from "lucide-react";
+import { useSearch } from "wouter";
+import {
+  Badge,
+  Breadcrumbs,
+  External,
+  PrepReferenceSubnav,
+  safeHttpsHref,
+  SiteDataGate,
+  SiteShell,
+} from "@/components/content-ui";
+import { useAssistantChat } from "@/lib/assistant-context";
+import { formatDate, type SiteBootstrapData, type TaxParameterRecord } from "@/lib/site-data";
+
+interface ParameterComparisonRow {
+  parameterKey: string;
+  label: string;
+  jurisdiction: string;
+  unit: string;
+  current: TaxParameterRecord | null;
+  prior: TaxParameterRecord | null;
+  deltaLabel: string | null;
+}
+
+function formatDelta(current: TaxParameterRecord | null, prior: TaxParameterRecord | null): string | null {
+  if (!current || !prior) return null;
+  if (current.valueNumeric === null || prior.valueNumeric === null) return null;
+  const diff = current.valueNumeric - prior.valueNumeric;
+  if (Math.abs(diff) < 0.0001) return "Unchanged";
+  const sign = diff > 0 ? "+" : "-";
+  const absDiff = Math.abs(diff);
+  if (current.valueType === "currency" || current.valueText.startsWith("$")) {
+    return `${sign}$${absDiff.toLocaleString("en-US", {
+      maximumFractionDigits: absDiff < 10 ? 2 : 0,
+    })}`;
+  }
+  if (current.valueType === "percent" || current.valueText.endsWith("%")) {
+    return `${sign}${absDiff.toFixed(1)}%`;
+  }
+  return `${sign}${absDiff.toLocaleString("en-US")}`;
+}
+
+function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
+  const searchStr = useSearch();
+  const initialQuery = new URLSearchParams(searchStr).get("q") ?? "";
+  const [filter, setFilter] = useState(initialQuery);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const { openWithQuestion } = useAssistantChat();
+
+  const years = useMemo(() => {
+    const distinct = [...new Set(data.parameters.map((p) => p.taxYear))].sort((a, b) => b - a);
+    return distinct.length ? distinct : [data.activeTaxYear];
+  }, [data.activeTaxYear, data.parameters]);
+
+  const currentYear = years[0] ?? data.activeTaxYear;
+  const priorYear = years[1] ?? currentYear - 1;
+
+  const rows = useMemo<ParameterComparisonRow[]>(() => {
+    const grouped = new Map<string, ParameterComparisonRow>();
+    for (const param of data.parameters) {
+      const existing = grouped.get(param.parameterKey) ?? {
+        parameterKey: param.parameterKey,
+        label: param.label,
+        jurisdiction: param.jurisdiction,
+        unit: param.unit,
+        current: null,
+        prior: null,
+        deltaLabel: null,
+      };
+      if (param.taxYear === currentYear) {
+        existing.current = param;
+        existing.label = param.label;
+      } else if (param.taxYear === priorYear) {
+        existing.prior = param;
+      }
+      grouped.set(param.parameterKey, existing);
+    }
+
+    const q = filter.trim().toLowerCase();
+    return [...grouped.values()]
+      .map((row) => ({ ...row, deltaLabel: formatDelta(row.current, row.prior) }))
+      .filter((row) => {
+        if (!q) return true;
+        return (
+          row.label.toLowerCase().includes(q) ||
+          row.parameterKey.toLowerCase().includes(q) ||
+          (row.current?.authorityCitation.toLowerCase().includes(q) ?? false) ||
+          (row.current?.valueText.toLowerCase().includes(q) ?? false) ||
+          (row.current?.notes.toLowerCase().includes(q) ?? false)
+        );
+      })
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [currentYear, data.parameters, filter, priorYear]);
+
+  function copyCitation(row: ParameterComparisonRow) {
+    const primary = row.current ?? row.prior;
+    if (!primary) return;
+    const text = `${row.label} (Tax Year ${primary.taxYear}): ${primary.valueText} — ${primary.authorityCitation}`;
+    void navigator.clipboard?.writeText(text);
+    setCopiedKey(row.parameterKey);
+    window.setTimeout(() => setCopiedKey((prev) => (prev === row.parameterKey ? null : prev)), 2000);
+  }
+
+  return (
+    <SiteShell section="guides">
+      <section className="section-intro">
+        <div className="wrap">
+          <Breadcrumbs
+            trail={[
+              { label: "Home", href: "/" },
+              { label: "Tax Prep Reference", href: "/guides/" },
+              { label: `${currentYear} Figures` },
+            ]}
+          />
+          <PrepReferenceSubnav active="figures" />
+          <div className="figures-header-row">
+            <div>
+              <h1>{currentYear} &amp; {priorYear} Tax Figures Desk Sheet</h1>
+              <p className="lead">
+                Verified IRS thresholds and deductions pulled live from Neon, with side-by-side
+                year-over-year changes and primary legal citations.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn-outline figures-print-btn"
+              onClick={() => window.print()}
+            >
+              <Printer size={16} aria-hidden="true" />
+              <span>Print desk sheet</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div className="wrap page">
+        <div className="figures-toolbar">
+          <div className="search-field figures-search">
+            <Search size={18} aria-hidden="true" />
+            <input
+              type="search"
+              className="input"
+              data-testid="input-figures-filter"
+              placeholder="Filter figures, forms, or Rev. Proc. citations…"
+              aria-label="Filter tax figures"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            />
+          </div>
+          <p className="figures-count" role="status">
+            Showing {rows.length} verified {rows.length === 1 ? "figure" : "figures"}
+          </p>
+        </div>
+
+        {rows.length === 0 ? (
+          <p className="hint">No tax figures matched "{filter}".</p>
+        ) : (
+          <div className="figures-table-wrap">
+            <table className="figures-table">
+              <thead>
+                <tr>
+                  <th scope="col">Threshold / Parameter</th>
+                  <th scope="col" className="num">TY {currentYear}</th>
+                  <th scope="col" className="num">TY {priorYear}</th>
+                  <th scope="col">Change</th>
+                  <th scope="col">Authority &amp; Notes</th>
+                  <th scope="col" className="no-print">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const primary = row.current ?? row.prior;
+                  const authorityHref = primary ? safeHttpsHref(primary.authorityUrl) : "";
+                  return (
+                    <tr key={row.parameterKey}>
+                      <td>
+                        <strong>{row.label}</strong>
+                        {primary?.verifiedOn && (
+                          <div className="figures-submeta">
+                            Verified {formatDate(primary.verifiedOn)}
+                          </div>
+                        )}
+                      </td>
+                      <td className="num figures-val-current">
+                        {row.current ? row.current.valueText : "—"}
+                      </td>
+                      <td className="num figures-val-prior">
+                        {row.prior ? row.prior.valueText : "—"}
+                      </td>
+                      <td>
+                        {row.deltaLabel ? (
+                          <Badge tone={row.deltaLabel === "Unchanged" ? "b-gray" : "b-green"}>
+                            {row.deltaLabel}
+                          </Badge>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td>
+                        {primary && (
+                          <div className="figures-authority">
+                            {authorityHref ? (
+                              <External href={authorityHref}>{primary.authorityCitation}</External>
+                            ) : (
+                              <span>{primary.authorityCitation}</span>
+                            )}
+                            {primary.notes && <p className="figures-notes">{primary.notes}</p>}
+                          </div>
+                        )}
+                      </td>
+                      <td className="no-print">
+                        <div className="figures-row-actions">
+                          <button
+                            type="button"
+                            className="figures-action-btn"
+                            onClick={() => copyCitation(row)}
+                            title="Copy figure and IRS citation"
+                          >
+                            {copiedKey === row.parameterKey ? (
+                              <>
+                                <Check size={14} aria-hidden="true" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={14} aria-hidden="true" />
+                                <span>Cite</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="figures-action-btn is-ai"
+                            onClick={() =>
+                              openWithQuestion(
+                                `Explain the ${currentYear} ${row.label} rule and any VITA/TCE scope limits or Pub 4012 notes.`,
+                                true,
+                              )
+                            }
+                            title="Ask Tax Law Assistant about this figure"
+                          >
+                            <Sparkles size={14} aria-hidden="true" />
+                            <span>Ask</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </SiteShell>
+  );
+}
+
+export function FiguresPage() {
+  return (
+    <SiteDataGate section="guides">
+      {(data) => <FiguresPageContent data={data} />}
+    </SiteDataGate>
+  );
+}

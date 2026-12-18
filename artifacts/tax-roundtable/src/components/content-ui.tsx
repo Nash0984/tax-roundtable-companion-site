@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { FloatingAssistant } from "@/components/assistant-chat";
+import { CommandPalette } from "@/components/command-palette";
 import { updatePageMetadata } from "@/components/page-metadata";
 import {
   formatApiError,
@@ -15,8 +16,20 @@ import {
 
 export function SiteShell({ children, section = "none" }: { children: ReactNode; section?: string }) {
   const [open, setOpen] = useState(false);
+  const [cmdkOpen, setCmdkOpen] = useState(false);
   const [location] = useLocation();
   const { data } = useSiteData();
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCmdkOpen((v) => !v);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   const settings = data?.settings ?? {};
   const siteTitle = settings.site_title || "";
   const siteTagline = settings.site_tagline || "";
@@ -36,7 +49,6 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
     { label: "Site Operations", href: "/site-ops/", id: "site-ops" },
     { label: "Calendar", href: "/calendar/", id: "calendar" },
     { label: "Tax Law Assistant", href: "/assistant/", id: "assistant" },
-    { label: "Search", href: "/search/", id: "search" },
   ];
 
   return (
@@ -92,6 +104,22 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
                   </Link>
                 </li>
               ))}
+              <li>
+                <button
+                  type="button"
+                  className="nav-cmdk-btn"
+                  data-testid="button-open-command-palette"
+                  aria-label="Quick search (Command K)"
+                  onClick={() => {
+                    setOpen(false);
+                    setCmdkOpen(true);
+                  }}
+                >
+                  <Search size={14} aria-hidden="true" />
+                  <span>Quick Jump</span>
+                  <kbd aria-hidden="true">⌘K</kbd>
+                </button>
+              </li>
             </ul>
           </nav>
         </div>
@@ -106,6 +134,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
             {contentAsOf && <p>Live reference data as of {formatDate(contentAsOf)}.</p>}
           </div>
           <nav className="footer-links" aria-label="More site pages">
+            <Link href="/figures/">Tax figures desk sheet</Link>
             <Link href="/files/">Forms &amp; IRS publications</Link>
             <Link href="/errata/">Pub corrections</Link>
             <Link href="/calendar/submit/">Submit a partner event</Link>
@@ -120,14 +149,20 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
           )}
         </div>
       </footer>
+      <CommandPalette open={cmdkOpen} onClose={() => setCmdkOpen(false)} />
       {section !== "assistant" && <FloatingAssistant />}
     </>
   );
 }
 
-export function PrepReferenceSubnav({ active }: { active: "guides" | "files" | "errata" }) {
+export function PrepReferenceSubnav({
+  active,
+}: {
+  active: "guides" | "figures" | "files" | "errata";
+}) {
   const items = [
     { id: "guides" as const, label: "Prep guides", href: "/guides/" },
+    { id: "figures" as const, label: "Tax figures", href: "/figures/" },
     { id: "files" as const, label: "Forms & IRS pubs", href: "/files/" },
     { id: "errata" as const, label: "Pub corrections", href: "/errata/" },
   ];

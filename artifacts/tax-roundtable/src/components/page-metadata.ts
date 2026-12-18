@@ -47,6 +47,12 @@ const pages: Record<string, PageMetadata> = {
       "Official IRS forms, publications, and desk aids linked directly to their primary sources.",
     noIndex: false,
   },
+  "/figures": {
+    title: "Tax figures desk sheet | Tax Prep Reference",
+    description:
+      "Side-by-side 2026 and 2025 federal tax thresholds, deductions, and IRS authority citations for VITA and TCE volunteers.",
+    noIndex: false,
+  },
   "/training": {
     title: "Learn & Certify",
     description:

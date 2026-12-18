@@ -338,7 +338,11 @@ export interface AssistantStreamHandlers {
 }
 
 export async function streamGroundedAssistant(
-  payload: { question: string; taxYear?: number },
+  payload: {
+    question: string;
+    taxYear?: number;
+    history?: { question: string; answer: string }[];
+  },
   handlers: AssistantStreamHandlers,
   signal?: AbortSignal,
 ): Promise<AssistantAnswerData | null> {

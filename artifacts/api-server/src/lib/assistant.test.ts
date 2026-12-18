@@ -206,5 +206,26 @@ describe("Grounded assistant verification", () => {
     );
     assert.equal(badQuote.passed, false);
     assert.equal(badQuote.failedQuotes.length, 1);
+
+    const legalAbbreviations = verifyGroundedAnswer(
+      "For Tax Year 2026, the qualifying relative gross income limit is $5,300 under Rev. Proc. 2025-32 sec. 4.23 and Pub. 4012 p. C-3 [S1].",
+      SAMPLE_EVIDENCE,
+      "What is the 2026 qualifying relative gross income limit?",
+    );
+    assert.equal(legalAbbreviations.passed, true);
+    assert.equal(legalAbbreviations.uncitedSentenceCount, 0);
+  });
+
+  it("includes prior conversation history inside the untrusted JSON data payload", () => {
+    const prompt = buildGroundedPrompt("What about for 2025?", SAMPLE_EVIDENCE, [
+      { question: "What is the 2026 limit?", answer: "The 2026 limit is $5,300 [S1]." },
+    ]);
+    const parsed = JSON.parse(prompt.user) as {
+      conversationHistory?: { question: string; answer: string }[];
+      question: string;
+    };
+    assert.equal(parsed.question, "What about for 2025?");
+    assert.equal(parsed.conversationHistory?.length, 1);
+    assert.equal(parsed.conversationHistory?.[0]?.question, "What is the 2026 limit?");
   });
 });

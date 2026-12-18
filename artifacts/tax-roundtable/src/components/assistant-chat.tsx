@@ -11,26 +11,13 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "wouter";
-import { containsPersonalDetails } from "@/privacy/find-taxpayer-id-numbers";
+import { useAssistantChat } from "@/lib/assistant-context";
 import {
   fetchAssistantStatus,
-  formatApiError,
-  streamGroundedAssistant,
   useSiteData,
-  type AssistantAnswerData,
   type AssistantEvidenceItemData,
   type SiteBootstrapData,
 } from "@/lib/site-data";
-
-interface ChatTurn {
-  id: string;
-  question: string;
-  stage: "retrieving" | "generating" | "done" | "error";
-  streamedText: string;
-  evidence: AssistantEvidenceItemData[];
-  response: AssistantAnswerData | null;
-  errorMessage?: string;
-}
 
 const EVIDENCE_KIND_LABEL: Record<AssistantEvidenceItemData["kind"], string> = {
   tax_parameter: "Tax parameter",
@@ -145,6 +132,19 @@ export function AssistantChat({
   variant: "page" | "drawer";
   data: SiteBootstrapData;
 }) {
+  const {
+    turns,
+    isStreaming,
+    warning,
+    selectedYear,
+    setSelectedYear,
+    clearTurns,
+    stopStreaming,
+    askQuestion,
+    draftQuestion,
+    setDraftQuestion,
+  } = useAssistantChat();
+
   const statusQuery = useQuery({
     queryKey: ["assistant-status"],
     queryFn: fetchAssistantStatus,
@@ -160,15 +160,8 @@ export function AssistantChat({
     [data.prompts],
   );
 
-  const [question, setQuestion] = useState("");
-  const [selectedYear, setSelectedYear] = useState<number | undefined>(data.activeTaxYear);
-  const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [openSourcesByTurn, setOpenSourcesByTurn] = useState<Record<string, boolean>>({});
   const [highlightedSource, setHighlightedSource] = useState<{ turnId: string; index: number } | null>(null);
-  const [warning, setWarning] = useState("");
-  const [isStreaming, setIsStreaming] = useState(false);
-
-  const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -182,124 +175,21 @@ export function AssistantChat({
   }, [turns]);
 
   useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, []);
-
-  function stopStreaming() {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    setIsStreaming(false);
-  }
-
-  async function ask(value = question) {
-    const text = value.trim();
-    if (!text || isStreaming) return;
-
-    if (containsPersonalDetails(text)) {
-      setWarning(
-        "A taxpayer-ID, email, or phone pattern was flagged. Remove all personal details before asking.",
-      );
-      return;
+    const latest = turns[turns.length - 1];
+    if (
+      latest &&
+      latest.stage === "done" &&
+      latest.response &&
+      latest.response.status !== "verified_answer" &&
+      latest.evidence.length > 0
+    ) {
+      setOpenSourcesByTurn((prev) => (prev[latest.id] ? prev : { ...prev, [latest.id]: true }));
     }
-
-    setWarning("");
-    setQuestion("");
-    setIsStreaming(true);
-
-    const turnId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setTurns((prev) => [
-      ...prev,
-      {
-        id: turnId,
-        question: text,
-        stage: "retrieving",
-        streamedText: "",
-        evidence: [],
-        response: null,
-      },
-    ]);
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    try {
-      await streamGroundedAssistant(
-        { question: text, taxYear: selectedYear },
-        {
-          onStage: (stage) => {
-            setTurns((prev) =>
-              prev.map((t) => (t.id === turnId ? { ...t, stage } : t)),
-            );
-          },
-          onEvidence: (evidence) => {
-            setTurns((prev) =>
-              prev.map((t) => (t.id === turnId ? { ...t, evidence } : t)),
-            );
-          },
-          onDelta: (delta) => {
-            setTurns((prev) =>
-              prev.map((t) =>
-                t.id === turnId
-                  ? { ...t, stage: "generating", streamedText: t.streamedText + delta }
-                  : t,
-              ),
-            );
-          },
-          onDone: (response) => {
-            setTurns((prev) =>
-              prev.map((t) =>
-                t.id === turnId
-                  ? {
-                      ...t,
-                      stage: "done",
-                      evidence: response.evidence,
-                      response,
-                      streamedText: response.answer ?? t.streamedText,
-                    }
-                  : t,
-              ),
-            );
-            if (response.status !== "verified_answer" && response.evidence.length > 0) {
-              setOpenSourcesByTurn((prev) => ({ ...prev, [turnId]: true }));
-            }
-          },
-        },
-        controller.signal,
-      );
-    } catch (err) {
-      if (controller.signal.aborted) {
-        setTurns((prev) =>
-          prev.map((t) =>
-            t.id === turnId
-              ? {
-                  ...t,
-                  stage: "done",
-                  errorMessage: t.streamedText ? undefined : "Stopped.",
-                }
-              : t,
-          ),
-        );
-      } else {
-        const apiError = formatApiError(err, "assistant");
-        setTurns((prev) =>
-          prev.map((t) =>
-            t.id === turnId
-              ? { ...t, stage: "error", errorMessage: apiError.message }
-              : t,
-          ),
-        );
-      }
-    } finally {
-      abortRef.current = null;
-      setIsStreaming(false);
-    }
-  }
+  }, [turns]);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    void ask();
+    void askQuestion(draftQuestion);
   }
 
   function selectCitation(turnId: string, sourceIndex: number) {
@@ -323,8 +213,8 @@ export function AssistantChat({
           <div className="chat-empty">
             <p className="chat-empty-lead">
               {variant === "drawer"
-                ? "Ask about IRS rules, tax-year figures, or VITA/TCE procedures. Every answer streams with verified IRS citations."
-                : "Ask about VITA/TCE volunteer rules, Form 1040 instructions, or Pub 17 guidance. Answers stream live and are verified against IRS citations before finalizing."}
+                ? "Ask about IRS rules, tax-year figures, or VITA/TCE procedures. Follow-ups stay in context and every answer streams with verified IRS citations."
+                : "Ask about VITA/TCE volunteer rules, Form 1040 instructions, or Pub 17 guidance. Follow-ups carry over from the floating drawer and every answer is verified against IRS citations."}
             </p>
             <div className="chat-starters">
               {visibleStarters.map((starter, index) => (
@@ -334,7 +224,7 @@ export function AssistantChat({
                   className="chat-starter-chip"
                   data-testid={`button-assistant-starter-${index + 1}`}
                   disabled={isStreaming}
-                  onClick={() => void ask(starter)}
+                  onClick={() => void askQuestion(starter)}
                 >
                   {starter}
                 </button>
@@ -459,16 +349,20 @@ export function AssistantChat({
             id={`chat-input-${variant}`}
             data-testid="input-assistant-question"
             className="chat-textarea"
-            rows={variant === "drawer" ? 2 : 2}
+            rows={2}
             maxLength={1500}
-            placeholder="Ask a tax rule, threshold, or VITA/TCE question…"
-            value={question}
+            placeholder={
+              turns.length > 0
+                ? "Ask a follow-up question…"
+                : "Ask a tax rule, threshold, or VITA/TCE question…"
+            }
+            value={draftQuestion}
             disabled={isStreaming}
-            onChange={(event) => setQuestion(event.target.value)}
+            onChange={(event) => setDraftQuestion(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
-                void ask();
+                void askQuestion(draftQuestion);
               }
             }}
           />
@@ -509,7 +403,7 @@ export function AssistantChat({
                   type="button"
                   className="chat-icon-btn"
                   data-testid="button-assistant-clear"
-                  onClick={() => setTurns([])}
+                  onClick={clearTurns}
                   aria-label="Clear conversation"
                   title="Clear conversation"
                 >
@@ -530,7 +424,7 @@ export function AssistantChat({
                   type="submit"
                   className="chat-send-btn"
                   data-testid="button-assistant-search"
-                  disabled={!question.trim()}
+                  disabled={!draftQuestion.trim()}
                   aria-label="Send question"
                 >
                   <ArrowUp size={17} aria-hidden="true" />
@@ -554,26 +448,26 @@ export function AssistantChat({
 
 export function FloatingAssistant() {
   const { data } = useSiteData();
-  const [open, setOpen] = useState(false);
+  const { drawerOpen, setDrawerOpen, turns } = useAssistantChat();
   const launcherRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!drawerOpen) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setOpen(false);
+        setDrawerOpen(false);
         launcherRef.current?.focus();
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, [drawerOpen, setDrawerOpen]);
 
   if (!data) return null;
 
   return (
     <div className="floating-assistant">
-      {open && (
+      {drawerOpen && (
         <section
           className="floating-assistant-panel"
           role="dialog"
@@ -590,8 +484,8 @@ export function FloatingAssistant() {
                 href="/assistant/"
                 className="chat-icon-btn"
                 aria-label="Open full-page Tax Law Assistant"
-                title="Open full page"
-                onClick={() => setOpen(false)}
+                title="Open full page (keeps conversation)"
+                onClick={() => setDrawerOpen(false)}
               >
                 <Maximize2 size={15} aria-hidden="true" />
               </Link>
@@ -600,7 +494,7 @@ export function FloatingAssistant() {
                 className="chat-icon-btn"
                 aria-label="Close Tax Law Assistant"
                 onClick={() => {
-                  setOpen(false);
+                  setDrawerOpen(false);
                   launcherRef.current?.focus();
                 }}
               >
@@ -614,14 +508,19 @@ export function FloatingAssistant() {
       <button
         ref={launcherRef}
         type="button"
-        className={`floating-assistant-launcher${open ? " is-open" : ""}`}
+        className={`floating-assistant-launcher${drawerOpen ? " is-open" : ""}`}
         data-testid="button-floating-assistant"
-        aria-expanded={open}
-        aria-label={open ? "Close Tax Law Assistant" : "Open Tax Law Assistant"}
-        onClick={() => setOpen((v) => !v)}
+        aria-expanded={drawerOpen}
+        aria-label={drawerOpen ? "Close Tax Law Assistant" : "Open Tax Law Assistant"}
+        onClick={() => setDrawerOpen(!drawerOpen)}
       >
-        {open ? <X size={18} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
+        {drawerOpen ? <X size={18} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
         <span>Tax Law Assistant</span>
+        {!drawerOpen && turns.length > 0 && (
+          <span className="floating-assistant-badge" aria-label={`${turns.length} messages in thread`}>
+            {turns.length}
+          </span>
+        )}
       </button>
     </div>
   );

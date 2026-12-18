@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Response } from "express";
+import { z } from "zod";
 import { NeonNotConfiguredError } from "@workspace/db/neon";
 import {
   AskAssistantBody,
@@ -214,8 +215,19 @@ router.post("/assistant/ask", async (req, res): Promise<void> => {
   res.json(payload);
 });
 
+const StreamHistoryTurn = z.object({
+  question: z.string().trim().min(1).max(400),
+  answer: z.string().trim().min(1).max(1200),
+});
+
+const StreamAssistantBody = z.object({
+  question: z.string().trim().min(1).max(1500),
+  taxYear: z.number().int().min(2000).max(2100).optional(),
+  history: z.array(StreamHistoryTurn).max(3).optional(),
+});
+
 router.post("/assistant/ask/stream", async (req, res): Promise<void> => {
-  const parsed = AskAssistantBody.safeParse(req.body);
+  const parsed = StreamAssistantBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
       error: "Please enter a question between 1 and 1,500 characters.",
@@ -233,7 +245,13 @@ router.post("/assistant/ask/stream", async (req, res): Promise<void> => {
     return;
   }
 
-  if (containsPersonalDetails(question)) {
+  const history = parsed.data.history ?? [];
+  if (
+    containsPersonalDetails(question) ||
+    history.some(
+      (turn) => containsPersonalDetails(turn.question) || containsPersonalDetails(turn.answer),
+    )
+  ) {
     req.log.warn({ code: "PRIVACY_BLOCKED" }, "Assistant stream rejected question containing personal details");
     res.status(422).json({
       error:
@@ -266,9 +284,14 @@ router.post("/assistant/ask/stream", async (req, res): Promise<void> => {
 
   sendEvent("stage", { stage: "retrieving" });
 
+  const retrievalQuery =
+    history.length > 0 && question.split(/\s+/).length <= 8
+      ? `${history[history.length - 1].question} ${question}`
+      : question;
+
   let evidence;
   try {
-    const retrieved = await retrieveGroundedEvidence(question, parsed.data.taxYear, 6);
+    const retrieved = await retrieveGroundedEvidence(retrievalQuery, parsed.data.taxYear, 6);
     evidence = retrieved.evidence;
   } catch (err) {
     req.log.error({ err }, "Failed to retrieve grounded evidence during stream");
@@ -323,7 +346,7 @@ router.post("/assistant/ask/stream", async (req, res): Promise<void> => {
 
   let rawAnswer: string;
   try {
-    const prompt = buildGroundedPrompt(question, evidence);
+    const prompt = buildGroundedPrompt(question, evidence, history);
     rawAnswer = await provider.generateStream(
       {
         system: prompt.system,
