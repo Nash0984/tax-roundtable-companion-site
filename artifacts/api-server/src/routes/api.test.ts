@@ -644,6 +644,25 @@ describe("API server endpoints", () => {
   });
 
   describe("GET /api/site/moderator", () => {
+  async function startModeratorApp(query: (sql: string) => Promise<{ rows: unknown[] }>) {
+    const subApp = express();
+    subApp.use(express.json());
+    subApp.use(
+      "/api",
+      createSiteContentRouter({
+        getPool: () => ({ query }) as never,
+        authDeps: {
+          getUserId: () => "user_mod",
+          getVerifiedEmails: async () => ["mod@partner.org"],
+          lookupModeratorRole: async () => "moderator",
+          lookupGroupsIoRole: async () => null,
+          hasGroupsIoConfig: () => false,
+        },
+      }),
+    );
+    return startServer(subApp);
+  }
+
     it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
       const res = await fetch(`${baseUrl}/api/site/moderator`);
       assert.equal(res.status, 503);
@@ -702,29 +721,11 @@ describe("API server endpoints", () => {
 
     it("orders guide suggestions by month, not by load time", async () => {
       const queries: string[] = [];
-      const subApp = express();
-      subApp.use(express.json());
-      subApp.use(
-        "/api",
-        createSiteContentRouter({
-          getPool: () =>
-            ({
-              query: async (sql: string) => {
-                queries.push(sql);
-                if (sql.includes("FROM tax_seasons")) return { rows: [{ tax_year: 2026 }] };
-                return { rows: [] };
-              },
-            }) as never,
-          authDeps: {
-            getUserId: () => "user_mod",
-            getVerifiedEmails: async () => ["mod@partner.org"],
-            lookupModeratorRole: async () => "moderator",
-            lookupGroupsIoRole: async () => null,
-            hasGroupsIoConfig: () => false,
-          },
-        }),
-      );
-      const { server, baseUrl: url } = await startServer(subApp);
+      const { server, baseUrl: url } = await startModeratorApp(async (sql: string) => {
+        queries.push(sql);
+        if (sql.includes("FROM tax_seasons")) return { rows: [{ tax_year: 2026 }] };
+        return { rows: [] };
+      });
       try {
         const res = await fetch(`${url}/api/site/moderator`);
         assert.equal(res.status, 200);
@@ -737,92 +738,74 @@ describe("API server endpoints", () => {
     });
 
     it("separates published guides, drafts, and guides needing review for verified moderators", async () => {
-      const subApp = express();
-      subApp.use(express.json());
-      subApp.use(
-        "/api",
-        createSiteContentRouter({
-          getPool: () =>
-            ({
-              query: async (sql: string) => {
-                if (sql.includes("FROM guides")) {
-                  return {
-                    rows: [
-                      {
-                        slug: "up-to-date",
-                        title: "Up to date",
-                        topic_area: "Filing",
-                        tax_year: 2026,
-                        status: "published",
-                        review_due: false,
-                        source_changed_urls: [],
-                      },
-                      {
-                        slug: "needs-review-date",
-                        title: "Needs review by date",
-                        topic_area: "Filing",
-                        tax_year: 2026,
-                        status: "published",
-                        review_due: true,
-                        source_changed_urls: [],
-                      },
-                      {
-                        slug: "needs-review-source",
-                        title: "Needs review by source change",
-                        topic_area: "Filing",
-                        tax_year: 2026,
-                        status: "published",
-                        review_due: false,
-                        source_changed_urls: ["https://www.irs.gov/pub/irs-pdf/p4012.pdf"],
-                      },
-                      {
-                        slug: "draft-guide",
-                        title: "Draft guide",
-                        topic_area: "Filing",
-                        tax_year: 2026,
-                        status: "draft",
-                        review_due: true,
-                        source_changed_urls: [],
-                      },
-                    ],
-                  };
-                }
-                if (sql.includes("FROM site_prompts")) {
-                  return {
-                    rows: [
-                      {
-                        id: "task-scope",
-                        label: "Check if we can prepare this return",
-                        href: "/guides/?topic=virtual-diy-and-scope&year=all",
-                        icon_name: "Check",
-                        sort_order: 1,
-                      },
-                      {
-                        id: "task-current-numbers",
-                        label: "Look up a {{active_tax_year}} number",
-                        href: "/guides/?topic=tax-law-and-forms",
-                        icon_name: "Search",
-                        sort_order: 2,
-                      },
-                    ],
-                  };
-                }
-                if (sql.includes("FROM tax_seasons")) {
-                  return { rows: [{ tax_year: 2026 }] };
-                }
-                return { rows: [] };
+      const { server, baseUrl: url } = await startModeratorApp(async (sql: string) => {
+        if (sql.includes("FROM guides")) {
+          return {
+            rows: [
+              {
+                slug: "up-to-date",
+                title: "Up to date",
+                topic_area: "Filing",
+                tax_year: 2026,
+                status: "published",
+                review_due: false,
+                source_changed_urls: [],
               },
-            }) as never,
-          authDeps: {
-            getUserId: () => "user_mod",
-            getVerifiedEmails: async () => ["mod@partner.org"],
-            lookupModeratorRole: async () => "moderator",
-            lookupGroupsIoRole: async () => null,
-            hasGroupsIoConfig: () => false,
-          },
-        }),
-      );
-      const { server, baseUrl: url } = await startServer(subApp);
+              {
+                slug: "needs-review-date",
+                title: "Needs review by date",
+                topic_area: "Filing",
+                tax_year: 2026,
+                status: "published",
+                review_due: true,
+                source_changed_urls: [],
+              },
+              {
+                slug: "needs-review-source",
+                title: "Needs review by source change",
+                topic_area: "Filing",
+                tax_year: 2026,
+                status: "published",
+                review_due: false,
+                source_changed_urls: ["https://www.irs.gov/pub/irs-pdf/p4012.pdf"],
+              },
+              {
+                slug: "draft-guide",
+                title: "Draft guide",
+                topic_area: "Filing",
+                tax_year: 2026,
+                status: "draft",
+                review_due: true,
+                source_changed_urls: [],
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM site_prompts")) {
+          return {
+            rows: [
+              {
+                id: "task-scope",
+                label: "Check if we can prepare this return",
+                href: "/guides/?topic=virtual-diy-and-scope&year=all",
+                icon_name: "Check",
+                sort_order: 1,
+              },
+              {
+                id: "task-current-numbers",
+                label: "Look up a {{active_tax_year}} number",
+                href: "/guides/?topic=tax-law-and-forms",
+                icon_name: "Search",
+                sort_order: 2,
+              },
+            ],
+          };
+        }
+        if (sql.includes("FROM tax_seasons")) {
+          return { rows: [{ tax_year: 2026 }] };
+        }
+        return { rows: [] };
+      });
       try {
         const res = await fetch(`${url}/api/site/moderator`);
         assert.equal(res.status, 200);
