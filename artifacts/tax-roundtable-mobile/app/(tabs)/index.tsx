@@ -14,12 +14,14 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { getApiEnvironmentInfo } from "@/lib/roundtable-api";
 import { useRoundtable } from "@/lib/roundtable-context";
 
 export default function FieldHomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const apiEnv = getApiEnvironmentInfo();
   const { data, isLoading, isRefreshing, isOfflineCache, error, refresh, askInAssistant } =
     useRoundtable();
 
@@ -224,8 +226,9 @@ export default function FieldHomeScreen() {
 
           {data?.contentAsOf ? (
             <Text style={[styles.footerNote, { color: colors.mutedForeground }]}>
-              Verified sources as of {data.contentAsOf}. Independent volunteer reference — not an
-              official IRS app.
+              Verified sources as of {data.contentAsOf} ·{" "}
+              {apiEnv.isProduction ? "Production API" : "Development API"}. Independent volunteer
+              reference — not an official IRS app.
             </Text>
           ) : null}
         </>

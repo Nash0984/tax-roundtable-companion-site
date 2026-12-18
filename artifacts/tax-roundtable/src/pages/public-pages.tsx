@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useRoute, useSearch } from "wouter";
 import {
   BookOpen,
@@ -29,6 +29,7 @@ import {
   Status,
 } from "@/components/content-ui";
 import {
+  buildReportCorrectionHref,
   formatApiError,
   formatDate,
   formatTaxYearsRange,
@@ -681,11 +682,25 @@ function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
               {feedbackStatus?.message ?? ""}
             </p>
           )}
-          {groupsIoUrl && (
-            <p>
-              Something missing? <External href={groupsIoUrl}>{groupsIoLabel}</External>
-            </p>
-          )}
+          <p>
+            Found an outdated step or IRS change in this guide?{" "}
+            <Link
+              href={buildReportCorrectionHref({
+                pub: `Guide: ${guide.title}`,
+                page: `TY ${guide.taxYear}`,
+                note: `Outdated guidance or source change in "${guide.title}": `,
+                source: guide.sources[0]?.url,
+              })}
+              data-testid={`link-report-guide-${guide.slug}`}
+            >
+              Report a correction
+            </Link>
+            {groupsIoUrl && (
+              <>
+                {" "}· Or ask the community on <External href={groupsIoUrl}>{groupsIoLabel}</External>
+              </>
+            )}
+          </p>
         </section>
       </article>
     </SiteShell>
@@ -891,8 +906,21 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
           ),
       )
     : [];
+  const rejectCodes = q
+    ? (data.rejectCodes ?? []).filter((rc) =>
+        textMatch(
+          `${rc.code} ${rc.title} ${rc.category} ${rc.summary} ${rc.taxslayerPath} ${rc.relatedForms.join(" ")} ${rc.fixSteps.join(" ")}`,
+          q,
+        ),
+      )
+    : [];
   const hits =
-    guides.length + corrections.length + files.length + links.length + parameters.length;
+    guides.length +
+    corrections.length +
+    files.length +
+    links.length +
+    parameters.length +
+    rejectCodes.length;
 
   return (
     <SiteShell section="search">
@@ -911,6 +939,28 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
             <div className="alert" data-testid="status-search-results">
               Results for <strong>{q}</strong>, {yearLabel}.
             </div>
+            {rejectCodes.length > 0 && (
+              <section>
+                <h2>E-File Reject Codes</h2>
+                <div className="card">
+                  <ul className="ulist">
+                    {rejectCodes.map((rc) => (
+                      <li key={rc.code}>
+                        <span>
+                          <Link href="/reject-codes/">
+                            <span className="mono">{rc.code}</span>
+                          </Link>{" "}
+                          — <strong>{rc.title}</strong>: {rc.summary}
+                        </span>
+                        <Badge tone={rc.severity === "very-common" ? "b-amber" : "b-gray"}>
+                          {rc.category}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
+            )}
             {parameters.length > 0 && (
               <section>
                 <h2>Tax year numbers &amp; thresholds</h2>
@@ -1042,6 +1092,7 @@ export function SiteSearchPage() {
 }
 
 function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
+  const searchStr = useSearch();
   const [publication, setPublication] = useState("");
   const [page, setPage] = useState("");
   const [what, setWhat] = useState("");
@@ -1053,6 +1104,25 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
     code?: string;
   } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const sp = new URLSearchParams(searchStr);
+    const pubParam = sp.get("pub")?.trim() ?? "";
+    const pageParam = sp.get("page")?.trim() ?? "";
+    const noteParam = sp.get("note")?.trim() ?? "";
+    const sourceParam = sp.get("source")?.trim() ?? "";
+    if (pubParam || pageParam || noteParam || sourceParam) {
+      if (pubParam) setPublication(pubParam.slice(0, 120));
+      if (pageParam) setPage(pageParam.slice(0, 40));
+      if (noteParam) setWhat(noteParam.slice(0, 1500));
+      if (sourceParam && sourceParam.startsWith("https://")) {
+        setSourceUrl(sourceParam.slice(0, 500));
+      }
+      const el = document.getElementById("report-correction");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [searchStr]);
+
   const corrections = data.corrections.filter((item) => item.showOnSite);
   const verifiedCount = corrections.filter((item) => item.status === "Verified").length;
 

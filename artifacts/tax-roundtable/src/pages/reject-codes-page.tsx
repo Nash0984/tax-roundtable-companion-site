@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Check, Copy, Search, Sparkles, Wrench } from "lucide-react";
+import { Check, Copy, Flag, Search, Sparkles, Wrench } from "lucide-react";
+import { Link } from "wouter";
 import {
   Badge,
   Breadcrumbs,
@@ -11,7 +12,12 @@ import {
 } from "@/components/content-ui";
 import { SourceInfoTooltip } from "@/components/source-info-tooltip";
 import { useAssistantChat } from "@/lib/assistant-context";
-import { formatDate, type RejectCodeRecord, type SiteBootstrapData } from "@/lib/site-data";
+import {
+  buildReportCorrectionHref,
+  formatDate,
+  type RejectCodeRecord,
+  type SiteBootstrapData,
+} from "@/lib/site-data";
 
 function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
   const { openWithQuestion } = useAssistantChat();
@@ -191,6 +197,22 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
                           </>
                         )}
                       </button>
+                      <Link
+                        href={buildReportCorrectionHref({
+                          pub: `E-File Reject ${item.code}`,
+                          page: item.taxslayerPath
+                            ? item.taxslayerPath.slice(0, 40)
+                            : `TY ${item.taxYear}`,
+                          note: `Outdated fix or TaxSlayer path for ${item.code} (${item.title}): `,
+                          source: authorityHref,
+                        })}
+                        className="figures-action-btn"
+                        title="Report an outdated reject fix or TaxSlayer path"
+                        data-testid={`link-report-reject-${item.code}`}
+                      >
+                        <Flag size={14} aria-hidden="true" />
+                        <span>Report</span>
+                      </Link>
                       <button
                         type="button"
                         className="figures-action-btn is-ai"

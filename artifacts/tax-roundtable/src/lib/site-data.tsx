@@ -202,6 +202,49 @@ export interface RejectCodeRecord {
   verifiedOn: string;
 }
 
+export interface AdminRejectCodeRecord extends RejectCodeRecord {
+  isActive: boolean;
+  updatedAt: string | null;
+}
+
+export interface AdminRejectCodesData {
+  taxYears: number[];
+  rejectCodes: AdminRejectCodeRecord[];
+}
+
+export interface RejectCodeInput {
+  code: string;
+  title: string;
+  category: string;
+  severity: "very-common" | "common" | "situational";
+  summary: string;
+  fixSteps: string[];
+  taxslayerPath: string;
+  authorityCitation: string;
+  authorityUrl: string;
+  relatedForms: string[];
+  taxYear: number;
+  verifiedOn: string;
+  isActive: boolean;
+}
+
+export function buildReportCorrectionHref(params: {
+  pub: string;
+  page?: string;
+  note?: string;
+  source?: string;
+}): string {
+  const sp = new URLSearchParams();
+  if (params.pub.trim()) sp.set("pub", params.pub.trim().slice(0, 120));
+  if (params.page?.trim()) sp.set("page", params.page.trim().slice(0, 40));
+  if (params.note?.trim()) sp.set("note", params.note.trim().slice(0, 600));
+  if (params.source?.trim() && params.source.trim().startsWith("https://")) {
+    sp.set("source", params.source.trim().slice(0, 500));
+  }
+  const qs = sp.toString();
+  return qs ? `/errata/?${qs}#report-correction` : "/errata/#report-correction";
+}
+
 export interface HotTopicRecord {
   topicAreaId: string;
   topicName: string;
@@ -582,6 +625,33 @@ export async function deactivateIrsCalendarMilestone(
   );
 }
 
+export async function createAdminRejectCode(
+  payload: RejectCodeInput,
+): Promise<AdminRejectCodeRecord> {
+  return fetchJson("api/admin/reject-codes", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateAdminRejectCode(
+  code: string,
+  payload: RejectCodeInput,
+): Promise<AdminRejectCodeRecord> {
+  return fetchJson(`api/admin/reject-codes/${encodeURIComponent(code)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deactivateAdminRejectCode(
+  code: string,
+): Promise<AdminRejectCodeRecord> {
+  return fetchJson(`api/admin/reject-codes/${encodeURIComponent(code)}/deactivate`, {
+    method: "POST",
+  });
+}
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -686,6 +756,14 @@ export function useAdminIrsCalendarMilestones(enabled = true) {
   return useQuery<AdminIrsCalendarMilestonesData, Error>({
     queryKey: ["admin-irs-calendar-milestones"],
     queryFn: () => fetchJson<AdminIrsCalendarMilestonesData>("api/admin/irs-calendar-milestones"),
+    enabled,
+  });
+}
+
+export function useAdminRejectCodes(enabled = true) {
+  return useQuery<AdminRejectCodesData, Error>({
+    queryKey: ["admin-reject-codes"],
+    queryFn: () => fetchJson<AdminRejectCodesData>("api/admin/reject-codes"),
     enabled,
   });
 }

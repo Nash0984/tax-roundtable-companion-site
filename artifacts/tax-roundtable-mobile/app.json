@@ -19,6 +19,9 @@
       "output": "static"
     },
     "plugins": ["expo-router"],
+    "extra": {
+      "productionApiUrl": "https://tax-roundtable-production.up.railway.app"
+    },
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true

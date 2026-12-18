@@ -280,6 +280,61 @@ function mapRejectCodeRow(row: Record<string, unknown>) {
   };
 }
 
+function mapAdminRejectCodeRow(row: Record<string, unknown>) {
+  return {
+    ...mapRejectCodeRow(row),
+    isActive: Boolean(row.is_active ?? true),
+    updatedAt: toIsoTimestamp(row.updated_at),
+  };
+}
+
+const rejectCodeInputSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(2, "Enter a reject code (for example IND-031-04).")
+    .max(40)
+    .transform((v) => v.toUpperCase())
+    .refine(
+      (v) => /^[A-Z0-9][A-Z0-9-]{1,39}$/.test(v),
+      "Reject code can contain only letters, numbers, and hyphens.",
+    ),
+  title: z.string().trim().min(3, "Enter a clear title.").max(200),
+  category: z.string().trim().min(2, "Enter a category.").max(80),
+  severity: z.enum(["very-common", "common", "situational"]).default("common"),
+  summary: z.string().trim().min(5, "Enter a brief summary.").max(1200),
+  fixSteps: z
+    .array(z.string().trim().min(2).max(500))
+    .min(1, "Include at least one fix step.")
+    .max(15),
+  taxslayerPath: z.string().trim().max(300).default(""),
+  authorityCitation: z.string().trim().min(2, "Enter an IRS source citation.").max(200),
+  authorityUrl: z
+    .string()
+    .trim()
+    .max(1000)
+    .default("")
+    .refine((value) => {
+      if (!value) return true;
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password;
+      } catch {
+        return false;
+      }
+    }, "Authority URL must be a valid https:// link."),
+  relatedForms: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+  taxYear: z.coerce.number().int().min(2000).max(2100),
+  verifiedOn: z
+    .string()
+    .trim()
+    .refine(
+      (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(`${v}T00:00:00Z`).getTime()),
+      "Enter a valid verification date (YYYY-MM-DD).",
+    ),
+  isActive: z.boolean().default(true),
+});
+
 const HOT_TOPICS_SQL = `
   WITH recent_months AS (
     SELECT DISTINCT month
@@ -1250,6 +1305,209 @@ router.put("/admin/home-tasks/order", async (req, res) => {
     res.json({ homeTasks });
   } catch (err) {
     handleDbError(res, err, "PUT /api/admin/home-tasks/order");
+  }
+});
+
+router.get("/admin/reject-codes", async (req, res) => {
+  try {
+    const pool = resolvePool();
+    if (!(await requireSiteModerator(req, res, pool, deps.authDeps))) return;
+
+    const [codesRes, seasonsRes] = await Promise.all([
+      pool.query(
+        `SELECT code, title, category, severity, summary, fix_steps, taxslayer_path,
+                authority_citation, authority_url, related_forms, tax_year, verified_on,
+                is_active, updated_at
+         FROM efile_reject_codes
+         ORDER BY is_active DESC,
+                  CASE severity WHEN 'very-common' THEN 0 WHEN 'common' THEN 1 ELSE 2 END,
+                  code ASC`,
+      ),
+      pool.query(`SELECT tax_year FROM tax_seasons ORDER BY is_active DESC, tax_year DESC`),
+    ]);
+
+    res.json({
+      taxYears: seasonsRes.rows.map((r) => Number(r.tax_year)),
+      rejectCodes: codesRes.rows.map(mapAdminRejectCodeRow),
+    });
+  } catch (err) {
+    handleDbError(res, err, "GET /api/admin/reject-codes");
+  }
+});
+
+router.post("/admin/reject-codes", async (req, res) => {
+  try {
+    const pool = resolvePool();
+    if (!(await requireSiteModerator(req, res, pool, deps.authDeps))) return;
+
+    const parsed = rejectCodeInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Check the reject code fields and ensure any authority URL uses https://.",
+        code: "INVALID_REJECT_CODE",
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+
+    const d = parsed.data;
+    if (
+      containsPersonalDetails(
+        `${d.code} ${d.title} ${d.summary} ${d.taxslayerPath} ${d.fixSteps.join(" ")} ${d.authorityCitation}`,
+      )
+    ) {
+      res.status(400).json({
+        error: "Remove any taxpayer ID, email, or phone number before saving.",
+        code: "PII_BLOCKED",
+      });
+      return;
+    }
+
+    const result = await pool.query(
+      `INSERT INTO efile_reject_codes (
+         code, title, category, severity, summary, fix_steps, taxslayer_path,
+         authority_citation, authority_url, related_forms, tax_year, verified_on, is_active, updated_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now())
+       RETURNING code, title, category, severity, summary, fix_steps, taxslayer_path,
+                 authority_citation, authority_url, related_forms, tax_year, verified_on,
+                 is_active, updated_at`,
+      [
+        d.code,
+        d.title,
+        d.category,
+        d.severity,
+        d.summary,
+        d.fixSteps,
+        d.taxslayerPath,
+        d.authorityCitation,
+        d.authorityUrl,
+        d.relatedForms,
+        d.taxYear,
+        d.verifiedOn,
+        d.isActive,
+      ],
+    );
+
+    res.status(201).json(mapAdminRejectCodeRow(result.rows[0]));
+  } catch (err) {
+    const pgCode = typeof err === "object" && err && "code" in err ? String((err as { code?: unknown }).code) : "";
+    if (pgCode === "23505") {
+      res.status(409).json({
+        error: "That reject code already exists. Edit the existing entry instead.",
+        code: "DUPLICATE_REJECT_CODE",
+      });
+      return;
+    }
+    handleDbError(res, err, "POST /api/admin/reject-codes");
+  }
+});
+
+router.patch("/admin/reject-codes/:code", async (req, res) => {
+  try {
+    const pool = resolvePool();
+    if (!(await requireSiteModerator(req, res, pool, deps.authDeps))) return;
+
+    const codeParam = String(req.params.code ?? "").trim().toUpperCase();
+    const parsed = rejectCodeInputSchema.safeParse({ ...req.body, code: codeParam });
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Check the reject code fields and ensure any authority URL uses https://.",
+        code: "INVALID_REJECT_CODE",
+        details: parsed.error.flatten(),
+      });
+      return;
+    }
+
+    const d = parsed.data;
+    if (
+      containsPersonalDetails(
+        `${d.code} ${d.title} ${d.summary} ${d.taxslayerPath} ${d.fixSteps.join(" ")} ${d.authorityCitation}`,
+      )
+    ) {
+      res.status(400).json({
+        error: "Remove any taxpayer ID, email, or phone number before saving.",
+        code: "PII_BLOCKED",
+      });
+      return;
+    }
+
+    const result = await pool.query(
+      `UPDATE efile_reject_codes
+       SET title = $2,
+           category = $3,
+           severity = $4,
+           summary = $5,
+           fix_steps = $6,
+           taxslayer_path = $7,
+           authority_citation = $8,
+           authority_url = $9,
+           related_forms = $10,
+           tax_year = $11,
+           verified_on = $12,
+           is_active = $13,
+           updated_at = now()
+       WHERE code = $1
+       RETURNING code, title, category, severity, summary, fix_steps, taxslayer_path,
+                 authority_citation, authority_url, related_forms, tax_year, verified_on,
+                 is_active, updated_at`,
+      [
+        d.code,
+        d.title,
+        d.category,
+        d.severity,
+        d.summary,
+        d.fixSteps,
+        d.taxslayerPath,
+        d.authorityCitation,
+        d.authorityUrl,
+        d.relatedForms,
+        d.taxYear,
+        d.verifiedOn,
+        d.isActive,
+      ],
+    );
+
+    if (result.rowCount === 0) {
+      res.status(404).json({
+        error: "Reject code not found.",
+        code: "REJECT_CODE_NOT_FOUND",
+      });
+      return;
+    }
+
+    res.json(mapAdminRejectCodeRow(result.rows[0]));
+  } catch (err) {
+    handleDbError(res, err, "PATCH /api/admin/reject-codes/:code");
+  }
+});
+
+router.post("/admin/reject-codes/:code/deactivate", async (req, res) => {
+  try {
+    const pool = resolvePool();
+    if (!(await requireSiteModerator(req, res, pool, deps.authDeps))) return;
+
+    const codeParam = String(req.params.code ?? "").trim().toUpperCase();
+    const result = await pool.query(
+      `UPDATE efile_reject_codes
+       SET is_active = false, updated_at = now()
+       WHERE code = $1
+       RETURNING code, title, category, severity, summary, fix_steps, taxslayer_path,
+                 authority_citation, authority_url, related_forms, tax_year, verified_on,
+                 is_active, updated_at`,
+      [codeParam],
+    );
+
+    if (result.rowCount === 0) {
+      res.status(404).json({
+        error: "Reject code not found.",
+        code: "REJECT_CODE_NOT_FOUND",
+      });
+      return;
+    }
+
+    res.json(mapAdminRejectCodeRow(result.rows[0]));
+  } catch (err) {
+    handleDbError(res, err, "POST /api/admin/reject-codes/:code/deactivate");
   }
 });
 

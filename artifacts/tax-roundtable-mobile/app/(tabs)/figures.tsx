@@ -13,6 +13,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { ReportOutdatedModal, type ReportTarget } from "@/components/ReportOutdatedModal";
 import { type TaxParameterItem } from "@/lib/roundtable-api";
 import { useRoundtable } from "@/lib/roundtable-context";
 
@@ -29,6 +30,7 @@ export default function FiguresScreen() {
   const insets = useSafeAreaInsets();
   const { data, isRefreshing, refresh, askInAssistant } = useRoundtable();
   const [query, setQuery] = useState("");
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
   const currentYear = data?.activeTaxYear ?? 2026;
   const priorYear = currentYear - 1;
@@ -193,6 +195,21 @@ export default function FiguresScreen() {
                 </Pressable>
                 <Pressable
                   onPress={() =>
+                    setReportTarget({
+                      publication: `TY ${currentYear} Tax Figures`,
+                      page: item.label.slice(0, 40),
+                      initialNote: `Outdated or incorrect figure for ${item.label} (currently ${primary?.valueText ?? "listed"}): `,
+                      sourceUrl: primary?.authorityUrl,
+                    })
+                  }
+                  style={[styles.btn, { borderColor: colors.border }]}
+                  accessibilityLabel={`Report outdated figure for ${item.label}`}
+                >
+                  <Feather name="flag" size={13} color={colors.foreground} />
+                  <Text style={[styles.btnText, { color: colors.foreground }]}>Report</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() =>
                     askInAssistant(
                       `Explain the ${currentYear} ${item.label} rule and any free tax prep scope limits.`,
                     )
@@ -207,6 +224,7 @@ export default function FiguresScreen() {
           );
         }}
       />
+      <ReportOutdatedModal target={reportTarget} onClose={() => setReportTarget(null)} />
     </View>
   );
 }

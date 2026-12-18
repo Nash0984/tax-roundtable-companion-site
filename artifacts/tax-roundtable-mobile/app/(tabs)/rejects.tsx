@@ -14,6 +14,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { ReportOutdatedModal, type ReportTarget } from "@/components/ReportOutdatedModal";
 import { type RejectCodeItem } from "@/lib/roundtable-api";
 import { useRoundtable } from "@/lib/roundtable-context";
 
@@ -23,6 +24,7 @@ export default function RejectCodesScreen() {
   const { data, isRefreshing, refresh, askInAssistant } = useRoundtable();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
   const codes = data?.rejectCodes ?? [];
 
@@ -225,6 +227,23 @@ export default function RejectCodesScreen() {
                 </Pressable>
                 <Pressable
                   onPress={() =>
+                    setReportTarget({
+                      publication: `E-File Reject ${item.code}`,
+                      page: item.taxslayerPath
+                        ? item.taxslayerPath.slice(0, 40)
+                        : `TY ${item.taxYear}`,
+                      initialNote: `Outdated fix or TaxSlayer path for ${item.code} (${item.title}): `,
+                      sourceUrl: item.authorityUrl,
+                    })
+                  }
+                  style={[styles.actionBtn, { borderColor: colors.border }]}
+                  accessibilityLabel={`Report outdated fix for ${item.code}`}
+                >
+                  <Feather name="flag" size={13} color={colors.foreground} />
+                  <Text style={[styles.actionText, { color: colors.foreground }]}>Report</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() =>
                     askInAssistant(
                       `How do I resolve IRS e-file reject ${item.code} (${item.title}) at a free tax prep site?`,
                     )
@@ -239,6 +258,7 @@ export default function RejectCodesScreen() {
           </View>
         )}
       />
+      <ReportOutdatedModal target={reportTarget} onClose={() => setReportTarget(null)} />
     </View>
   );
 }

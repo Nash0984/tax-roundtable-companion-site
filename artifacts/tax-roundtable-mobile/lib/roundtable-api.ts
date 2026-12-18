@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import Constants from "expo-constants";
 import { fetch as expoFetch } from "expo/fetch";
 
 export interface TaxParameterItem {
@@ -74,18 +75,84 @@ export interface AssistantStreamResult {
   evidence: AssistantCitation[];
 }
 
+const DEFAULT_PRODUCTION_API_URL = "https://tax-roundtable-production.up.railway.app";
+
+function getConfiguredProductionUrl(): string {
+  const extra = Constants.expoConfig?.extra as { productionApiUrl?: unknown } | undefined;
+  const fromConfig = typeof extra?.productionApiUrl === "string" ? extra.productionApiUrl.trim() : "";
+  return (fromConfig || DEFAULT_PRODUCTION_API_URL).replace(/\/+$/, "");
+}
+
+function normalizeUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export function getApiBaseUrl(): string {
+  const explicitApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (explicitApiUrl) {
+    return normalizeUrl(explicitApiUrl);
+  }
+
+  const productionUrl = getConfiguredProductionUrl();
+  const isDev = typeof __DEV__ !== "undefined" ? __DEV__ : process.env.NODE_ENV !== "production";
+
+  // Production native builds (TestFlight / App Store / release) always target Railway production
+  // rather than any temporary Replit development domain.
+  if (!isDev && Platform.OS !== "web") {
+    return productionUrl;
+  }
+
   const envDomain = process.env.EXPO_PUBLIC_DOMAIN?.trim();
   if (envDomain) {
-    if (envDomain.startsWith("http://") || envDomain.startsWith("https://")) {
-      return envDomain.replace(/\/+$/, "");
-    }
-    return `https://${envDomain.replace(/\/+$/, "")}`;
+    return normalizeUrl(envDomain);
   }
+
   if (Platform.OS === "web" && typeof window !== "undefined" && window.location?.origin) {
     return window.location.origin;
   }
-  return "https://tax-roundtable-production.up.railway.app";
+
+  return productionUrl;
+}
+
+export function getApiEnvironmentInfo(): { baseUrl: string; isProduction: boolean } {
+  const baseUrl = getApiBaseUrl();
+  const productionUrl = getConfiguredProductionUrl();
+  return {
+    baseUrl,
+    isProduction: baseUrl === productionUrl || !baseUrl.includes(".replit.dev"),
+  };
+}
+
+export async function submitMobileErrataReport(payload: {
+  publication: string;
+  page: string;
+  whatIsWrong: string;
+  primarySourceUrl?: string;
+}): Promise<{ id: string; status: string; message: string }> {
+  const baseUrl = getApiBaseUrl();
+  const res = await expoFetch(`${baseUrl}/api/errata/reports`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const json = (await res.json().catch(() => null)) as
+    | { id?: string; status?: string; message?: string; error?: string }
+    | null;
+  if (!res.ok) {
+    throw new Error(json?.error || `Could not save report (HTTP ${res.status}).`);
+  }
+  return {
+    id: json?.id ?? "",
+    status: json?.status ?? "Reported",
+    message:
+      json?.message ??
+      "Report saved to the moderator queue for verification against IRS sources.",
+  };
 }
 
 export async function fetchMobileBootstrap(): Promise<MobileBootstrapData> {

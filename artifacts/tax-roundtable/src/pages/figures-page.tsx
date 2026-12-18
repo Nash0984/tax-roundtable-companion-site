@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { Check, Copy, Printer, Search, Sparkles } from "lucide-react";
-import { useSearch } from "wouter";
+import { Check, Copy, Flag, Printer, Search, Sparkles } from "lucide-react";
+import { Link, useSearch } from "wouter";
 import {
   Badge,
   Breadcrumbs,
@@ -12,7 +12,12 @@ import {
 } from "@/components/content-ui";
 import { SourceInfoTooltip } from "@/components/source-info-tooltip";
 import { useAssistantChat } from "@/lib/assistant-context";
-import { formatDate, type SiteBootstrapData, type TaxParameterRecord } from "@/lib/site-data";
+import {
+  buildReportCorrectionHref,
+  formatDate,
+  type SiteBootstrapData,
+  type TaxParameterRecord,
+} from "@/lib/site-data";
 
 interface ParameterComparisonRow {
   parameterKey: string;
@@ -231,6 +236,20 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
                               </>
                             )}
                           </button>
+                          <Link
+                            href={buildReportCorrectionHref({
+                              pub: `TY ${currentYear} Tax Figures`,
+                              page: row.label.slice(0, 40),
+                              note: `Outdated or incorrect figure for ${row.label} (currently ${primary?.valueText ?? "listed"}): `,
+                              source: authorityHref,
+                            })}
+                            className="figures-action-btn"
+                            title="Report an outdated tax figure or citation"
+                            data-testid={`link-report-figure-${row.parameterKey}`}
+                          >
+                            <Flag size={14} aria-hidden="true" />
+                            <span>Report</span>
+                          </Link>
                           <button
                             type="button"
                             className="figures-action-btn is-ai"
