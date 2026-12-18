@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "wouter";
+import { SourceInfoTooltip } from "@/components/source-info-tooltip";
 import { useAssistantChat } from "@/lib/assistant-context";
 import {
   fetchAssistantStatus,
@@ -433,14 +434,9 @@ export function AssistantChat({
             </div>
           </div>
         </div>
-        <details className="chat-privacy-footnote">
-          <summary>No taxpayer details · Privacy &amp; provider info</summary>
-          <p>
-            Questions are not stored in the Roundtable database. To search passages and stream an
-            answer, your question is sent to the configured embedding and answer providers. Do not
-            enter taxpayer names, SSNs, or personal details.
-          </p>
-        </details>
+        <div className="chat-privacy-footnote">
+          <SourceInfoTooltip variant="privacy" />
+        </div>
       </form>
     </div>
   );

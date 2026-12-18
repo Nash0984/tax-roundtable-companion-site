@@ -135,12 +135,12 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
                 {activeSeason ? ` · ${activeSeason.filingSeasonYear} filing season` : ""}
               </Badge>
             </p>
-            <h1>A volunteer reference for free tax preparation</h1>
+            <h1>A field reference for free community tax preparation</h1>
             <p className="lead">
-              VITA (Volunteer Income Tax Assistance) and TCE (Tax Counseling for the Elderly)
-              programs provide free tax preparation. This independent Roundtable supports their
-              volunteers with practical guides and IRS sources; it does not prepare taxpayer
-              returns or schedule site visits.
+              Free tax preparation programs — including VITA, TCE, and partner virtual or drop-off
+              sites — help families file accurately at no cost. This independent Roundtable supports
+              IRS-certified volunteers and site coordinators with practical guides and primary IRS
+              sources; it does not prepare taxpayer returns or schedule site visits.
             </p>
             <div className="home-learning-callout">
               <div className="home-learning-copy">

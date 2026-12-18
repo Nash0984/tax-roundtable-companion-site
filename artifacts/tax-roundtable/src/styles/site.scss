@@ -2517,3 +2517,101 @@ textarea.input { min-height: 128px; resize: vertical; }
   .figures-table-wrap { border: 0; }
   .figures-table th, .figures-table td { padding: 8px 10px; font-size: 11pt; }
 }
+
+/* Unified database-driven source & privacy tooltip */
+.source-info-tip {
+  position: relative;
+  display: inline-block;
+  margin-top: 4px;
+}
+.source-info-tip > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--head, #f7f9fc);
+  color: var(--ink2);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.source-info-tip > summary::-webkit-details-marker { display: none; }
+.source-info-tip > summary:hover {
+  border-color: var(--blue);
+  color: var(--navy, #162e51);
+}
+.source-info-popover {
+  margin-top: 8px;
+  max-width: 460px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(16, 33, 59, 0.12);
+  color: var(--ink);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.source-info-popover p { margin: 0 0 8px; }
+.source-info-popover p:last-child { margin-bottom: 0; }
+
+/* Tablet & mobile field responsiveness (<= 860px) */
+@media (max-width: 860px) {
+  .figures-table-wrap { border: 0; background: transparent; overflow: visible; }
+  .figures-table thead { display: none; }
+  .figures-table,
+  .figures-table tbody,
+  .figures-table tr,
+  .figures-table td {
+    display: block;
+    width: 100%;
+  }
+  .figures-table tr {
+    margin-bottom: 14px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 1px 4px rgba(16, 33, 59, 0.05);
+  }
+  .figures-table td {
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(22, 46, 81, 0.06);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    text-align: right;
+  }
+  .figures-table td:first-child {
+    max-width: none;
+    display: block;
+    text-align: left;
+    padding-top: 0;
+    padding-bottom: 10px;
+    font-size: 1rem;
+  }
+  .figures-table td:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+    padding-top: 10px;
+    justify-content: flex-start;
+  }
+  .figures-table td:not(:first-child)::before {
+    content: attr(data-label);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--ink2);
+    text-align: left;
+    flex: 0 0 auto;
+  }
+  .figures-authority { max-width: none; text-align: right; }
+  .figures-action-btn { min-height: 44px; padding: 0 14px; font-size: 0.88rem; }
+  .nav-cmdk-btn { min-height: 44px; width: 100%; justify-content: center; }
+  .floating-assistant-launcher { min-height: 48px; }
+}

@@ -10,6 +10,7 @@ import {
   SiteDataGate,
   SiteShell,
 } from "@/components/content-ui";
+import { SourceInfoTooltip } from "@/components/source-info-tooltip";
 import { useAssistantChat } from "@/lib/assistant-context";
 import { formatDate, type SiteBootstrapData, type TaxParameterRecord } from "@/lib/site-data";
 
@@ -118,9 +119,10 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
             <div>
               <h1>{currentYear} &amp; {priorYear} Tax Figures Desk Sheet</h1>
               <p className="lead">
-                Verified IRS thresholds and deductions for VITA and TCE volunteers, with
-                side-by-side year-over-year changes and primary legal citations.
+                Verified IRS thresholds and deductions for free community tax preparation
+                volunteers, with side-by-side year-over-year changes and primary legal citations.
               </p>
+              <SourceInfoTooltip variant="compact" />
             </div>
             <button
               type="button"
@@ -174,7 +176,7 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
                   const authorityHref = primary ? safeHttpsHref(primary.authorityUrl) : "";
                   return (
                     <tr key={row.parameterKey}>
-                      <td>
+                      <td data-label="Threshold">
                         <strong>{row.label}</strong>
                         {primary?.verifiedOn && (
                           <div className="figures-submeta">
@@ -182,13 +184,13 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
                           </div>
                         )}
                       </td>
-                      <td className="num figures-val-current">
+                      <td data-label={`TY ${currentYear}`} className="num figures-val-current">
                         {row.current ? row.current.valueText : "—"}
                       </td>
-                      <td className="num figures-val-prior">
+                      <td data-label={`TY ${priorYear}`} className="num figures-val-prior">
                         {row.prior ? row.prior.valueText : "—"}
                       </td>
-                      <td>
+                      <td data-label="Change">
                         {row.deltaLabel ? (
                           <Badge tone={row.deltaLabel === "Unchanged" ? "b-gray" : "b-green"}>
                             {row.deltaLabel}
@@ -197,7 +199,7 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
                           "—"
                         )}
                       </td>
-                      <td>
+                      <td data-label="Authority">
                         {primary && (
                           <div className="figures-authority">
                             {authorityHref ? (
@@ -209,7 +211,7 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
                           </div>
                         )}
                       </td>
-                      <td className="no-print">
+                      <td data-label="Actions" className="no-print">
                         <div className="figures-row-actions">
                           <button
                             type="button"

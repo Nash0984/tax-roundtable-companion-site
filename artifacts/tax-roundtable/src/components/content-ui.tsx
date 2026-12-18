@@ -4,6 +4,7 @@ import { ChevronDown, Search } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { FloatingAssistant } from "@/components/assistant-chat";
 import { CommandPalette } from "@/components/command-palette";
+import { SourceInfoTooltip } from "@/components/source-info-tooltip";
 import { updatePageMetadata } from "@/components/page-metadata";
 import {
   formatApiError,
@@ -109,14 +110,14 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
                   type="button"
                   className="nav-cmdk-btn"
                   data-testid="button-open-command-palette"
-                  aria-label="Quick search (Command K)"
+                  aria-label="Search site (Command K)"
                   onClick={() => {
                     setOpen(false);
                     setCmdkOpen(true);
                   }}
                 >
                   <Search size={14} aria-hidden="true" />
-                  <span>Quick Jump</span>
+                  <span>Search</span>
                   <kbd aria-hidden="true">⌘K</kbd>
                 </button>
               </li>
@@ -131,7 +132,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
         <div className="wrap ft">
           <div>
             {footerDisclaimer && <p className="ft-disc">{footerDisclaimer}</p>}
-            {contentAsOf && <p>Live reference data as of {formatDate(contentAsOf)}.</p>}
+            {contentAsOf && <SourceInfoTooltip variant="compact" />}
           </div>
           <nav className="footer-links" aria-label="More site pages">
             <Link href="/figures/">Tax figures desk sheet</Link>

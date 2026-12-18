@@ -1,0 +1,10 @@
+{
+  "name": "Free Tax Prep Roundtable",
+  "short_name": "Tax Roundtable",
+  "description": "Field reference, 2026 tax figures, and cited Tax Law Assistant for free tax preparation volunteers.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#162e51",
+  "orientation": "any"
+}
