@@ -135,6 +135,13 @@ export default defineConfig(async ({ command }) => {
               fs: {
                 strict: true,
               },
+              // Outside Replit nothing routes /api to the API server, so the dev server does.
+              proxy: {
+                '/api': {
+                  target: process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
+                  changeOrigin: true,
+                },
+              },
             },
             preview: {
               port,

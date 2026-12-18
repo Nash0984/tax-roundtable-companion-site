@@ -1,6 +1,11 @@
-import pg from "pg";
+import { neonConfig, Pool } from "@neondatabase/serverless";
+import ws from "ws";
 
-const { Pool } = pg;
+// Neon's serverless driver speaks to Neon over HTTPS and WebSocket, so it works
+// in hosts that only allow outbound HTTPS. Node needs a WebSocket constructor.
+neonConfig.webSocketConstructor = ws;
+// Single queries go over fetch (HTTP). Transactions and pool.connect() use WebSocket.
+neonConfig.poolQueryViaFetch = true;
 
 export class NeonNotConfiguredError extends Error {
   readonly code = "DB_NOT_CONFIGURED" as const;
@@ -13,7 +18,7 @@ export class NeonNotConfiguredError extends Error {
   }
 }
 
-let cachedPool: pg.Pool | null = null;
+let cachedPool: Pool | null = null;
 let cachedConnectionString: string | null = null;
 const LEGACY_SSL_MODES = new Set(["prefer", "require", "verify-ca"]);
 
@@ -32,7 +37,7 @@ export function isNeonConfigured(): boolean {
   return Boolean(process.env.NEON_DATABASE_URL?.trim());
 }
 
-export function getNeonPool(): pg.Pool {
+export function getNeonPool(): Pool {
   const connectionString = process.env.NEON_DATABASE_URL?.trim();
   if (!connectionString) {
     throw new NeonNotConfiguredError();
