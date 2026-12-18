@@ -330,6 +330,98 @@ export async function askGroundedAssistant(payload: {
   });
 }
 
+export interface AssistantStreamHandlers {
+  onStage?: (stage: "retrieving" | "generating", providerId?: string) => void;
+  onEvidence?: (evidence: AssistantEvidenceItemData[]) => void;
+  onDelta?: (delta: string) => void;
+  onDone?: (response: AssistantAnswerData) => void;
+}
+
+export async function streamGroundedAssistant(
+  payload: { question: string; taxYear?: number },
+  handlers: AssistantStreamHandlers,
+  signal?: AbortSignal,
+): Promise<AssistantAnswerData | null> {
+  const res = await fetch(apiUrl("api/assistant/ask/stream"), {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      Accept: "text/event-stream",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  if (!res.ok) {
+    const errPayload = await res.json().catch(() => null);
+    const message =
+      (errPayload && typeof errPayload.error === "string" && errPayload.error) ||
+      `Request failed with status ${res.status}`;
+    const code = (errPayload && typeof errPayload.code === "string" && errPayload.code) || "API_ERROR";
+    throw new ApiRequestError(message, res.status, code);
+  }
+
+  if (!res.body) {
+    throw new ApiRequestError("Streaming response body was unavailable.", 500, "STREAM_ERROR");
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalResponse: AssistantAnswerData | null = null;
+
+  const processBlock = (block: string) => {
+    let eventName = "message";
+    const dataLines: string[] = [];
+    for (const rawLine of block.split(/\r?\n/)) {
+      if (rawLine.startsWith("event:")) {
+        eventName = rawLine.slice(6).trim();
+      } else if (rawLine.startsWith("data:")) {
+        dataLines.push(rawLine.slice(5).trim());
+      }
+    }
+    if (!dataLines.length) return;
+    const data = JSON.parse(dataLines.join("\n"));
+    if (eventName === "stage") {
+      handlers.onStage?.(data.stage, data.providerId);
+    } else if (eventName === "evidence") {
+      handlers.onEvidence?.(data.evidence ?? []);
+    } else if (eventName === "delta") {
+      if (typeof data.text === "string") handlers.onDelta?.(data.text);
+    } else if (eventName === "done") {
+      finalResponse = data as AssistantAnswerData;
+      handlers.onDone?.(finalResponse);
+    } else if (eventName === "error") {
+      throw new ApiRequestError(
+        typeof data.error === "string" ? data.error : "Assistant request failed.",
+        503,
+        typeof data.code === "string" ? data.code : "DB_ERROR",
+      );
+    }
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let sepIndex = buffer.indexOf("\n\n");
+      while (sepIndex !== -1) {
+        const block = buffer.slice(0, sepIndex).trim();
+        buffer = buffer.slice(sepIndex + 2);
+        if (block) processBlock(block);
+        sepIndex = buffer.indexOf("\n\n");
+      }
+    }
+    if (buffer.trim()) processBlock(buffer.trim());
+  } finally {
+    reader.releaseLock();
+  }
+
+  return finalResponse;
+}
+
 export async function submitGuideHelpful(
   slug: string,
   helpful: boolean,

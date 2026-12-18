@@ -46,6 +46,11 @@ export interface LlmProvider {
   readonly model: string;
   configured(): boolean;
   generate(request: LlmRequest): Promise<string>;
+  generateStream(
+    request: LlmRequest,
+    onDelta: (chunk: string) => void,
+    signal?: AbortSignal,
+  ): Promise<string>;
 }
 
 export interface LlmProviderOptions {
@@ -60,9 +65,11 @@ interface ProviderSpec {
   keyName: string;
   defaultBase?: string;
   endpoint(base: string, model: string): string;
+  streamEndpoint(base: string, model: string): string;
   headers(key: string): Record<string, string>;
-  body(model: string, request: LlmRequest): unknown;
+  body(model: string, request: LlmRequest, stream?: boolean): unknown;
   extractText(response: unknown): string;
+  extractStreamDelta(event: unknown): string;
 }
 
 function asString(value: unknown): string {
@@ -148,29 +155,38 @@ const PROVIDER_SPECS: Record<LlmProviderName, ProviderSpec> = {
     keyName: "ANTHROPIC_API_KEY",
     defaultBase: DEFAULT_BASE_URLS.anthropic,
     endpoint: (base) => `${base}/v1/messages`,
+    streamEndpoint: (base) => `${base}/v1/messages`,
     headers: (key) => ({
       "x-api-key": key,
       "anthropic-version": "2023-06-01",
     }),
     // Anthropic 5.5 models reject explicit temperature/top_p parameters.
-    body: (model, r) => ({
+    body: (model, r, stream) => ({
       model,
       max_tokens: r.maxOutputTokens ?? 1200,
       system: r.system,
       messages: [{ role: "user", content: r.user }],
+      ...(stream ? { stream: true } : {}),
     }),
     extractText: (response) =>
       ((response as { content?: { type: string; text?: string }[] }).content ?? [])
         .filter((part) => part.type === "text" && typeof part.text === "string")
         .map((part) => part.text ?? "")
         .join(""),
+    extractStreamDelta: (event) => {
+      const e = event as { type?: string; delta?: { type?: string; text?: string } };
+      return e.type === "content_block_delta" && e.delta?.type === "text_delta"
+        ? asString(e.delta.text)
+        : "";
+    },
   },
   openai: {
     keyName: "OPENAI_API_KEY",
     defaultBase: DEFAULT_BASE_URLS.openai,
     endpoint: (base) => `${base}/chat/completions`,
+    streamEndpoint: (base) => `${base}/chat/completions`,
     headers: (key) => ({ authorization: `Bearer ${key}` }),
-    body: (model, r) => ({
+    body: (model, r, stream) => ({
       model,
       temperature: r.temperature ?? 0,
       max_completion_tokens: r.maxOutputTokens ?? 1200,
@@ -178,11 +194,16 @@ const PROVIDER_SPECS: Record<LlmProviderName, ProviderSpec> = {
         { role: "system", content: r.system },
         { role: "user", content: r.user },
       ],
+      ...(stream ? { stream: true } : {}),
     }),
     extractText: (response) =>
       asString(
         (response as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]
           ?.message?.content,
+      ),
+    extractStreamDelta: (event) =>
+      asString(
+        (event as { choices?: { delta?: { content?: unknown } }[] }).choices?.[0]?.delta?.content,
       ),
   },
   gemini: {
@@ -190,6 +211,8 @@ const PROVIDER_SPECS: Record<LlmProviderName, ProviderSpec> = {
     defaultBase: DEFAULT_BASE_URLS.gemini,
     endpoint: (base, model) =>
       `${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    streamEndpoint: (base, model) =>
+      `${base}/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
     headers: (key) => ({ "x-goog-api-key": key }),
     body: (_model, r) => ({
       systemInstruction: { parts: [{ text: r.system }] },
@@ -209,12 +232,23 @@ const PROVIDER_SPECS: Record<LlmProviderName, ProviderSpec> = {
       )
         .map((part) => part.text ?? "")
         .join(""),
+    extractStreamDelta: (event) =>
+      (
+        (
+          event as {
+            candidates?: { content?: { parts?: { text?: string }[] } }[];
+          }
+        ).candidates?.[0]?.content?.parts ?? []
+      )
+        .map((part) => part.text ?? "")
+        .join(""),
   },
   "openai-compatible": {
     keyName: "OPENAI_COMPATIBLE_API_KEY",
     endpoint: (base) => `${base}/chat/completions`,
+    streamEndpoint: (base) => `${base}/chat/completions`,
     headers: (key) => ({ authorization: `Bearer ${key}` }),
-    body: (model, r) => ({
+    body: (model, r, stream) => ({
       model,
       temperature: r.temperature ?? 0,
       max_tokens: r.maxOutputTokens ?? 1200,
@@ -222,11 +256,16 @@ const PROVIDER_SPECS: Record<LlmProviderName, ProviderSpec> = {
         { role: "system", content: r.system },
         { role: "user", content: r.user },
       ],
+      ...(stream ? { stream: true } : {}),
     }),
     extractText: (response) =>
       asString(
         (response as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]
           ?.message?.content,
+      ),
+    extractStreamDelta: (event) =>
+      asString(
+        (event as { choices?: { delta?: { content?: unknown } }[] }).choices?.[0]?.delta?.content,
       ),
   },
 };
@@ -300,6 +339,100 @@ class HostedLlmProvider implements LlmProvider {
       throw new Error(`${this.provider} response exceeded the size limit`);
     }
     return text;
+  }
+
+  async generateStream(
+    request: LlmRequest,
+    onDelta: (chunk: string) => void,
+    signal?: AbortSignal,
+  ): Promise<string> {
+    const apiKey = this.resolveKey();
+    if (!apiKey) {
+      throw new Error(`${this.spec.keyName} is not configured`);
+    }
+    const rawBase = this.resolveBaseUrl();
+    if (!rawBase) {
+      throw new Error(`Base URL is required for provider ${this.provider}`);
+    }
+    validateRequest(request);
+
+    const base = normalizeProviderBaseUrl(rawBase);
+    const url = this.spec.streamEndpoint(base, this.model);
+    const defaultHosts = Object.values(DEFAULT_BASE_URLS)
+      .filter((entry): entry is string => Boolean(entry))
+      .map((entry) => new URL(entry).hostname);
+    const allowedHosts = [...defaultHosts, ...(this.options.allowedHosts ?? [])];
+    assertOutboundHostAllowed(url, allowedHosts);
+
+    const timeoutSignal = AbortSignal.timeout(45_000);
+    const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+
+    const response = await (this.options.fetchFn ?? fetch)(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "text/event-stream",
+        ...this.spec.headers(apiKey),
+      },
+      body: JSON.stringify(this.spec.body(this.model, request, true)),
+      signal: combinedSignal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`${this.provider} returned HTTP ${response.status}`);
+    }
+
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!response.body || !contentType.includes("text/event-stream")) {
+      const payload = await response.json();
+      const text = this.spec.extractText(payload).trim();
+      if (text) onDelta(text);
+      return text;
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let fullText = "";
+
+    const handleLine = (rawLine: string) => {
+      const line = rawLine.trim();
+      if (!line.startsWith("data:")) return;
+      const dataStr = line.slice(5).trim();
+      if (!dataStr || dataStr === "[DONE]") return;
+      try {
+        const parsed = JSON.parse(dataStr);
+        const delta = this.spec.extractStreamDelta(parsed);
+        if (delta) {
+          fullText += delta;
+          if (fullText.length > 1_000_000) {
+            throw new Error(`${this.provider} response exceeded the size limit`);
+          }
+          onDelta(delta);
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message.includes("size limit")) throw err;
+      }
+    };
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let nlIndex = buffer.indexOf("\n");
+        while (nlIndex !== -1) {
+          handleLine(buffer.slice(0, nlIndex));
+          buffer = buffer.slice(nlIndex + 1);
+          nlIndex = buffer.indexOf("\n");
+        }
+      }
+      if (buffer.trim()) handleLine(buffer);
+    } finally {
+      reader.releaseLock();
+    }
+
+    return fullText.trim();
   }
 }
 

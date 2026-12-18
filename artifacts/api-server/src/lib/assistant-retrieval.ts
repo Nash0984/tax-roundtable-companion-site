@@ -228,8 +228,10 @@ interface RagChunkRow {
 }
 
 function buildSafeOrTsQuery(question: string): string {
-  const rawTerms = (question.toLowerCase().match(/[a-z0-9]+/g) ?? [])
-    .filter((word) => word.length >= MIN_WORD_LENGTH && !STOP_WORDS.has(word));
+  const matches: string[] = question.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const rawTerms = matches.filter(
+    (word) => word.length >= MIN_WORD_LENGTH && !STOP_WORDS.has(word),
+  );
   const uniqueTerms = [...new Set(rawTerms)].slice(0, 12);
   return uniqueTerms.join(" | ");
 }

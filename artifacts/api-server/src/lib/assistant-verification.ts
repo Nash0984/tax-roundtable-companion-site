@@ -39,7 +39,7 @@ const QUOTED_PATTERN = /["“]([^"”]{12,300})["”]/g;
 const SENTENCE_BOUNDARY_PATTERN =
   /[.!?]+["'”’)\]]*(?:\s+\[S\d{1,2}\])*\s+(?=["“'()]?[A-Z0-9])/g;
 const ABBREVIATION_END_PATTERN =
-  /\b(?:e\.g|i\.e|mr|mrs|ms|dr|prof|rev|proc|pub|no|vs|u\.s)\.$/i;
+  /\b(?:e\.g|i\.e|mr|mrs|ms|dr|prof|rev|proc|pub|sec|subsec|par|reg|ch|art|p|pp|no|vs|u\.s)\.$/i;
 const COMMA = /,/g;
 const ZERO_DECIMALS = /\.0+$/;
 const WHITESPACE = /\s+/g;

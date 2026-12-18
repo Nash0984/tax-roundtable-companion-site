@@ -148,7 +148,7 @@ router.post("/assistant/ask", async (req, res): Promise<void> => {
     rawAnswer = await provider.generate({
       system: prompt.system,
       user: prompt.user,
-      maxOutputTokens: 1200,
+      maxOutputTokens: 4096,
       temperature: 0,
     });
   } catch (err) {
@@ -212,6 +212,191 @@ router.post("/assistant/ask", async (req, res): Promise<void> => {
     evidence,
   });
   res.json(payload);
+});
+
+router.post("/assistant/ask/stream", async (req, res): Promise<void> => {
+  const parsed = AskAssistantBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Please enter a question between 1 and 1,500 characters.",
+      code: "INVALID_QUESTION",
+    });
+    return;
+  }
+
+  const question = parsed.data.question.trim();
+  if (!question) {
+    res.status(400).json({
+      error: "Please enter a question first.",
+      code: "INVALID_QUESTION",
+    });
+    return;
+  }
+
+  if (containsPersonalDetails(question)) {
+    req.log.warn({ code: "PRIVACY_BLOCKED" }, "Assistant stream rejected question containing personal details");
+    res.status(422).json({
+      error:
+        "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details. This filter does not reliably identify names, addresses, or every sensitive detail.",
+      code: "PRIVACY_BLOCKED",
+    });
+    return;
+  }
+
+  res.status(200);
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders?.();
+
+  const abortController = new AbortController();
+  let closed = false;
+  res.on("close", () => {
+    if (!res.writableEnded) {
+      closed = true;
+      abortController.abort();
+    }
+  });
+
+  const sendEvent = (event: string, data: unknown) => {
+    if (closed || res.writableEnded) return;
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+
+  sendEvent("stage", { stage: "retrieving" });
+
+  let evidence;
+  try {
+    const retrieved = await retrieveGroundedEvidence(question, parsed.data.taxYear, 6);
+    evidence = retrieved.evidence;
+  } catch (err) {
+    req.log.error({ err }, "Failed to retrieve grounded evidence during stream");
+    const code = err instanceof NeonNotConfiguredError ? err.code : "DB_ERROR";
+    const error =
+      err instanceof NeonNotConfiguredError
+        ? err.message
+        : "Current IRS and volunteer references could not be loaded. Try again shortly.";
+    sendEvent("error", { code, error });
+    res.end();
+    return;
+  }
+
+  sendEvent("evidence", { evidence });
+
+  if (evidence.length === 0) {
+    sendEvent(
+      "done",
+      AskAssistantResponse.parse({
+        status: "no_matching_evidence",
+        answer: null,
+        providerId: null,
+        message:
+          "No verified tax parameter, rule, published guide, or Pub correction matched that question. Check the primary IRS source or ask a qualified site coordinator.",
+        verification: EMPTY_VERIFICATION,
+        evidence: [],
+      }),
+    );
+    res.end();
+    return;
+  }
+
+  const provider = resolveConfiguredLlmProvider();
+  if (!provider) {
+    sendEvent(
+      "done",
+      AskAssistantResponse.parse({
+        status: "provider_not_configured",
+        answer: null,
+        providerId: null,
+        message:
+          "Automated answers are unavailable right now. The matched tax parameters and verified sources are shown below instead.",
+        verification: EMPTY_VERIFICATION,
+        evidence,
+      }),
+    );
+    res.end();
+    return;
+  }
+
+  sendEvent("stage", { stage: "generating", providerId: provider.id });
+
+  let rawAnswer: string;
+  try {
+    const prompt = buildGroundedPrompt(question, evidence);
+    rawAnswer = await provider.generateStream(
+      {
+        system: prompt.system,
+        user: prompt.user,
+        maxOutputTokens: 4096,
+        temperature: 0,
+      },
+      (chunk) => sendEvent("delta", { text: chunk }),
+      abortController.signal,
+    );
+  } catch (err) {
+    if (closed) return;
+    req.log.error({ err, providerId: provider.id }, "LLM provider stream call failed");
+    sendEvent(
+      "done",
+      AskAssistantResponse.parse({
+        status: "provider_error",
+        answer: null,
+        providerId: provider.id,
+        message:
+          "The configured LLM provider could not generate a response right now. Showing the matched tax parameters and verified sources directly.",
+        verification: EMPTY_VERIFICATION,
+        evidence,
+      }),
+    );
+    res.end();
+    return;
+  }
+
+  if (closed) return;
+
+  const verification = verifyGroundedAnswer(rawAnswer, evidence, question);
+  if (!verification.passed) {
+    req.log.warn(
+      {
+        providerId: provider.id,
+        unknownCitations: verification.unknownCitations.length,
+        unverifiedFigures: verification.unverifiedFigures.length,
+        failedQuotes: verification.failedQuotes.length,
+        uncitedSentenceCount: verification.uncitedSentenceCount,
+        citationCount: verification.citationCount,
+      },
+      "Streamed model response failed deterministic citation/figure verification",
+    );
+    sendEvent(
+      "done",
+      AskAssistantResponse.parse({
+        status: "verification_failed",
+        answer: null,
+        providerId: provider.id,
+        message:
+          "The generated answer did not pass sentence-level citation, figure, or quotation checks, so it was withheld. Review the matched tax parameters and verified sources below.",
+        verification,
+        evidence,
+      }),
+    );
+    res.end();
+    return;
+  }
+
+  sendEvent(
+    "done",
+    AskAssistantResponse.parse({
+      status: "verified_answer",
+      answer: rawAnswer,
+      providerId: provider.id,
+      message:
+        "Grounded answer verified against retrieved tax parameters and approved sources.",
+      verification,
+      evidence,
+    }),
+  );
+  res.end();
 });
 
 export default router;

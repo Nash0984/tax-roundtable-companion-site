@@ -54,9 +54,9 @@ const pages: Record<string, PageMetadata> = {
     noIndex: false,
   },
   "/assistant": {
-    title: "Ask a tax question",
+    title: "Tax Law Assistant",
     description:
-      "Ask about VITA/TCE volunteer guidance and individual federal tax filing rules from official IRS publications. Do not enter taxpayer details; questions are sent to the configured search and answer providers.",
+      "Streaming grounded tax-law assistant backed by VITA/TCE volunteer references and official IRS publications. Do not enter taxpayer details.",
     noIndex: true,
   },
   "/calendar": {

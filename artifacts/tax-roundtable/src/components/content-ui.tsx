@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Link, useLocation } from "wouter";
+import { FloatingAssistant } from "@/components/assistant-chat";
 import { updatePageMetadata } from "@/components/page-metadata";
 import {
   formatApiError,
@@ -34,7 +35,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
     { label: "Tax Prep Reference", href: "/guides/", id: "guides" },
     { label: "Site Operations", href: "/site-ops/", id: "site-ops" },
     { label: "Calendar", href: "/calendar/", id: "calendar" },
-    { label: "Ask a tax question", href: "/assistant/", id: "assistant" },
+    { label: "Tax Law Assistant", href: "/assistant/", id: "assistant" },
     { label: "Search", href: "/search/", id: "search" },
   ];
 
@@ -119,6 +120,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
           )}
         </div>
       </footer>
+      {section !== "assistant" && <FloatingAssistant />}
     </>
   );
 }
