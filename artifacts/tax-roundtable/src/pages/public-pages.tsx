@@ -188,6 +188,53 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
           </div>
         </div>
       </section>
+      {data.hotTopics && data.hotTopics.length > 0 && (
+        <section className="wrap home-hot-topics" aria-labelledby="hot-topics-heading">
+          <div className="head-row">
+            <div>
+              <h2 id="hot-topics-heading">Hot topics from the volunteer community</h2>
+              <p className="hint">
+                Anonymized topic trends from the Tax Roundtable listserv (counts &amp; IRS references
+                only — no member names or message text).
+              </p>
+            </div>
+            <Link href="/reject-codes/">Open E-File Reject Lookup</Link>
+          </div>
+          <div className="hot-topics-grid">
+            {data.hotTopics.slice(0, 4).map((topic) => (
+              <div key={topic.topicAreaId} className="hot-topic-card">
+                <div className="hot-topic-head">
+                  <h3>{topic.topicName}</h3>
+                  <Badge tone={topic.possibleErrorsCount > 0 ? "b-amber" : "b-blue"}>
+                    {topic.messagesCount.toLocaleString()} threads
+                  </Badge>
+                </div>
+                {topic.namedReferences.length > 0 && (
+                  <p className="hot-topic-refs">
+                    <strong>Most cited:</strong> {topic.namedReferences.slice(0, 4).join(" · ")}
+                  </p>
+                )}
+                <div className="hot-topic-foot">
+                  {topic.possibleErrorsCount > 0 && (
+                    <span className="hot-topic-err">
+                      {topic.possibleErrorsCount} possible pub {topic.possibleErrorsCount === 1 ? "issue" : "issues"} flagged
+                    </span>
+                  )}
+                  <Link
+                    href={
+                      topic.topicAreaId === "software-and-efile"
+                        ? "/reject-codes/"
+                        : `/guides/?topic=${encodeURIComponent(topic.topicAreaId)}`
+                    }
+                  >
+                    View guides &rarr;
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {secondaryTasks.length > 0 && (
         <section className="wrap home-more-tasks" aria-labelledby="more-tasks-heading">
           <div className="head-row home-more-tasks-head">

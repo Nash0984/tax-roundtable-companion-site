@@ -1,0 +1,225 @@
+import { useMemo, useState } from "react";
+import { Check, Copy, Search, Sparkles, Wrench } from "lucide-react";
+import {
+  Badge,
+  Breadcrumbs,
+  External,
+  PrepReferenceSubnav,
+  safeHttpsHref,
+  SiteDataGate,
+  SiteShell,
+} from "@/components/content-ui";
+import { SourceInfoTooltip } from "@/components/source-info-tooltip";
+import { useAssistantChat } from "@/lib/assistant-context";
+import { formatDate, type RejectCodeRecord, type SiteBootstrapData } from "@/lib/site-data";
+
+function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
+  const { openWithQuestion } = useAssistantChat();
+  const [query, setQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  const codes = data.rejectCodes ?? [];
+
+  const categories = useMemo(() => {
+    const seen = new Set<string>();
+    for (const item of codes) {
+      if (item.category) seen.add(item.category);
+    }
+    return Array.from(seen);
+  }, [codes]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return codes.filter((item) => {
+      if (selectedCategory !== "all" && item.category !== selectedCategory) return false;
+      if (!q) return true;
+      return (
+        item.code.toLowerCase().includes(q) ||
+        item.title.toLowerCase().includes(q) ||
+        item.summary.toLowerCase().includes(q) ||
+        item.taxslayerPath.toLowerCase().includes(q) ||
+        item.relatedForms.some((f) => f.toLowerCase().includes(q)) ||
+        item.fixSteps.some((s) => s.toLowerCase().includes(q))
+      );
+    });
+  }, [codes, query, selectedCategory]);
+
+  function copyFix(item: RejectCodeRecord) {
+    const lines = [
+      `${item.code} — ${item.title}`,
+      `Where in TaxSlayer: ${item.taxslayerPath}`,
+      ...item.fixSteps.map((step, i) => `${i + 1}. ${step}`),
+      `Source: ${item.authorityCitation}`,
+    ];
+    void navigator.clipboard?.writeText(lines.join("\n"));
+    setCopiedCode(item.code);
+    window.setTimeout(() => setCopiedCode((prev) => (prev === item.code ? null : prev)), 2000);
+  }
+
+  return (
+    <SiteShell section="guides">
+      <section className="section-intro">
+        <div className="wrap">
+          <Breadcrumbs
+            trail={[
+              { label: "Home", href: "/" },
+              { label: "Tax Prep Reference", href: "/guides/" },
+              { label: "E-File Reject Codes" },
+            ]}
+          />
+          <PrepReferenceSubnav active="rejects" />
+          <h1>E-File Reject Code Lookup</h1>
+          <p className="lead">
+            Step-by-step fixes for the IRS MeF and TaxSlayer e-file rejects free tax prep sites run
+            into most often, with primary IRS references and exact navigation paths.
+          </p>
+          <SourceInfoTooltip variant="compact" />
+        </div>
+      </section>
+
+      <div className="wrap page">
+        <div className="figures-toolbar">
+          <div className="search-field figures-search">
+            <Search size={18} aria-hidden="true" />
+            <input
+              type="search"
+              className="input"
+              data-testid="input-reject-filter"
+              placeholder="Search code (e.g. IND-031-04, F8962-070, IP PIN, 1095-A)…"
+              aria-label="Search e-file reject codes"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+          <p className="figures-count" role="status">
+            Showing {filtered.length} of {codes.length} reject codes
+          </p>
+        </div>
+
+        {categories.length > 0 && (
+          <div className="reject-chips" role="group" aria-label="Filter by reject category">
+            <button
+              type="button"
+              className={`reject-chip${selectedCategory === "all" ? " is-active" : ""}`}
+              onClick={() => setSelectedCategory("all")}
+            >
+              All ({codes.length})
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                className={`reject-chip${selectedCategory === cat ? " is-active" : ""}`}
+                onClick={() => setSelectedCategory(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {filtered.length === 0 ? (
+          <p className="hint">
+            No reject codes matched "{query}". Try searching by prefix (like IND- or R0000-) or ask
+            the Tax Law Assistant.
+          </p>
+        ) : (
+          <div className="reject-grid">
+            {filtered.map((item) => {
+              const authorityHref = safeHttpsHref(item.authorityUrl);
+              return (
+                <article
+                  key={item.code}
+                  className="reject-card"
+                  data-testid={`card-reject-${item.code}`}
+                >
+                  <div className="reject-card-top">
+                    <div className="reject-code-row">
+                      <span className="reject-code-pill">{item.code}</span>
+                      <Badge tone={item.severity === "very-common" ? "b-amber" : "b-gray"}>
+                        {item.severity === "very-common" ? "Very common" : item.category}
+                      </Badge>
+                    </div>
+                    <h2 className="reject-card-title">{item.title}</h2>
+                    <p className="reject-card-summary">{item.summary}</p>
+                  </div>
+
+                  {item.taxslayerPath && (
+                    <div className="reject-path">
+                      <Wrench size={14} aria-hidden="true" />
+                      <span>
+                        <strong>TaxSlayer:</strong> {item.taxslayerPath}
+                      </span>
+                    </div>
+                  )}
+
+                  {item.fixSteps.length > 0 && (
+                    <ol className="reject-steps">
+                      {item.fixSteps.map((step, idx) => (
+                        <li key={idx}>{step}</li>
+                      ))}
+                    </ol>
+                  )}
+
+                  <div className="reject-card-foot">
+                    <div className="reject-meta">
+                      {authorityHref ? (
+                        <External href={authorityHref}>{item.authorityCitation}</External>
+                      ) : (
+                        <span>{item.authorityCitation}</span>
+                      )}
+                      {item.verifiedOn && (
+                        <span className="reject-verified"> · Verified {formatDate(item.verifiedOn)}</span>
+                      )}
+                    </div>
+                    <div className="figures-row-actions">
+                      <button
+                        type="button"
+                        className="figures-action-btn"
+                        onClick={() => copyFix(item)}
+                      >
+                        {copiedCode === item.code ? (
+                          <>
+                            <Check size={14} aria-hidden="true" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={14} aria-hidden="true" />
+                            <span>Copy fix</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        className="figures-action-btn is-ai"
+                        onClick={() =>
+                          openWithQuestion(
+                            `How should a free tax prep volunteer resolve IRS e-file reject ${item.code} (${item.title})? Include Pub 4012 scope or paper-file fallback rules.`,
+                            true,
+                          )
+                        }
+                      >
+                        <Sparkles size={14} aria-hidden="true" />
+                        <span>Ask</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </SiteShell>
+  );
+}
+
+export function RejectCodesPage() {
+  return (
+    <SiteDataGate section="guides">
+      {(data) => <RejectCodesContent data={data} />}
+    </SiteDataGate>
+  );
+}

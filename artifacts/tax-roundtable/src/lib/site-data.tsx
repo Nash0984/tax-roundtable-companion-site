@@ -187,6 +187,32 @@ export interface LiveSharedFile extends SharedFile {
   isCurrent?: boolean;
 }
 
+export interface RejectCodeRecord {
+  code: string;
+  title: string;
+  category: string;
+  severity: string;
+  summary: string;
+  fixSteps: string[];
+  taxslayerPath: string;
+  authorityCitation: string;
+  authorityUrl: string;
+  relatedForms: string[];
+  taxYear: number;
+  verifiedOn: string;
+}
+
+export interface HotTopicRecord {
+  topicAreaId: string;
+  topicName: string;
+  topicDescription: string;
+  latestMonth: string;
+  messagesCount: number;
+  possibleErrorsCount: number;
+  topSubTags: string[];
+  namedReferences: string[];
+}
+
 export interface SiteBootstrapData {
   isSample: boolean;
   source: string;
@@ -207,6 +233,8 @@ export interface SiteBootstrapData {
   trainingTracks: TrainingTrackRecord[];
   prompts: SitePromptRecord[];
   settings: Record<string, string>;
+  rejectCodes?: RejectCodeRecord[];
+  hotTopics?: HotTopicRecord[];
 }
 
 export interface SyncStateRecord {

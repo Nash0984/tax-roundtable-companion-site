@@ -4,6 +4,7 @@ import { AdminPage, SignInPage } from "@/pages/admin-pages";
 import { NeonSignInPage, NeonSignUpPage } from "@/pages/auth-pages";
 import { AdminEventsPage, CalendarPage, CalendarSubmitPage } from "@/pages/calendar-pages";
 import { FiguresPage } from "@/pages/figures-page";
+import { RejectCodesPage } from "@/pages/reject-codes-page";
 import { TrainingPage } from "@/pages/training-page";
 import {
   ErrataPage,
@@ -29,6 +30,7 @@ export function RouteTable() {
       <Route path="/errata/" component={ErrataPage} />
       <Route path="/files/" component={FilesPage} />
       <Route path="/figures/" component={FiguresPage} />
+      <Route path="/reject-codes/" component={RejectCodesPage} />
       <Route path="/training/" component={TrainingPage} />
       <Route path="/assistant/" component={AssistantPage} />
       <Route path="/calendar/" component={CalendarPage} />

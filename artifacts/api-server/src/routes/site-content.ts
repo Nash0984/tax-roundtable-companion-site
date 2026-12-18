@@ -263,6 +263,70 @@ function mapParameterRow(row: Record<string, unknown>) {
   };
 }
 
+function mapRejectCodeRow(row: Record<string, unknown>) {
+  return {
+    code: String(row.code),
+    title: String(row.title),
+    category: String(row.category),
+    severity: String(row.severity ?? "common"),
+    summary: String(row.summary ?? ""),
+    fixSteps: Array.isArray(row.fix_steps) ? row.fix_steps.map(String) : [],
+    taxslayerPath: String(row.taxslayer_path ?? ""),
+    authorityCitation: String(row.authority_citation ?? ""),
+    authorityUrl: String(row.authority_url ?? ""),
+    relatedForms: Array.isArray(row.related_forms) ? row.related_forms.map(String) : [],
+    taxYear: Number(row.tax_year ?? 2026),
+    verifiedOn: toIsoDate(row.verified_on),
+  };
+}
+
+const HOT_TOPICS_SQL = `
+  WITH recent_months AS (
+    SELECT DISTINCT month
+    FROM topic_signals
+    ORDER BY month DESC
+    LIMIT 6
+  )
+  SELECT
+    ts.topic_area AS topic_area_id,
+    COALESCE(ta.name, ts.topic_area) AS topic_name,
+    COALESCE(ta.description, '') AS topic_description,
+    MAX(ts.month) AS latest_month,
+    SUM(ts.messages_count)::int AS messages_count,
+    SUM(ts.possible_errors_count)::int AS possible_errors_count,
+    ARRAY(
+      SELECT DISTINCT tag
+      FROM topic_signals t2, UNNEST(t2.top_sub_tags) AS tag
+      WHERE t2.topic_area = ts.topic_area AND t2.month IN (SELECT month FROM recent_months)
+      LIMIT 6
+    ) AS top_sub_tags,
+    ARRAY(
+      SELECT DISTINCT ref
+      FROM guide_suggestions gs, UNNEST(gs.named_references) AS ref
+      WHERE gs.topic_area = ts.topic_area
+      LIMIT 6
+    ) AS named_references
+  FROM topic_signals ts
+  LEFT JOIN topic_areas ta ON ta.id = ts.topic_area
+  WHERE ts.month IN (SELECT month FROM recent_months)
+  GROUP BY ts.topic_area, ta.name, ta.description
+  ORDER BY SUM(ts.messages_count) DESC
+  LIMIT 6
+`;
+
+function mapHotTopicRow(row: Record<string, unknown>) {
+  return {
+    topicAreaId: String(row.topic_area_id),
+    topicName: String(row.topic_name),
+    topicDescription: String(row.topic_description ?? ""),
+    latestMonth: String(row.latest_month ?? ""),
+    messagesCount: Number(row.messages_count ?? 0),
+    possibleErrorsCount: Number(row.possible_errors_count ?? 0),
+    topSubTags: Array.isArray(row.top_sub_tags) ? row.top_sub_tags.map(String) : [],
+    namedReferences: Array.isArray(row.named_references) ? row.named_references.map(String) : [],
+  };
+}
+
 type ParameterLookup = Map<string, string>;
 
 function buildParameterLookup(
@@ -733,9 +797,67 @@ router.get("/site/bootstrap", async (_req, res) => {
       })),
       prompts: resolvedPrompts,
       settings,
+      rejectCodes: (
+        await pool
+          .query(
+            `SELECT code, title, category, severity, summary, fix_steps, taxslayer_path,
+                    authority_citation, authority_url, related_forms, tax_year, verified_on
+             FROM efile_reject_codes
+             WHERE is_active = true
+             ORDER BY CASE severity WHEN 'very-common' THEN 0 WHEN 'common' THEN 1 ELSE 2 END, code ASC`,
+          )
+          .catch(() => ({ rows: [] }))
+      ).rows.map(mapRejectCodeRow),
+      hotTopics: (
+        await pool.query(HOT_TOPICS_SQL).catch(() => ({ rows: [] }))
+      ).rows.map(mapHotTopicRow),
     });
   } catch (err) {
     handleDbError(res, err, "GET /api/site/bootstrap");
+  }
+});
+
+router.get("/reject-codes", async (req, res) => {
+  try {
+    const pool = resolvePool();
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const category = typeof req.query.category === "string" ? req.query.category.trim() : "";
+    const conditions: string[] = ["is_active = true"];
+    const values: unknown[] = [];
+
+    if (category) {
+      values.push(category);
+      conditions.push(`category = $${values.length}`);
+    }
+    if (q) {
+      values.push(`%${q}%`);
+      const p = `$${values.length}`;
+      conditions.push(
+        `(code ILIKE ${p} OR title ILIKE ${p} OR summary ILIKE ${p} OR taxslayer_path ILIKE ${p} OR array_to_string(related_forms, ' ') ILIKE ${p})`,
+      );
+    }
+
+    const result = await pool.query(
+      `SELECT code, title, category, severity, summary, fix_steps, taxslayer_path,
+              authority_citation, authority_url, related_forms, tax_year, verified_on
+       FROM efile_reject_codes
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY CASE severity WHEN 'very-common' THEN 0 WHEN 'common' THEN 1 ELSE 2 END, code ASC`,
+      values,
+    );
+    res.json({ rejectCodes: result.rows.map(mapRejectCodeRow) });
+  } catch (err) {
+    handleDbError(res, err, "GET /api/reject-codes");
+  }
+});
+
+router.get("/hot-topics", async (_req, res) => {
+  try {
+    const pool = resolvePool();
+    const result = await pool.query(HOT_TOPICS_SQL);
+    res.json({ hotTopics: result.rows.map(mapHotTopicRow) });
+  } catch (err) {
+    handleDbError(res, err, "GET /api/hot-topics");
   }
 });
 

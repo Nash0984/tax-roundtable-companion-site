@@ -1,0 +1,300 @@
+import React from "react";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useColors } from "@/hooks/useColors";
+import { useRoundtable } from "@/lib/roundtable-context";
+
+export default function FieldHomeScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { data, isLoading, isRefreshing, isOfflineCache, error, refresh, askInAssistant } =
+    useRoundtable();
+
+  const topPad = Platform.OS === "web" ? 67 : insets.top + 12;
+
+  const go = (path: "/(tabs)/rejects" | "/(tabs)/figures" | "/(tabs)/assistant") => {
+    if (Platform.OS !== "web") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push(path);
+  };
+
+  return (
+    <ScrollView
+      style={[styles.screen, { backgroundColor: colors.background }]}
+      contentContainerStyle={[styles.content, { paddingTop: topPad, paddingBottom: 110 }]}
+      contentInsetAdjustmentBehavior="automatic"
+      refreshControl={
+        <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor={colors.primary} />
+      }
+    >
+      <View style={[styles.hero, { backgroundColor: colors.primary, borderRadius: colors.radius + 4 }]}>
+        <View style={styles.heroTopRow}>
+          <View style={styles.seasonPill}>
+            <Text style={styles.seasonPillText}>
+              Tax Year {data?.activeTaxYear ?? 2026} Field Guide
+            </Text>
+          </View>
+          {isOfflineCache && (
+            <View style={styles.offlinePill}>
+              <Feather name="wifi-off" size={12} color="#fcd34d" />
+              <Text style={styles.offlineText}>Cached</Text>
+            </View>
+          )}
+        </View>
+        <Text style={styles.heroTitle}>Free Tax Prep Roundtable</Text>
+        <Text style={styles.heroSubtitle}>
+          Live reference for IRS-certified volunteers across VITA, TCE, and community free tax prep
+          sites.
+        </Text>
+      </View>
+
+      {isLoading && !data ? (
+        <View style={styles.centerBox}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={[styles.mutedText, { color: colors.mutedForeground }]}>
+            Syncing verified IRS figures &amp; reject codes…
+          </Text>
+        </View>
+      ) : error && !data ? (
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.destructive }]}>Unable to reach server</Text>
+          <Text style={[styles.mutedText, { color: colors.mutedForeground }]}>{error}</Text>
+          <Pressable
+            testID="button-home-retry"
+            onPress={refresh}
+            style={[styles.retryBtn, { backgroundColor: colors.primary }]}
+          >
+            <Text style={{ color: colors.primaryForeground, fontFamily: "Inter_600SemiBold" }}>
+              Retry sync
+            </Text>
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
+            QUICK FIELD TOOLS
+          </Text>
+          <View style={styles.quickGrid}>
+            <Pressable
+              testID="card-quick-rejects"
+              onPress={() => go("/(tabs)/rejects")}
+              style={({ pressed }) => [
+                styles.quickCard,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  borderRadius: colors.radius,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <View style={[styles.iconWrap, { backgroundColor: colors.secondary }]}>
+                <Feather name="tool" size={20} color={colors.primary} />
+              </View>
+              <Text style={[styles.quickTitle, { color: colors.foreground }]}>E-File Rejects</Text>
+              <Text style={[styles.quickSub, { color: colors.mutedForeground }]}>
+                {data?.rejectCodes.length ?? 0} verified TaxSlayer fixes
+              </Text>
+            </Pressable>
+
+            <Pressable
+              testID="card-quick-figures"
+              onPress={() => go("/(tabs)/figures")}
+              style={({ pressed }) => [
+                styles.quickCard,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  borderRadius: colors.radius,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <View style={[styles.iconWrap, { backgroundColor: colors.secondary }]}>
+                <Feather name="hash" size={20} color={colors.primary} />
+              </View>
+              <Text style={[styles.quickTitle, { color: colors.foreground }]}>
+                {data?.activeTaxYear ?? 2026} Figures
+              </Text>
+              <Text style={[styles.quickSub, { color: colors.mutedForeground }]}>
+                Deductions &amp; credits desk sheet
+              </Text>
+            </Pressable>
+          </View>
+
+          <Pressable
+            testID="card-quick-assistant"
+            onPress={() => go("/(tabs)/assistant")}
+            style={({ pressed }) => [
+              styles.assistantBanner,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.accent,
+                borderRadius: colors.radius,
+                opacity: pressed ? 0.88 : 1,
+              },
+            ]}
+          >
+            <View style={[styles.iconWrap, { backgroundColor: colors.accent }]}>
+              <Feather name="message-square" size={20} color={colors.accentForeground} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.quickTitle, { color: colors.foreground }]}>
+                Ask the Tax Law Assistant
+              </Text>
+              <Text style={[styles.quickSub, { color: colors.mutedForeground }]}>
+                Streaming answers cited directly to IRS Pubs 4012, 17 &amp; 1040 Instructions
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
+          </Pressable>
+
+          {data && data.hotTopics.length > 0 && (
+            <>
+              <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
+                HOT TOPICS FROM VOLUNTEER SITES
+              </Text>
+              {data.hotTopics.slice(0, 4).map((topic) => (
+                <Pressable
+                  key={topic.topicAreaId}
+                  onPress={() =>
+                    topic.topicAreaId === "software-and-efile"
+                      ? go("/(tabs)/rejects")
+                      : askInAssistant(
+                          `What are the most important 2026 IRS rules and scope checks for ${topic.topicName}?`,
+                        )
+                  }
+                  style={({ pressed }) => [
+                    styles.card,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                      borderRadius: colors.radius,
+                      opacity: pressed ? 0.9 : 1,
+                    },
+                  ]}
+                >
+                  <View style={styles.topicHead}>
+                    <Text style={[styles.cardTitle, { color: colors.foreground, flex: 1 }]}>
+                      {topic.topicName}
+                    </Text>
+                    <View
+                      style={[
+                        styles.countBadge,
+                        {
+                          backgroundColor:
+                            topic.possibleErrorsCount > 0 ? colors.warnBg : colors.secondary,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.countBadgeText,
+                          {
+                            color:
+                              topic.possibleErrorsCount > 0 ? colors.warnText : colors.primary,
+                          },
+                        ]}
+                      >
+                        {topic.messagesCount.toLocaleString()} threads
+                      </Text>
+                    </View>
+                  </View>
+                  {topic.namedReferences.length > 0 && (
+                    <Text style={[styles.mutedText, { color: colors.mutedForeground }]}>
+                      Most cited: {topic.namedReferences.slice(0, 4).join(" · ")}
+                    </Text>
+                  )}
+                </Pressable>
+              ))}
+            </>
+          )}
+
+          {data?.contentAsOf ? (
+            <Text style={[styles.footerNote, { color: colors.mutedForeground }]}>
+              Verified sources as of {data.contentAsOf}. Independent volunteer reference — not an
+              official IRS app.
+            </Text>
+          ) : null}
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { paddingHorizontal: 16, gap: 14 },
+  hero: { padding: 20, gap: 8 },
+  heroTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  seasonPill: {
+    backgroundColor: "rgba(255,255,255,0.16)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  seasonPillText: { color: "#ffffff", fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  offlinePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(0,0,0,0.28)",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  offlineText: { color: "#fcd34d", fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  heroTitle: { color: "#ffffff", fontSize: 24, fontFamily: "Inter_700Bold", lineHeight: 30 },
+  heroSubtitle: { color: "#dbeafe", fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 20 },
+  sectionLabel: {
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.6,
+    marginTop: 6,
+  },
+  quickGrid: { flexDirection: "row", gap: 12 },
+  quickCard: { flex: 1, padding: 16, borderWidth: 1, gap: 8 },
+  iconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickTitle: { fontSize: 15, fontFamily: "Inter_700Bold" },
+  quickSub: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 17 },
+  assistantBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 16,
+    borderWidth: 1.5,
+  },
+  card: { padding: 15, borderWidth: 1, gap: 6 },
+  topicHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  cardTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  countBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  countBadgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  mutedText: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18 },
+  centerBox: { paddingVertical: 48, alignItems: "center", gap: 12 },
+  retryBtn: {
+    marginTop: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignSelf: "flex-start",
+  },
+  footerNote: { fontSize: 12, textAlign: "center", marginTop: 8, lineHeight: 18 },
+});

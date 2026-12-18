@@ -1,0 +1,24 @@
+kind = "mobile"
+previewPath = "/mobile/"
+title = "Tax Roundtable Mobile"
+description = "Native iOS and Android field reference app for free community tax preparation volunteers — live synced with 2026 tax figures, E-File Reject Code lookup, anonymized community Hot Topics, and a streaming cited Tax Law Assistant."
+version = "1.0.0"
+id = "artifacts/tax-roundtable-mobile"
+router = "expo-domain"
+
+[[services]]
+name = "expo"
+ensurePreviewReachable = "/status"
+paths = [ "/mobile/" ]
+localPort = 24498
+
+[services.development]
+run = "pnpm --filter @workspace/tax-roundtable-mobile run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/tax-roundtable-mobile", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/tax-roundtable-mobile", "run", "serve" ]
+
+[services.env]
+PORT = "24498"
+BASE_PATH = "/mobile/"

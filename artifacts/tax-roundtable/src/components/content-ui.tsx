@@ -136,6 +136,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
           </div>
           <nav className="footer-links" aria-label="More site pages">
             <Link href="/figures/">Tax figures desk sheet</Link>
+            <Link href="/reject-codes/">E-file reject codes</Link>
             <Link href="/files/">Forms &amp; IRS publications</Link>
             <Link href="/errata/">Pub corrections</Link>
             <Link href="/calendar/submit/">Submit a partner event</Link>
@@ -159,11 +160,12 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
 export function PrepReferenceSubnav({
   active,
 }: {
-  active: "guides" | "figures" | "files" | "errata";
+  active: "guides" | "figures" | "rejects" | "files" | "errata";
 }) {
   const items = [
     { id: "guides" as const, label: "Prep guides", href: "/guides/" },
     { id: "figures" as const, label: "Tax figures", href: "/figures/" },
+    { id: "rejects" as const, label: "Reject codes", href: "/reject-codes/" },
     { id: "files" as const, label: "Forms & IRS pubs", href: "/files/" },
     { id: "errata" as const, label: "Pub corrections", href: "/errata/" },
   ];

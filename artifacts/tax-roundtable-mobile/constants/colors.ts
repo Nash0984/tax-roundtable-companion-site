@@ -1,0 +1,57 @@
+/**
+ * Semantic design tokens synced with the Free Tax Prep Roundtable web app.
+ * Civic Navy (#162e51) + IRS Blue (#005ea2) + crisp readable surfaces.
+ */
+const colors = {
+  light: {
+    text: "#1b1b1b",
+    tint: "#162e51",
+    background: "#f4f6f9",
+    foreground: "#1b1b1b",
+    card: "#ffffff",
+    cardForeground: "#1b1b1b",
+    primary: "#162e51",
+    primaryForeground: "#ffffff",
+    secondary: "#eef4fb",
+    secondaryForeground: "#162e51",
+    muted: "#e9eef5",
+    mutedForeground: "#526071",
+    accent: "#005ea2",
+    accentForeground: "#ffffff",
+    destructive: "#b50909",
+    destructiveForeground: "#ffffff",
+    border: "#d8e0ea",
+    input: "#ffffff",
+    successBg: "#e7f6ec",
+    successText: "#14532d",
+    warnBg: "#fef3c7",
+    warnText: "#8a4b00",
+  },
+  dark: {
+    text: "#f1f5f9",
+    tint: "#60a5fa",
+    background: "#0b1424",
+    foreground: "#f1f5f9",
+    card: "#132138",
+    cardForeground: "#f1f5f9",
+    primary: "#3b82f6",
+    primaryForeground: "#ffffff",
+    secondary: "#1e3252",
+    secondaryForeground: "#dbeafe",
+    muted: "#1a2b47",
+    mutedForeground: "#94a3b8",
+    accent: "#60a5fa",
+    accentForeground: "#0b1424",
+    destructive: "#f87171",
+    destructiveForeground: "#0b1424",
+    border: "#263c5e",
+    input: "#132138",
+    successBg: "#133a27",
+    successText: "#86efac",
+    warnBg: "#452906",
+    warnText: "#fcd34d",
+  },
+  radius: 12,
+};
+
+export default colors;
