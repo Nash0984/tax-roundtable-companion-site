@@ -5,7 +5,7 @@ import {
 } from "./embedding-provider";
 import { assertOutboundHostAllowed, normalizeProviderBaseUrl } from "./llm-provider";
 import type { EvidenceRecord } from "./assistant-verification";
-import { resolveGuideTemplateTokens, stripMarkdownLinks } from "./text-utils";
+import { resolveGuideTemplateTokens, stripMarkdownLinks, trimEdgeMarks } from "./text-utils";
 
 /**
  * Server-side evidence retrieval across:
@@ -17,14 +17,6 @@ import { resolveGuideTemplateTokens, stripMarkdownLinks } from "./text-utils";
  */
 
 const WORD = /[a-z0-9$%.,'-]+/g;
-const EDGE_MARK_CHARS = new Set([".", ",", "'", "-"]);
-function trimEdgeMarks(word: string): string {
-  let start = 0;
-  let end = word.length;
-  while (start < end && EDGE_MARK_CHARS.has(word[start])) start += 1;
-  while (end > start && EDGE_MARK_CHARS.has(word[end - 1])) end -= 1;
-  return word.slice(start, end);
-}
 const POSSESSIVE = /'s$/;
 const SUFFIX = /(ing|ed|es|s)$/;
 const STOP_WORDS = new Set([

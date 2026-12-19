@@ -6,6 +6,17 @@ export function stripTrailingSlashes(value: string): string {
   return value.slice(0, end);
 }
 
+// Marks that belong inside tax terms ("c-3", "$5,300") but not on a word's edges.
+const EDGE_MARKS = ".,'-";
+
+export function trimEdgeMarks(word: string): string {
+  let start = 0;
+  while (start < word.length && EDGE_MARKS.includes(word[start])) start += 1;
+  let end = word.length;
+  while (end > start && EDGE_MARKS.includes(word[end - 1])) end -= 1;
+  return word.slice(start, end);
+}
+
 export function stripMarkdownLinks(value: string): string {
   const parts = value.split("[");
   for (let i = 1; i < parts.length; i += 1) {
