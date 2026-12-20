@@ -7,9 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "tax-roundtable-mobile",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "backgroundColor": "#f4f6f9"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.taxroundtable.mobile"
@@ -22,7 +19,15 @@
       "output": "static"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#f4f6f9",
+          "image": "./assets/images/icon.png",
+          "imageWidth": 200
+        }
+      ]
     ],
     "extra": {
       "productionApiUrl": "https://taxroundtable.up.railway.app",
