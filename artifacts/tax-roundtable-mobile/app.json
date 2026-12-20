@@ -11,9 +11,12 @@
       "backgroundColor": "#f4f6f9"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.taxroundtable.mobile"
     },
-    "android": {},
+    "android": {
+      "package": "com.taxroundtable.mobile"
+    },
     "web": {
       "favicon": "./assets/images/icon.png",
       "output": "static"
