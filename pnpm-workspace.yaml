@@ -66,6 +66,9 @@ catalog:
 
 autoInstallPeers: false
 
+# Needed for Aikido backports, which are installed from tarball URLs that pnpm 11 refuses for transitive dependencies.
+blockExoticSubdeps: false
+
 onlyBuiltDependencies:
   - '@swc/core'
   - esbuild
@@ -163,6 +166,6 @@ overrides:
   "@expo/ngrok-bin>@expo/ngrok-bin-win32-x64": "-"
   esbuild: "0.28.2"
   # orval pins js-yaml to an exact version older than the CVE fix (>=4.3.2)
-  js-yaml: '4.3.2'
+  "js-yaml@4.3.2": "https://npm.aikido.io/2ffcf1f5a71cc8276e902/js-yaml@4.3.2-aikido.1"
   # @tailwindcss/typography pins postcss-selector-parser to 6.0.10, older than GHSA-rj75-hqrm-r3gf fix (>=6.1.5)
   "postcss-selector-parser@<6.1.5": "^6.1.5"
