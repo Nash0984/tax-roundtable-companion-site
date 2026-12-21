@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import express, { type Express } from "express";
+import helmet from "helmet";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import { getNeonPool } from "@workspace/db/neon";
@@ -96,6 +97,8 @@ async function currentSiteTitle(): Promise<string> {
 }
 
 const app: Express = express();
+
+app.use(helmet());
 
 app.disable("x-powered-by");
 
