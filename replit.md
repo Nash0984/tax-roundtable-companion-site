@@ -17,7 +17,7 @@ A live, Neon PostgreSQL-backed reference site for VITA and TCE volunteers, with 
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - Database: Neon PostgreSQL (`tax-roundtable-site`, `neondb`), configured via the `NEON_DATABASE_URL` secret (never uses Replit's built-in `DATABASE_URL`)
-- Migrations & seeds: `lib/db/migrations/0002-relational-reference-schema.sql` and `lib/db/seeds/0002-seed-verified-reference-data.sql`
+- Migrations & seeds: tracked SQL sources live under `lib/db/migrations/` and `lib/db/seeds/`
 - API server (`artifacts/api-server`): Express 5, `pg` Pool via `@workspace/db/neon`, Zod validation, Pino logging
 - Web app (`artifacts/tax-roundtable`): React 19, Vite 7, TanStack Query, Wouter, Tailwind CSS v4, Lucide icons
 
@@ -25,6 +25,7 @@ A live, Neon PostgreSQL-backed reference site for VITA and TCE volunteers, with 
 
 - `lib/db/src/neon.ts` — vendor-neutral `NEON_DATABASE_URL` connection pool with explicit `NeonNotConfiguredError`
 - `lib/db/migrations/0002-relational-reference-schema.sql` — 14-table effective-dated relational schema (`tax_seasons`, `topic_areas`, `starter_sets`, `tax_parameters`, `publications`, `guides`, `pub_corrections`, `site_links`, `site_prompts`, `site_settings`, `sync_state`, `topic_signals`, `guide_suggestions`, `moderators`)
+- `lib/db/migrations/0003-rag-chunks-pgvector.sql` — pgvector-backed IRS passage search and embedding checkpoints
 - `artifacts/api-server/src/routes/site-content.ts` — live Neon endpoints (`/api/site/bootstrap`, `/api/site/moderator`, `/api/parameters`, `/api/guides/:slug/helpful`, `/api/errata/reports`)
 - `artifacts/tax-roundtable/src/lib/site-data.tsx` — React Query data provider and API client
 - `artifacts/tax-roundtable/src/pages/` — public pages (`public-pages.tsx`), guide passage search (`assistant-page.tsx`), and live read-only moderator desk (`admin-pages.tsx`)
