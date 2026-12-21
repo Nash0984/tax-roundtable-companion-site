@@ -158,6 +158,7 @@ overrides:
   esbuild: 0.28.2
   js-yaml@4.3.2: https://npm.aikido.io/2ffcf1f5a71cc8276e902/js-yaml@4.3.2-aikido.1
   postcss-selector-parser@<6.1.5: ^6.1.5
+  minimatch@10.2.6: https://npm.aikido.io/2ffcf1f5a71cc8276e902/minimatch@10.2.6-aikido.1
 
 importers:
 
@@ -4418,8 +4419,9 @@ packages:
     resolution: {integrity: sha512-jf84uxzwiuiIVKiOLpfYk7N46TSy8ubTonmneY9vrpHNAnp0QBt2BxWV9dO3/j+BoVAb+a5G6YDPW3M5HOdMWQ==}
     engines: {node: '>=4'}
 
-  minimatch@10.2.6:
-    resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
+  minimatch@https://npm.aikido.io/2ffcf1f5a71cc8276e902/minimatch@10.2.6-aikido.1:
+    resolution: {integrity: sha512-jAKqNbEYAjYP/KQ9AwResD1CQ7WIE4Bcnk0a2Sr/eQB9inq++IiW3aHrqLUPP7srZGXLejiWZBgmzQdc99qgjg==, tarball: https://npm.aikido.io/2ffcf1f5a71cc8276e902/minimatch@10.2.6-aikido.1}
+    version: 10.2.6-aikido.1
     engines: {node: 18 || 20 || >=22}
 
   minimist@1.2.8:
@@ -6333,7 +6335,7 @@ snapshots:
       chalk: 4.1.2
       debug: 4.4.3
       ignore: 5.3.2
-      minimatch: 10.2.6
+      minimatch: https://npm.aikido.io/2ffcf1f5a71cc8276e902/minimatch@10.2.6-aikido.1
       resolve-from: 5.0.0
       semver: 7.8.6
     transitivePeerDependencies:
@@ -10062,7 +10064,7 @@ snapshots:
 
   mimic-fn@1.2.0: {}
 
-  minimatch@10.2.6:
+  minimatch@https://npm.aikido.io/2ffcf1f5a71cc8276e902/minimatch@10.2.6-aikido.1:
     dependencies:
       brace-expansion: 5.1.6
 
