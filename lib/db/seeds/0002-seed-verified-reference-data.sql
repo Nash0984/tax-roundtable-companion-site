@@ -18,7 +18,7 @@ ON CONFLICT (tax_year) DO UPDATE SET
 INSERT INTO topic_areas (id, name, description, section, sort_order, is_active)
 VALUES
   ('tax-law-and-forms', 'Rules, credits and forms', 'Filing status, dependents, credits and the forms that report them.', 'tax_prep_reference', 1, true),
-  ('training-cert-and-errata', 'Training and certification', 'Link & Learn, certification tests and errors in IRS training pubs.', 'tax_prep_reference', 2, true),
+  ('training-cert-and-errata', 'Training and certification', 'Link & Learn, certification tests and errors in IRS training publications.', 'tax_prep_reference', 2, true),
   ('software-and-efile', 'Software and e-file rejects', 'TaxSlayer screens, e-file acknowledgments and reject codes.', 'tax_prep_reference', 3, true),
   ('notices-transcripts-and-litc', 'IRS letters, transcripts and LITC referrals', 'IRS letters, account transcripts and referrals to a Low Income Taxpayer Clinic.', 'tax_prep_reference', 4, true),
   ('itin-caa-and-immigrant-support', 'ITINs and immigrant clients', 'Form W-7 for an ITIN, CAA work and credits by immigration status.', 'tax_prep_reference', 5, true),

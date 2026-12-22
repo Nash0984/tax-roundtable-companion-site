@@ -1,11 +1,5 @@
+import { lazy, Suspense } from "react";
 import { Route, Switch } from "wouter";
-import { AssistantPage } from "@/pages/assistant-page";
-import { AdminPage, SignInPage } from "@/pages/admin-pages";
-import { NeonSignInPage, NeonSignUpPage } from "@/pages/auth-pages";
-import { AdminEventsPage, CalendarPage, CalendarSubmitPage } from "@/pages/calendar-pages";
-import { FiguresPage } from "@/pages/figures-page";
-import { RejectCodesPage } from "@/pages/reject-codes-page";
-import { TrainingPage } from "@/pages/training-page";
 import {
   ErrataPage,
   FilesPage,
@@ -18,29 +12,73 @@ import {
   SiteSearchPage,
 } from "@/pages/public-pages";
 
+const AssistantPage = lazy(() =>
+  import("@/pages/assistant-page").then((m) => ({ default: m.AssistantPage })),
+);
+const AdminPage = lazy(() =>
+  import("@/pages/admin-pages").then((m) => ({ default: m.AdminPage })),
+);
+const SignInPage = lazy(() =>
+  import("@/pages/admin-pages").then((m) => ({ default: m.SignInPage })),
+);
+const NeonSignInPage = lazy(() =>
+  import("@/pages/auth-pages").then((m) => ({ default: m.NeonSignInPage })),
+);
+const NeonSignUpPage = lazy(() =>
+  import("@/pages/auth-pages").then((m) => ({ default: m.NeonSignUpPage })),
+);
+const AdminEventsPage = lazy(() =>
+  import("@/pages/calendar-pages").then((m) => ({ default: m.AdminEventsPage })),
+);
+const CalendarPage = lazy(() =>
+  import("@/pages/calendar-pages").then((m) => ({ default: m.CalendarPage })),
+);
+const CalendarSubmitPage = lazy(() =>
+  import("@/pages/calendar-pages").then((m) => ({ default: m.CalendarSubmitPage })),
+);
+const FiguresPage = lazy(() =>
+  import("@/pages/figures-page").then((m) => ({ default: m.FiguresPage })),
+);
+const RejectCodesPage = lazy(() =>
+  import("@/pages/reject-codes-page").then((m) => ({ default: m.RejectCodesPage })),
+);
+const TrainingPage = lazy(() =>
+  import("@/pages/training-page").then((m) => ({ default: m.TrainingPage })),
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="wrap section-pad" role="status" aria-live="polite">
+      <div className="card panel">Loading page…</div>
+    </div>
+  );
+}
+
 export function RouteTable() {
   return (
-    <Switch>
-      <Route path="/" component={HomePage} />
-      <Route path="/guides/" component={GuideIndexPage} />
-      <Route path="/guides/:slug/print/" component={PrintGuidePage} />
-      <Route path="/guides/:slug/" component={GuideDetailPage} />
-      <Route path="/site-ops/" component={SiteOpsPage} />
-      <Route path="/search/" component={SiteSearchPage} />
-      <Route path="/errata/" component={ErrataPage} />
-      <Route path="/files/" component={FilesPage} />
-      <Route path="/figures/" component={FiguresPage} />
-      <Route path="/reject-codes/" component={RejectCodesPage} />
-      <Route path="/training/" component={TrainingPage} />
-      <Route path="/assistant/" component={AssistantPage} />
-      <Route path="/calendar/" component={CalendarPage} />
-      <Route path="/calendar/submit/" component={CalendarSubmitPage} />
-      <Route path="/admin/" component={AdminPage} />
-      <Route path="/admin/events/" component={AdminEventsPage} />
-      <Route path="/admin/sign-in/" component={SignInPage} />
-      <Route path="/sign-in/*?" component={NeonSignInPage} />
-      <Route path="/sign-up/*?" component={NeonSignUpPage} />
-      <Route component={NotFoundPage} />
-    </Switch>
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <Switch>
+        <Route path="/" component={HomePage} />
+        <Route path="/guides/" component={GuideIndexPage} />
+        <Route path="/guides/:slug/print/" component={PrintGuidePage} />
+        <Route path="/guides/:slug/" component={GuideDetailPage} />
+        <Route path="/site-ops/" component={SiteOpsPage} />
+        <Route path="/search/" component={SiteSearchPage} />
+        <Route path="/errata/" component={ErrataPage} />
+        <Route path="/files/" component={FilesPage} />
+        <Route path="/figures/" component={FiguresPage} />
+        <Route path="/reject-codes/" component={RejectCodesPage} />
+        <Route path="/training/" component={TrainingPage} />
+        <Route path="/assistant/" component={AssistantPage} />
+        <Route path="/calendar/" component={CalendarPage} />
+        <Route path="/calendar/submit/" component={CalendarSubmitPage} />
+        <Route path="/admin/" component={AdminPage} />
+        <Route path="/admin/events/" component={AdminEventsPage} />
+        <Route path="/admin/sign-in/" component={SignInPage} />
+        <Route path="/sign-in/*?" component={NeonSignInPage} />
+        <Route path="/sign-up/*?" component={NeonSignUpPage} />
+        <Route component={NotFoundPage} />
+      </Switch>
+    </Suspense>
   );
 }

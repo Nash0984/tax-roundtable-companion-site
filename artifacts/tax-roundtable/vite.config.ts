@@ -207,6 +207,46 @@ export default defineConfig(async ({ command }) => {
     build: {
       outDir: path.resolve(import.meta.dirname, 'dist/public'),
       emptyOutDir: true,
+      rollupOptions: {
+        onwarn(warning, warn) {
+          if (
+            warning.code === 'INVALID_ANNOTATION' &&
+            warning.id?.includes('node_modules') &&
+            warning.id.includes('zod')
+          ) {
+            return;
+          }
+          warn(warning);
+        },
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (
+              id.includes('@neon/neon-js') ||
+              id.includes('better-auth') ||
+              id.includes('nanostores') ||
+              id.includes('/node_modules/zod/')
+            ) {
+              return 'auth-vendor';
+            }
+            if (
+              id.includes('/node_modules/react-dom/') ||
+              id.includes('/node_modules/react/') ||
+              id.includes('/node_modules/scheduler/') ||
+              id.includes('/node_modules/wouter/')
+            ) {
+              return 'react-vendor';
+            }
+            if (id.includes('@tanstack/react-query')) {
+              return 'query-vendor';
+            }
+            if (id.includes('lucide-react') || id.includes('cmdk')) {
+              return 'ui-vendor';
+            }
+            return undefined;
+          },
+        },
+      },
     },
     ...serverConfig,
   };
