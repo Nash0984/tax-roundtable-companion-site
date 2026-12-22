@@ -4,8 +4,10 @@ description: Production hosting on Railway and live PostgreSQL database on Neon 
 ---
 
 - Use the user's Neon PostgreSQL project (`tax-roundtable-site`, `neondb`) via the `NEON_DATABASE_URL` secret; never use Replit's built-in `DATABASE_URL`.
-- The latest live inventory showed only one Neon branch, `development`; do not assume a separate production branch exists.
-- Verify Neon’s live branch list before assigning database targets to Replit or Railway. The project instructions and older branch reports can diverge from the current account state.
+- Neon project `tax-roundtable-site` (`green-darkness-84186847`) uses two branches:
+  - `production` (`br-icy-breeze-amjzce8d`, endpoint `ep-morning-snow-ampyiy8y`) — default branch backing the live Railway deployment.
+  - `development` (`br-calm-dawn-amcmlt6f`, endpoint `ep-gentle-moon-amny6i68`) — child branch for the Replit workspace and development testing.
+- Always keep Railway pointed at `production` and the Replit workspace pointed at `development` so development tests and migrations never touch live data.
 - Production deploys to Railway (project `free-tax-prep-roundtable`, service `tax-roundtable`, public domain `https://taxroundtable.up.railway.app`) directly from the `main` branch of `Nash0984/tax-roundtable-companion-site`.
 
 **Why:** The current Neon console screenshot and read-only branch inventory showed one active `development` branch, contradicting older notes about a separate production branch.
