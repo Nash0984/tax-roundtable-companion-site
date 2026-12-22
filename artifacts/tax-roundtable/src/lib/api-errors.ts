@@ -45,9 +45,9 @@ export class ApiRequestError extends Error {
 }
 
 const ERRATA_FIELD_LABELS: Record<string, string> = {
-  publication: "Which Pub? (at least 2 characters)",
+  publication: "Which publication? (at least 2 characters)",
   page: "Page or tab (40 characters or fewer)",
-  whatIsWrong: "What does the Pub get wrong? (at least 5 characters)",
+  whatIsWrong: "What does the publication get wrong? (at least 5 characters)",
   primarySourceUrl: "IRS source link (must start with https://)",
 };
 

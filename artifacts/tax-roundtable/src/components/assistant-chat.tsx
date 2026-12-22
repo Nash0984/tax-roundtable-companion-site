@@ -24,7 +24,7 @@ const EVIDENCE_KIND_LABEL: Record<AssistantEvidenceItemData["kind"], string> = {
   tax_parameter: "Tax parameter",
   shared_rule: "Shared rule",
   guide: "Volunteer guide",
-  correction: "Verified Pub correction",
+  correction: "Verified publication correction",
   irs_publication: "IRS publication",
 };
 

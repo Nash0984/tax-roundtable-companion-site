@@ -1073,7 +1073,7 @@ function RejectCodeManager() {
                         <input
                           className="input"
                           data-testid="input-reject-authority-citation"
-                          placeholder="IRS Pub 4012, Tab K"
+                          placeholder="IRS Publication 4012, Tab K"
                           maxLength={200}
                           {...field}
                         />
@@ -1613,7 +1613,7 @@ export function AdminPage() {
         <div className="alert alert-info" data-testid="status-admin-sample-data">
           Verified partner moderators can update site presentation, reorder homepage tasks, manage
           IRS calendar milestones, add or edit e-file reject codes, and approve or reject partner
-          event submissions. Guide and Pub correction records remain read-only here.
+          event submissions. Guide and publication correction records remain read-only here.
         </div>
         <Link className="admin-events-cta" href="/admin/events/">
           <span><strong>Partner event submissions</strong><small>Open the approval queue for partner calendar events.</small></span>
@@ -1752,8 +1752,8 @@ export function AdminPage() {
                     ({signal.subgroupName}) — {signal.messages} messages
                   </p>
                   <p className="small muted">
-                    {signal.formsAndPublicationsNamed} IRS form/pub references ·{" "}
-                    {signal.possibleGuideErrors} possible pub error flags
+            {signal.formsAndPublicationsNamed} IRS form and publication references ·{" "}
+                    {signal.possibleGuideErrors} possible publication error flags
                     {signal.topSubTags?.length ? ` · Tags: ${signal.topSubTags.join(", ")}` : ""}
                   </p>
                 </li>

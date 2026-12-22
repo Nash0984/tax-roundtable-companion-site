@@ -393,7 +393,7 @@ VALUES
   ('task-scope', 'home_task', 'Check if we can prepare this return', '/guides/?topic=virtual-diy-and-scope&year=all', 'Check', 1, true),
   ('task-current-numbers', 'home_task', 'Look up a {{active_tax_year}} number', '/guides/?topic=tax-law-and-forms', 'Search', 2, true),
   ('task-efile-reject', 'home_task', 'Fix an e-file reject', '/guides/?topic=software-and-efile&year=all', 'FileText', 3, true),
-  ('task-pub-errata', 'home_task', 'Check if a Pub page is wrong', '/errata/', 'BookOpen', 4, true),
+  ('task-pub-errata', 'home_task', 'Check for publication page errors', '/errata/', 'BookOpen', 4, true),
   ('task-irs-letters', 'home_task', 'Handle an IRS letter or transcript', '/guides/?topic=notices-transcripts-and-litc&year=all', 'FileText', 5, true),
   ('task-itin', 'home_task', 'Help a client get an ITIN', '/guides/?topic=itin-caa-and-immigrant-support&year=all', 'ShieldCheck', 6, true),
   ('task-cert-exam', 'home_task', 'Study for the cert exam', '/guides/?starter=Cert+exam+and+guide+updates&year=all', 'BookOpen', 7, true),

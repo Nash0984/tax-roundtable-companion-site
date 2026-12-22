@@ -21,13 +21,15 @@ describe("formatApiError", () => {
     const err = new ApiRequestError("raw", 400, "INVALID_ERRATA_REPORT", {
       fieldErrors: {
         publication: ["Too small"],
+        whatIsWrong: ["Too short"],
         primarySourceUrl: ["Primary source URL must be a valid https:// link."],
       },
     });
     const formatted = formatApiError(err, "errata");
     assert.equal(formatted.code, "INVALID_ERRATA_REPORT");
     assert.equal(formatted.retryable, false);
-    assert.match(formatted.message, /Which Pub\?/);
+    assert.match(formatted.message, /Which publication\?/);
+    assert.match(formatted.message, /What does the publication get wrong\?/);
     assert.match(formatted.message, /https:\/\//);
   });
 

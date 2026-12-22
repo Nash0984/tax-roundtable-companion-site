@@ -71,11 +71,11 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
         Skip to main content
       </a>
       {peerBarText && (
-        <div className="peer-bar">
+        <aside className="peer-bar" aria-label="About the Roundtable">
           <div className="wrap">
             <p>{peerBarText}</p>
           </div>
-        </div>
+        </aside>
       )}
       <header className="site-header">
         <div className="wrap hdr-row">
@@ -142,6 +142,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
       <main id="main-content" tabIndex={-1}>
         {children}
       </main>
+      {section !== "assistant" && !hideFloatingAssistant && <FloatingAssistant />}
       <footer className="site-footer">
         <div className="wrap ft">
           <div>
@@ -166,7 +167,6 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
         </div>
       </footer>
       <CommandPalette open={cmdkOpen} onClose={() => setCmdkOpen(false)} />
-      {section !== "assistant" && !hideFloatingAssistant && <FloatingAssistant />}
     </>
   );
 }

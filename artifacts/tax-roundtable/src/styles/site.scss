@@ -55,7 +55,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 h1, h2, h3 { color: var(--ink); font-weight: 600; margin: 0 0 16px; letter-spacing: -0.01em; }
-h1 { font-family: var(--serif); font-size: clamp(30px, 1.6rem + 1.6vw, 46px); line-height: 1.15; letter-spacing: -0.015em; max-width: 30ch; }
+h1 { font-family: var(--serif); font-size: clamp(30px, 1.6rem + 1.6vw, 46px); line-height: 1.25; letter-spacing: -0.015em; max-width: 30ch; }
 h2 { font-size: clamp(22px, 1.2rem + 0.5vw, 28px); line-height: 1.25; }
 h3 { font-size: 19px; line-height: 1.35; }
 p, li, dd { max-width: 72ch; }
@@ -407,7 +407,7 @@ textarea.input { min-height: 128px; resize: vertical; }
 .home-hero h1 {
   color: var(--navy);
   font-size: clamp(28px, 1.45rem + 1.15vw, 38px);
-  line-height: 1.16;
+  line-height: 1.25;
   max-width: 22ch;
   margin-bottom: 14px;
 }
@@ -456,7 +456,7 @@ textarea.input { min-height: 128px; resize: vertical; }
   align-items: center;
   gap: 4px;
   min-height: 44px;
-  margin: -6px 0 -8px;
+  margin: 0;
   font-size: 15px;
   font-weight: 600;
 }
@@ -2223,7 +2223,6 @@ textarea.input { min-height: 128px; resize: vertical; }
   gap: 4px;
 }
 @media (max-width: 640px) {
-  .floating-assistant { right: 12px; bottom: 12px; }
   .floating-assistant-panel {
     position: fixed;
     inset: 12px;
@@ -2696,6 +2695,10 @@ textarea.input { min-height: 128px; resize: vertical; }
 
 /* Tablet & mobile field responsiveness (<= 860px) */
 @media (max-width: 860px) {
+  .floating-assistant {
+    position: static;
+    margin: 16px 24px 0;
+  }
   .figures-table-wrap { border: 0; background: transparent; overflow: visible; }
   .figures-table thead { display: none; }
   .figures-table,
@@ -2810,15 +2813,13 @@ html, body {
   .figures-row-actions {
     flex-wrap: wrap;
   }
+  .floating-assistant {
+    margin: 16px;
+  }
   .floating-assistant-launcher {
-    right: 12px;
-    bottom: 12px;
     padding: 0 14px;
     min-height: 44px;
     font-size: 13px;
-  }
-  .site-footer {
-    padding-bottom: 84px;
   }
 }
 

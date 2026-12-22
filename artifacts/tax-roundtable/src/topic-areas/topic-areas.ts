@@ -36,7 +36,7 @@ export const TOPIC_AREAS: readonly TopicArea[] = [
   {
     id: "training-cert-and-errata",
     name: "Training and certification",
-    description: "Link & Learn, certification tests and errors in IRS training pubs.",
+    description: "Link & Learn, certification tests and errors in IRS training publications.",
     icon: "graduation-cap",
     subTags: ["link-and-learn", "certification-test", "practice-lab", "publication-errors", "training-schedules"],
   },

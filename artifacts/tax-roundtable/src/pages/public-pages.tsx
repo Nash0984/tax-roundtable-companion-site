@@ -98,7 +98,7 @@ function SearchForm({
             }}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? `${id}-error` : undefined}
-            placeholder="Form, topic or Pub page"
+            placeholder="Form, topic or IRS publication"
             maxLength={120}
           />
         </div>
@@ -216,14 +216,19 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
                 </div>
                 {topic.namedReferences.length > 0 && (
                   <p className="hot-topic-refs">
-                    <strong>Most cited:</strong> {topic.namedReferences.slice(0, 4).join(" · ")}
+                    <strong>Most cited:</strong>{" "}
+                    {topic.namedReferences
+                      .slice(0, 4)
+                      .map((reference) => reference.replace(/\bPub\.?\s+/gi, "Publication "))
+                      .join(" · ")}
                   </p>
                 )}
                 <div className="hot-topic-foot">
                   {topic.possibleErrorsCount > 0 && (
-                    <span className="hot-topic-err">
-                      {topic.possibleErrorsCount} possible pub {topic.possibleErrorsCount === 1 ? "issue" : "issues"} flagged
-                    </span>
+                      <span className="hot-topic-err">
+                        {topic.possibleErrorsCount} possible publication{" "}
+                        {topic.possibleErrorsCount === 1 ? "issue" : "issues"} flagged
+                      </span>
                   )}
                   <Link
                     href={
@@ -475,7 +480,7 @@ function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
               </div>
               <div>
                 <label className="label" htmlFor="filter-reference">
-                  Form or Pub
+                  Form or publication
                 </label>
                 <select
                   data-testid="select-guide-reference"
@@ -484,7 +489,7 @@ function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
                   value={reference}
                   onChange={(event) => updateFilters({ reference: event.target.value })}
                 >
-                  <option value="">All forms and Pubs</option>
+                  <option value="">All forms and publications</option>
                   {refs.map((ref) => (
                     <option key={ref}>{ref}</option>
                   ))}
@@ -1220,7 +1225,7 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
             <thead>
               <tr>
                 {[
-                  "Pub and page",
+                  "Publication and page",
                   "What is wrong",
                   "Do this instead",
                   "Status",
@@ -1237,7 +1242,7 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
             <tbody>
               {corrections.map((item) => (
                 <tr key={item.id}>
-                  <td data-label="Pub and page">
+                  <td data-label="Publication and page">
                     <span className="mono">{item.publication}</span> {item.page}
                     {item.taxYear ? <span className="small muted"> (TY {item.taxYear})</span> : null}
                   </td>

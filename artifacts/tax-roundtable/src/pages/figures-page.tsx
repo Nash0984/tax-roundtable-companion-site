@@ -149,7 +149,7 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
               type="search"
               className="input"
               data-testid="input-figures-filter"
-              placeholder="Filter by figure, form or authority citation"
+              placeholder="Figure, form or IRS source"
               aria-label="Filter tax figures"
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
@@ -259,7 +259,7 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
                             className="figures-action-btn is-ai"
                             onClick={() =>
                               openWithQuestion(
-                                `Explain the ${currentYear} ${row.label} rule and any VITA/TCE scope limits or Pub 4012 notes.`,
+                                `Explain the ${currentYear} ${row.label} rule and any VITA/TCE scope limits or Publication 4012 notes.`,
                                 true,
                               )
                             }

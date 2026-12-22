@@ -219,7 +219,7 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
                         className="figures-action-btn is-ai"
                         onClick={() =>
                           openWithQuestion(
-                            `How should a free tax prep volunteer resolve IRS e-file reject ${item.code} (${item.title})? Include Pub 4012 scope or paper-file fallback rules.`,
+                            `How should a free tax prep volunteer resolve IRS e-file reject ${item.code} (${item.title})? Include Publication 4012 scope or paper-file fallback rules.`,
                             true,
                           )
                         }
