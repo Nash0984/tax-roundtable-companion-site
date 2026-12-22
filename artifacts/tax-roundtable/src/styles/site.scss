@@ -2481,7 +2481,8 @@ textarea.input { min-height: 128px; resize: vertical; }
 }
 .figures-table tbody tr:last-child td { border-bottom: 0; }
 .figures-table td:first-child { max-width: 260px; }
-.figures-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.figures-table th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.figures-table td.num { text-align: right; white-space: normal; max-width: 165px; overflow-wrap: break-word; font-variant-numeric: tabular-nums; }
 .figures-val-current { font-weight: 700; color: var(--navy, #162e51); font-size: 0.94rem; }
 .figures-val-prior { color: var(--ink2); }
 .figures-submeta { margin-top: 3px; font-size: 0.76rem; color: var(--ink2); }
