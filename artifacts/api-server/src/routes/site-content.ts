@@ -9,7 +9,9 @@ import {
   type PartnerAuthDeps,
 } from "../lib/partner-auth";
 import { containsPersonalDetails } from "../lib/privacy";
+import { invalidateSiteTitleCache } from "../lib/site-title-cache";
 import { resolveGuideTemplateTokens } from "../lib/text-utils";
+import { publicWriteRateLimit } from "../middlewares/rate-limit";
 
 
 const BOOTSTRAP_CACHE_TTL_MS = 30_000;
@@ -159,6 +161,7 @@ export function createSiteSettingsRouter(
         [entries.map(([key]) => key), entries.map(([, value]) => value)],
       );
       invalidateBootstrapCache(pool);
+      invalidateSiteTitleCache();
       res.json(mapSiteSettings(result.rows));
     } catch (err) {
       handleDbError(res, err, "PUT /api/site/settings");
@@ -1123,7 +1126,7 @@ const helpfulBodySchema = z.object({
   helpful: z.boolean(),
 });
 
-router.post("/guides/:slug/helpful", async (req, res) => {
+router.post("/guides/:slug/helpful", publicWriteRateLimit, async (req, res) => {
   const slug = String(req.params.slug ?? "").trim();
   if (!slug || slug.length > 160) {
     res.status(400).json({
@@ -1198,7 +1201,7 @@ const errataReportSchema = z.object({
     ),
 });
 
-router.post("/errata/reports", async (req, res) => {
+router.post("/errata/reports", publicWriteRateLimit, async (req, res) => {
   const parsed = errataReportSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({

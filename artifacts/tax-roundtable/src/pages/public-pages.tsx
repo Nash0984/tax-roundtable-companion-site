@@ -1283,7 +1283,7 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
                         setPage(item.page);
                       }}
                     >
-                      Report a correction
+                      Flag an update
                     </a>
                   </td>
                 </tr>
@@ -1448,7 +1448,7 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
         </CollapsibleNotice>
         {tools.length > 0 && (
           <section className="card files-top">
-            <h2>Tax preparation tools</h2>
+            <h2>Official directories and tools</h2>
             <ul className="flist">
               {tools.map((item) => (
                 <li className="fitem" key={item.id}>

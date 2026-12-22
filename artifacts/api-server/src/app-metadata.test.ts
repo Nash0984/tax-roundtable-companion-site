@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { metadataFromGuideRow, updateGuideMetadata, updatePageSiteTitle } from "./app";
+import {
+  isAllowedCorsOrigin,
+  metadataFromGuideRow,
+  updateGuideMetadata,
+  updatePageSiteTitle,
+} from "./app";
+import {
+  invalidateSiteTitleCache,
+  readCachedSiteTitle,
+  writeCachedSiteTitle,
+} from "./lib/site-title-cache";
 
 describe("initial guide HTML metadata", () => {
   const guide = {
@@ -57,5 +67,24 @@ describe("initial guide HTML metadata", () => {
     );
     assert.match(home, /<title>New Site<\/title>/);
     assert.doesNotMatch(home, /Old Site/);
+  });
+});
+
+describe("CORS origin allow-list and site title cache", () => {
+  it("allows same-origin, Railway production, and localhost in non-production while blocking arbitrary origins", () => {
+    assert.equal(isAllowedCorsOrigin(undefined), true);
+    assert.equal(isAllowedCorsOrigin("https://taxroundtable.up.railway.app"), true);
+    assert.equal(isAllowedCorsOrigin("http://localhost:20756"), true);
+    assert.equal(isAllowedCorsOrigin("https://evil.example.com"), false);
+    assert.equal(isAllowedCorsOrigin("not-a-valid-url"), false);
+  });
+
+  it("caches and invalidates site_title entries cleanly", () => {
+    invalidateSiteTitleCache();
+    assert.equal(readCachedSiteTitle(), null);
+    writeCachedSiteTitle("Free Tax Prep Roundtable");
+    assert.equal(readCachedSiteTitle(), "Free Tax Prep Roundtable");
+    invalidateSiteTitleCache();
+    assert.equal(readCachedSiteTitle(), null);
   });
 });

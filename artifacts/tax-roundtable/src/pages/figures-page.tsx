@@ -62,6 +62,12 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
   const currentYear = years[0] ?? data.activeTaxYear;
   const priorYear = years[1] ?? currentYear - 1;
 
+  const priorComparisonCount = useMemo(
+    () => data.parameters.filter((p) => p.taxYear === priorYear).length,
+    [data.parameters, priorYear],
+  );
+  const hasBroadPriorComparison = priorComparisonCount > 1;
+
   const rows = useMemo<ParameterComparisonRow[]>(() => {
     const grouped = new Map<string, ParameterComparisonRow>();
     for (const param of data.parameters) {
@@ -122,10 +128,15 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
           <PrepReferenceSubnav active="figures" />
           <div className="figures-header-row">
             <div>
-              <h1>{currentYear} and {priorYear} tax-year figures</h1>
+              <h1>
+                {hasBroadPriorComparison
+                  ? `${currentYear} and ${priorYear} tax-year figures`
+                  : `${currentYear} tax-year figures`}
+              </h1>
               <p className="lead">
-                Compare published thresholds and deductions across tax years. Each figure includes
-                its authority citation and any available verification details.
+                {hasBroadPriorComparison
+                  ? "Compare published thresholds and deductions across tax years. Each figure includes its authority citation and any available verification details."
+                  : `Published thresholds and deductions for Tax Year ${currentYear}, with ${priorYear} comparisons shown where available. Each figure includes its authority citation and verification details.`}
               </p>
               <SourceInfoTooltip variant="compact" />
             </div>

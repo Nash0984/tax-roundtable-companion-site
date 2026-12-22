@@ -279,7 +279,7 @@ VALUES
   ),
   (
     'missing-w-2-or-1099-g',
-    'Missing W-2 or 1099-G: what volunteers can do',
+    'Missing Form W-2 or 1099-R: using Form 4852',
     'tax-law-and-forms',
     2026,
     'draft',

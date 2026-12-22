@@ -9,6 +9,7 @@ import {
   type PartnerAuthDeps,
 } from "../lib/partner-auth";
 import { containsPersonalDetails } from "../lib/privacy";
+import { publicWriteRateLimit } from "../middlewares/rate-limit";
 
 function toIsoDate(value: unknown): string {
   if (!value) return "";
@@ -642,7 +643,7 @@ export function createCalendarRouter(
     }
   });
 
-  router.post("/partner-events", async (req, res) => {
+  router.post("/partner-events", publicWriteRateLimit, async (req, res) => {
     try {
       const pool = resolvePool();
       const access = await resolvePartnerAccess(req, pool, deps.authDeps);
