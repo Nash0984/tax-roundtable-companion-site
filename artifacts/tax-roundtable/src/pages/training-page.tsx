@@ -160,7 +160,7 @@ function RolePath({
     <article className="training-role-path" aria-labelledby={`role-path-${role.id}`}>
       <header className="training-role-path-head">
         <div>
-          <p className="eyebrow">Selected role path</p>
+          <p className="eyebrow">Selected volunteer role</p>
           <h3 id={`role-path-${role.id}`}>{plain(role.title)}</h3>
           <p>{plain(role.duties)}</p>
         </div>
@@ -177,7 +177,7 @@ function RolePath({
         )}
       </div>
       <ResourceList resources={role.resources} className="training-role-resources" />
-      <h4 className="training-subhead">Role and duty requirements</h4>
+      <h4 className="training-subhead">Learning steps for this role</h4>
       {roleSteps.length ? (
         <ol className="training-step-list">
           {roleSteps.map((step, index) => (
@@ -191,7 +191,7 @@ function RolePath({
           ))}
         </ol>
       ) : (
-        <p className="training-no-steps">No role-specific steps are published for this role yet.</p>
+        <p className="training-no-steps">No role-specific learning steps are published yet. Check current IRS guidance and confirm your duties with your site coordinator.</p>
       )}
       <p className="training-coordinator-note">
         <CircleHelp size={17} aria-hidden="true" />
@@ -263,15 +263,16 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
     <SiteShell section="training">
       <div className="training-hero">
         <div className="wrap training-hero-inner">
-          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Learn & Certify" }]} />
+          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Training" }]} />
           <div>
             <p className="eyebrow">
               Tax year {data.activeTaxYear}
               {activeSeason ? ` · ${activeSeason.filingSeasonYear} filing season` : ""}
             </p>
-            <h1>Volunteer learning &amp; certification paths</h1>
+            <h1>Volunteer training</h1>
             <p className="lead">
-              IRS, partner, and tax-software training steps organized by VITA/TCE volunteer duties.
+              Follow role-based learning steps, review certification guidance and find current IRS
+              training resources.
             </p>
           </div>
         </div>
@@ -281,7 +282,7 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
           <section className="training-unavailable" role="status" aria-labelledby="training-unavailable-heading">
             <div className="training-unavailable-mark"><BookOpen size={22} aria-hidden="true" /></div>
             <div>
-              <p className="eyebrow">Training reference unavailable</p>
+              <p className="eyebrow">Training reference</p>
               <h2 id="training-unavailable-heading">This section is being updated.</h2>
               <p>
                 Current role-based learning data has not been published yet. Check the IRS and your
@@ -327,8 +328,8 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
                   <p className="eyebrow">Start here · Every volunteer</p>
                   <h2 id="universal-heading">Universal requirements</h2>
                   <p>
-                    Every volunteer passes the annual Volunteer Standards of Conduct test, signs
-                    Form 13615, and confirms assigned duties with their site coordinator.
+                    Every volunteer must pass the annual Volunteer Standards of Conduct test, sign
+                    Form 13615, and confirm assigned duties with their site coordinator.
                   </p>
                 </div>
                 {universalSteps.length > 0 && (
@@ -358,7 +359,7 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
               <div className="training-section-heading">
                 <div>
                   <p className="eyebrow">Build your learning view</p>
-                  <h2 id="roles-heading">Which duties will you take on?</h2>
+                  <h2 id="roles-heading">Choose your volunteer roles</h2>
                   <p>Select every role that applies to combine their paths below.</p>
                 </div>
                 <span className="training-role-count">{selectedRoles.length} selected</span>
@@ -406,7 +407,7 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
               ) : (
                 <div className="training-empty training-empty-select">
                   <div>
-                    <h3>Select one or more roles above to see duty-specific steps.</h3>
+                    <h3>Select one or more roles above to see their learning steps.</h3>
                   </div>
                 </div>
               )}
@@ -477,7 +478,7 @@ export function TrainingPage() {
   if (isLoading && !data) {
     return (
       <SiteShell section="training">
-        <div className="wrap training-loading" aria-label="Loading training reference">
+        <div className="wrap training-loading" role="status" aria-live="polite" aria-label="Loading training reference">
           <div className="training-skeleton training-skeleton-title" />
           <div className="training-skeleton" />
           <div className="training-skeleton training-skeleton-card" />

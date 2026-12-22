@@ -19,10 +19,10 @@ interface PaletteItem {
   id: string;
   group:
     | "Actions"
-    | "E-file reject codes"
+    | "E-file reject guidance"
     | "Tax figures"
     | "Volunteer guides"
-    | "Pub corrections"
+    | "Publication corrections"
     | "IRS publications";
   title: string;
   subtitle: string;
@@ -71,8 +71,8 @@ export function CommandPalette({
       out.push({
         id: "ask-assistant-live",
         group: "Actions",
-        title: `Ask Tax Law Assistant: "${trimmed}"`,
-        subtitle: "Stream a verified answer with IRS publication citations",
+        title: `Ask the Tax law assistant: "${trimmed}"`,
+        subtitle: "Ask a question and review the references in the response",
         badge: "AI",
         assistantQuestion: trimmed,
       });
@@ -82,30 +82,30 @@ export function CommandPalette({
           id: "jump-figures",
           group: "Actions",
           title: `${data.activeTaxYear} Tax Figures Quick-Reference`,
-          subtitle: "Compare current & prior-year thresholds side by side",
+          subtitle: "Compare available tax-year thresholds and source citations",
           badge: "Desk sheet",
           href: "/figures/",
         },
         {
           id: "jump-assistant",
           group: "Actions",
-          title: "Open Tax Law Assistant",
-          subtitle: "Streaming answers grounded in IRS publications",
+          title: "Open the Tax law assistant",
+          subtitle: "Ask a question and review cited references",
           badge: "AI",
           href: "/assistant/",
         },
         {
           id: "jump-training",
           group: "Actions",
-          title: "Learn & Certify",
+          title: "Training",
           subtitle: "Volunteer learning paths and IRS Link & Learn certification",
           href: "/training/",
         },
         {
           id: "jump-calendar",
           group: "Actions",
-          title: "IRS Dates & Partner Calendar",
-          subtitle: "Key filing deadlines and partner learning sessions",
+          title: "IRS dates and partner events",
+          subtitle: "Federal tax dates and approved partner learning sessions",
           href: "/calendar/",
         },
       );
@@ -126,7 +126,7 @@ export function CommandPalette({
     for (const rc of matchedRejects) {
       out.push({
         id: `reject-${rc.code}`,
-        group: "E-file reject codes",
+        group: "E-file reject guidance",
         title: `${rc.code} — ${rc.title}`,
         subtitle: rc.taxslayerPath || rc.summary.slice(0, 100),
         badge: rc.category,
@@ -194,7 +194,7 @@ export function CommandPalette({
     for (const c of matchedCorrections) {
       out.push({
         id: `errata-${c.id}`,
-        group: "Pub corrections",
+        group: "Publication corrections",
         title: `${c.publication} ${c.page}`,
         subtitle: plain(c.whatToDoInstead).slice(0, 100),
         badge: "Verified fix",
@@ -270,7 +270,7 @@ export function CommandPalette({
   function renderIcon(item: PaletteItem) {
     if (item.assistantQuestion || item.id === "jump-assistant") return <Sparkles size={16} aria-hidden="true" />;
     if (item.group === "Tax figures" || item.id === "jump-figures") return <Calculator size={16} aria-hidden="true" />;
-    if (item.group === "Pub corrections") return <AlertTriangle size={16} aria-hidden="true" />;
+    if (item.group === "Publication corrections") return <AlertTriangle size={16} aria-hidden="true" />;
     if (item.group === "IRS publications") return <FileText size={16} aria-hidden="true" />;
     if (item.id === "jump-training") return <GraduationCap size={16} aria-hidden="true" />;
     if (item.id === "jump-calendar") return <CalendarDays size={16} aria-hidden="true" />;
@@ -307,10 +307,10 @@ export function CommandPalette({
             aria-autocomplete="list"
             className="cmdk-input"
             data-testid="input-command-palette"
-            placeholder="Jump to a guide, reject code, 2026 figure, or ask a question…"
+            placeholder="Find a guide, reject code or figure, or ask a question"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search guides, reject codes, figures, IRS publications, or ask Tax Law Assistant"
+            aria-label="Search guides, reject codes, figures and publications, or ask the Tax law assistant"
           />
           <button
             type="button"
@@ -325,10 +325,10 @@ export function CommandPalette({
         <div className="cmdk-results" id="cmdk-listbox" role="listbox" aria-label="Matching results">
           {hasPrivacyBlock ? (
             <p className="cmdk-empty" role="alert">
-              A taxpayer-ID, email, or phone pattern was flagged. Remove personal details before searching.
+              A taxpayer ID, email or phone pattern was detected. Remove personal details before searching.
             </p>
           ) : items.length === 0 ? (
-            <p className="cmdk-empty">No matching guides, reject codes, figures, or publications.</p>
+            <p className="cmdk-empty">No matching guides, reject codes, figures or publications. Try another search.</p>
           ) : (
             items.map((item, idx) => (
               <button
@@ -356,7 +356,7 @@ export function CommandPalette({
           <span>
             <kbd>↑</kbd> <kbd>↓</kbd> navigate · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close
           </span>
-          <span>Verified IRS &amp; volunteer references</span>
+          <span>Volunteer references and official source links</span>
         </footer>
       </div>
     </div>

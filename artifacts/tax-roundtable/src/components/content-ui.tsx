@@ -21,6 +21,11 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   const [location] = useLocation();
   const { data } = useSiteData();
+  const hideFloatingAssistant =
+    location.startsWith("/sign-in") ||
+    location.startsWith("/sign-up") ||
+    location.startsWith("/admin") ||
+    location.startsWith("/calendar/submit");
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -53,11 +58,11 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
   }, [data?.guides, location, siteTitle]);
 
   const nav = [
-    { label: "Learn & Certify", href: "/training/", id: "training" },
-    { label: "Tax Prep Reference", href: "/guides/", id: "guides" },
-    { label: "Site Operations", href: "/site-ops/", id: "site-ops" },
-    { label: "Calendar", href: "/calendar/", id: "calendar" },
-    { label: "Tax Law Assistant", href: "/assistant/", id: "assistant" },
+    { label: "Training", href: "/training/", id: "training" },
+    { label: "Tax prep reference", href: "/guides/", id: "guides" },
+    { label: "Site operations", href: "/site-ops/", id: "site-ops" },
+    { label: "IRS dates & partner events", href: "/calendar/", id: "calendar" },
+    { label: "Tax law assistant", href: "/assistant/", id: "assistant" },
   ];
 
   return (
@@ -119,7 +124,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
                   type="button"
                   className="nav-cmdk-btn"
                   data-testid="button-open-command-palette"
-                  aria-label="Search site (Command K)"
+                  aria-label="Search reference content (Command K)"
                   onClick={() => {
                     setOpen(false);
                     setCmdkOpen(true);
@@ -144,11 +149,11 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
             {contentAsOf && <SourceInfoTooltip variant="compact" />}
           </div>
           <nav className="footer-links" aria-label="More site pages">
-            <Link href="/figures/">Tax figures desk sheet</Link>
-            <Link href="/reject-codes/">E-file reject codes</Link>
-            <Link href="/files/">Forms &amp; IRS publications</Link>
-            <Link href="/errata/">Pub corrections</Link>
-            <Link href="/calendar/submit/">Submit a partner event</Link>
+            <Link href="/figures/">Tax figures</Link>
+            <Link href="/reject-codes/">E-file reject guidance</Link>
+            <Link href="/files/">Forms, publications &amp; desk aids</Link>
+            <Link href="/errata/">Publication corrections</Link>
+            <Link href="/calendar/submit/">Submit a partner learning event</Link>
             <Link href="/admin/sign-in/">Moderator sign-in</Link>
           </nav>
           {groupsIoUrl && (
@@ -161,7 +166,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
         </div>
       </footer>
       <CommandPalette open={cmdkOpen} onClose={() => setCmdkOpen(false)} />
-      {section !== "assistant" && <FloatingAssistant />}
+      {section !== "assistant" && !hideFloatingAssistant && <FloatingAssistant />}
     </>
   );
 }
@@ -175,11 +180,11 @@ export function PrepReferenceSubnav({
     { id: "guides" as const, label: "Prep guides", href: "/guides/" },
     { id: "figures" as const, label: "Tax figures", href: "/figures/" },
     { id: "rejects" as const, label: "Reject codes", href: "/reject-codes/" },
-    { id: "files" as const, label: "Forms & IRS pubs", href: "/files/" },
-    { id: "errata" as const, label: "Pub corrections", href: "/errata/" },
+    { id: "files" as const, label: "Forms and desk aids", href: "/files/" },
+    { id: "errata" as const, label: "Publication corrections", href: "/errata/" },
   ];
   return (
-    <nav className="subnav-tabs" aria-label="Tax Prep Reference sections">
+    <nav className="subnav-tabs" aria-label="Tax prep reference sections">
       <ul>
         {items.map((item) => (
           <li key={item.id}>
@@ -211,7 +216,7 @@ export function SiteDataGate({
       <SiteShell section={section}>
         <div className="wrap page">
           <div className="card" role="status" aria-live="polite" data-testid="status-site-loading">
-            <p>Loading live reference data…</p>
+            <p>Loading current reference content…</p>
           </div>
         </div>
       </SiteShell>

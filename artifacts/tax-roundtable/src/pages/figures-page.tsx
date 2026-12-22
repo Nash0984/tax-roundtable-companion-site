@@ -115,17 +115,17 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
           <Breadcrumbs
             trail={[
               { label: "Home", href: "/" },
-              { label: "Tax Prep Reference", href: "/guides/" },
+              { label: "Tax prep reference", href: "/guides/" },
               { label: `${currentYear} Figures` },
             ]}
           />
           <PrepReferenceSubnav active="figures" />
           <div className="figures-header-row">
             <div>
-              <h1>{currentYear} &amp; {priorYear} Tax Figures Desk Sheet</h1>
+              <h1>{currentYear} and {priorYear} tax-year figures</h1>
               <p className="lead">
-                Verified IRS thresholds and deductions for free community tax preparation
-                volunteers, with side-by-side year-over-year changes and primary legal citations.
+                Compare published thresholds and deductions across tax years. Each figure includes
+                its authority citation and any available verification details.
               </p>
               <SourceInfoTooltip variant="compact" />
             </div>
@@ -149,19 +149,23 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
               type="search"
               className="input"
               data-testid="input-figures-filter"
-              placeholder="Filter figures, forms, or Rev. Proc. citations…"
+              placeholder="Filter by figure, form or authority citation"
               aria-label="Filter tax figures"
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
             />
           </div>
           <p className="figures-count" role="status">
-            Showing {rows.length} verified {rows.length === 1 ? "figure" : "figures"}
+            {rows.length} {rows.length === 1 ? "figure" : "figures"} shown
           </p>
         </div>
 
         {rows.length === 0 ? (
-          <p className="hint">No tax figures matched "{filter}".</p>
+          <div className="empty-panel" role="status">
+            <h2>No figures match “{filter}”</h2>
+            <p>Try a shorter term or clear the search to review all available figures.</p>
+            <button type="button" className="btn btn-outline" onClick={() => setFilter("")}>Clear search</button>
+          </div>
         ) : (
           <div className="figures-table-wrap">
             <table className="figures-table">
@@ -259,7 +263,7 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
                                 true,
                               )
                             }
-                            title="Ask Tax Law Assistant about this figure"
+                            title="Ask the Tax law assistant about this figure"
                           >
                             <Sparkles size={14} aria-hidden="true" />
                             <span>Ask</span>

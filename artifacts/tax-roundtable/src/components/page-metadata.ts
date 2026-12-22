@@ -18,57 +18,57 @@ export const DEFAULT_SITE_TITLE = "Free Tax Prep Roundtable";
 
 const pages: Record<string, PageMetadata> = {
   "/": {
-    title: "Home",
+    title: "Volunteer reference and learning",
     description:
       "Independent learning and reference resources for VITA and TCE volunteers. The Roundtable supports volunteers; it does not prepare taxpayer returns.",
     noIndex: false,
   },
   "/guides": {
-    title: "Tax Prep Reference",
+    title: "Tax prep reference",
     description:
       "Return-preparation guides, tax-law rules, e-file troubleshooting, and IRS sources for VITA and TCE volunteers.",
     noIndex: false,
   },
   "/site-ops": {
-    title: "Site Operations",
+    title: "Site operations",
     description:
       "Quality Site Requirements (QSR), SPEC grants, intake procedures, virtual site models, and coordinator references for VITA and TCE programs.",
     noIndex: false,
   },
   "/errata": {
-    title: "Pub corrections | Tax Prep Reference",
+    title: "Publication corrections | Tax prep reference",
     description:
       "Verified corrections to IRS volunteer publications, with source citations and tax-year context for VITA/TCE volunteers.",
     noIndex: false,
   },
   "/files": {
-    title: "Forms & IRS pubs | Tax Prep Reference",
+    title: "Forms and desk aids | Tax prep reference",
     description:
       "Official IRS forms, publications, and desk aids linked directly to their primary sources.",
     noIndex: false,
   },
   "/figures": {
-    title: "Tax figures desk sheet | Tax Prep Reference",
+    title: "Tax-year figures | Tax prep reference",
     description:
-      "Side-by-side 2026 and 2025 federal tax thresholds, deductions, and IRS authority citations for VITA and TCE volunteers.",
+      "Compare published tax-year figures and review their source citations for VITA and TCE volunteer work.",
     noIndex: false,
   },
   "/reject-codes": {
-    title: "E-file reject code lookup | Tax Prep Reference",
+    title: "E-file reject guidance | Tax prep reference",
     description:
       "Step-by-step fixes, TaxSlayer navigation paths, and IRS references for the most common VITA and TCE e-file reject codes.",
     noIndex: false,
   },
   "/training": {
-    title: "Learn & Certify",
+    title: "Volunteer training",
     description:
       "Role-based VITA and TCE volunteer learning paths, universal requirements, and official IRS certification links.",
     noIndex: false,
   },
   "/assistant": {
-    title: "Tax Law Assistant",
+    title: "Tax law assistant",
     description:
-      "Streaming grounded tax-law assistant backed by VITA/TCE volunteer references and official IRS publications. Do not enter taxpayer details.",
+      "Ask a tax-preparation question and review the cited volunteer references and official IRS sources. Do not enter taxpayer details.",
     noIndex: true,
   },
   "/calendar": {
@@ -94,22 +94,22 @@ const pages: Record<string, PageMetadata> = {
     noIndex: true,
   },
   "/admin/sign-in": {
-    title: "Moderator sign-in information",
+    title: "Moderator sign-in",
     description: "Information for verified partner moderators and administrators.",
     noIndex: true,
   },
   "/sign-in": {
-    title: "Partner sign-in",
+    title: "Sign in to your partner account",
     description: "Sign in to submit partner events or access moderator tools.",
     noIndex: true,
   },
   "/sign-up": {
-    title: "Partner account setup",
+    title: "Create a partner account",
     description: "Set up a partner account to submit learning events for review.",
     noIndex: true,
   },
   "/search": {
-    title: "Search volunteer resources",
+    title: "Search volunteer references",
     description: "Search published VITA/TCE volunteer guides and reference materials.",
     noIndex: true,
   },
@@ -150,7 +150,7 @@ export function resolvePageMetadata(
   if (!page) {
     return {
       title: "Volunteer reference",
-      description: "Independent learning and reference resources for VITA/TCE volunteers.",
+      description: "Independent, source-backed learning and reference resources for VITA/TCE volunteers.",
       noIndex: false,
     };
   }

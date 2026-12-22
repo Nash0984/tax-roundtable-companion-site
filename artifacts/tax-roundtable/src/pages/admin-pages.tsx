@@ -658,7 +658,7 @@ function IrsCalendarMilestoneManager() {
                   </span>
                 </div>
                 <p className="small muted">
-                  Tax year {milestone.taxYear} · {milestone.dateDisplay || formatDate(milestone.milestoneDate) || "Date to be announced"} · {milestone.category.replaceAll("_", " ")}
+                  Tax year {milestone.taxYear} · {milestone.dateDisplay || formatDate(milestone.milestoneDate) || "Date unavailable"} · {milestone.category.replaceAll("_", " ")}
                 </p>
                 <p className="small">
                   <a href={milestone.sourceUrl} target="_blank" rel="noreferrer" data-testid={`link-irs-milestone-source-${milestone.id}`}>
@@ -901,7 +901,7 @@ function RejectCodeManager() {
   return (
     <section className="card panel stack-gap" id="desk-reject-codes">
       <div className="head-row">
-        <h2>E-File reject codes</h2>
+        <h2>E-file reject codes</h2>
         <Link href="/reject-codes/">View public lookup</Link>
       </div>
       <p className="muted">
@@ -1533,6 +1533,23 @@ export function AdminPage() {
     );
   }
 
+  if (access.error) {
+    const accessError = formatApiError(access.error, "moderator");
+    return (
+      <SiteShell>
+        <div className="wrap page">
+          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Moderator desk" }]} />
+          <div className="alert alert-warn" role="alert">
+            <strong>Moderator access could not be checked.</strong> {accessError.message}
+          </div>
+          <button type="button" className="btn btn-outline" onClick={() => void access.refetch()}>
+            Check access again
+          </button>
+        </div>
+      </SiteShell>
+    );
+  }
+
   if (!canModerate) {
     return (
       <SiteShell>
@@ -1542,13 +1559,13 @@ export function AdminPage() {
             <Badge tone="b-amber">Moderator sign-in required</Badge>
           </div>
           <div className="alert alert-info" role="status" data-testid="status-admin-auth-required">
-            <strong>Moderator access is required.</strong>{" "}
+            <strong>Verified moderator access is required.</strong>{" "}
             {access.data?.message ||
               "Sign in with a verified partner moderator account to view unpublished drafts, correction queues, and site settings."}
           </div>
           <p className="stack-gap">
-            <Link className="btn" href="/admin/events/">
-              Sign in for moderator access
+            <Link className="btn" href="/sign-in">
+              Sign in
             </Link>
           </p>
         </div>
@@ -1622,7 +1639,7 @@ export function AdminPage() {
             </li>
             <li>
               <a href="#desk-corrections">
-                {reportedCount} reported and {sourceCheckedCount} source-checked Pub corrections
+                {reportedCount} reported and {sourceCheckedCount} source-checked publication corrections
               </a>
             </li>
             <li>
@@ -1644,10 +1661,10 @@ export function AdminPage() {
         />
         <div className="grid grid-2">
           <section className="card panel" id="desk-corrections">
-            <h2>Check Pub corrections</h2>
+            <h2>Publication corrections</h2>
             <p className="muted">
-              Includes member-submitted reports waiting for source review. Status changes will be
-              enabled once moderator sign-in is configured.
+              Member-submitted reports awaiting source review. This desk displays their status; it
+              does not provide correction-review actions.
             </p>
             <ul className="alist">
               {data.corrections.map((item) => (
@@ -1665,6 +1682,7 @@ export function AdminPage() {
                 </li>
               ))}
             </ul>
+            {data.corrections.length === 0 && <p className="muted">There are no correction reports or published corrections to review.</p>}
           </section>
           <section className="card panel" id="desk-drafts">
             <h2>Draft guides</h2>
@@ -1689,7 +1707,7 @@ export function AdminPage() {
                 })}
               </ul>
             ) : (
-              <p>No draft guides are currently stored.</p>
+              <p>No draft guides are stored.</p>
             )}
           </section>
         </div>
@@ -1705,6 +1723,7 @@ export function AdminPage() {
                   : "No review date set"}
             </p>
           ))}
+          {data.publishedGuides.length === 0 && <p className="muted">No published guides are available for review.</p>}
         </section>
         <section className="card panel stack-gap">
           <h2>Reader feedback</h2>
@@ -1714,6 +1733,7 @@ export function AdminPage() {
                 <strong>{guide.title}</strong>: {guide.helpful.yes} yes / {guide.helpful.no} no
               </p>
             ))}
+            {data.publishedGuides.length === 0 && <p className="muted">Reader feedback will appear here when published guides receive responses.</p>}
           </div>
         </section>
         <section className="card panel stack-gap" id="desk-topic-signals">
@@ -1740,7 +1760,7 @@ export function AdminPage() {
               ))}
             </ul>
           ) : (
-            <p className="muted">No topic signals mined yet.</p>
+            <p className="muted">No topic signals are available.</p>
           )}
         </section>
         <section className="card panel stack-gap" id="desk-guide-suggestions">
@@ -1770,7 +1790,7 @@ export function AdminPage() {
               ))}
             </ul>
           ) : (
-            <p className="muted">No open guide suggestions yet.</p>
+            <p className="muted">No guide suggestions are available.</p>
           )}
         </section>
         <section className="card panel stack-gap">
@@ -1782,6 +1802,7 @@ export function AdminPage() {
                 {sync.lastStatus}
               </li>
             ))}
+            {data.syncState.length === 0 && <li>No reference-source sync records are available.</li>}
           </ul>
         </section>
         <p className="stack-gap">
@@ -1802,14 +1823,13 @@ export function SignInPage() {
           <h1>Moderator sign-in</h1>
           <p className="lead">
             Sign in with the email address subscribed to the Free Tax Prep Roundtable Groups.io
-            group. The system checks your group membership and moderator role before allowing event
-            review.
+            group. Access is checked against your group membership and moderator role.
           </p>
         </div>
         <section className="signin-info-card">
           <div className="signin-info-mark" aria-hidden="true">FT</div>
           <div>
-            <h2>Verify your Groups.io moderator role</h2>
+            <h2>Access for verified moderators</h2>
             <p>
             Once signed in, verified Groups.io moderators and owners can update IRS calendar
               milestones and approve or reject partner event submissions from the moderator desk.

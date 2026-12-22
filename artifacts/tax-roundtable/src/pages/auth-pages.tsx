@@ -31,7 +31,7 @@ function VerificationStep({
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(
-    `We sent a 6-digit verification code to ${email}. Enter it below to verify your partner email.`,
+    `We sent a 6-digit verification code to ${email}. Enter it below to verify this email address.`,
   );
 
   async function handleVerify(event: FormEvent<HTMLFormElement>) {
@@ -80,7 +80,7 @@ function VerificationStep({
         const body = await response.json().catch(() => null);
         setError(readErrorMessage(body, "Could not resend the verification code right now."));
       } else {
-        setNotice(`Sent a fresh verification code to ${email}.`);
+        setNotice(`A new verification code was sent to ${email}.`);
       }
     } catch (err) {
       setError(readErrorMessage(err, "Could not resend the verification code right now."));
@@ -94,7 +94,7 @@ function VerificationStep({
       <div>
         <h1 className="text-[#162E51] font-serif text-2xl font-semibold m-0">Verify your email</h1>
         <p className="text-[#565C65] text-sm mt-1">
-          Groups.io partner and moderator access requires a verified email address.
+          Verify the email address associated with your partner account to continue.
         </p>
       </div>
       {notice && (
@@ -208,10 +208,10 @@ export function NeonSignInPage() {
             <div className="bg-white border border-[#CFD0CA] rounded-xl p-6 w-[440px] max-w-full shadow-sm space-y-4">
               <div>
                 <h1 className="text-[#162E51] font-serif text-2xl font-semibold m-0">
-                  Partner &amp; moderator sign-in
+                  Sign in to your partner account
                 </h1>
                 <p className="text-[#565C65] text-sm mt-1">
-                  Use the email address subscribed to the Roundtable Groups.io group.
+                  Sign in with the email address associated with your partner account. Moderator access is checked separately.
                 </p>
               </div>
               {error && (
@@ -261,9 +261,9 @@ export function NeonSignInPage() {
                 </button>
               </form>
               <p className="text-sm text-[#565C65] pt-3 border-t border-[#E4E4DF] m-0">
-                New here?{" "}
+                Need a partner account?{" "}
                 <Link href="/sign-up" className="text-[#005EA2] font-semibold">
-                  Create a partner account
+                  Create an account
                 </Link>
               </p>
             </div>
@@ -344,10 +344,10 @@ export function NeonSignUpPage() {
             <div className="bg-white border border-[#CFD0CA] rounded-xl p-6 w-[440px] max-w-full shadow-sm space-y-4">
               <div>
                 <h1 className="text-[#162E51] font-serif text-2xl font-semibold m-0">
-                  Create your partner account
+                  Create a partner account
                 </h1>
                 <p className="text-[#565C65] text-sm mt-1">
-                  Verify your Groups.io email to submit or moderate partner events.
+                  Create an account with the email address associated with your partner organization. Access to partner tools is verified separately.
                 </p>
               </div>
               {error && (
@@ -369,7 +369,7 @@ export function NeonSignUpPage() {
               </div>
               <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
                 <div className="field">
-                  <label className="label" htmlFor="signup-name">Your name</label>
+                  <label className="label" htmlFor="signup-name">Name</label>
                   <input
                     id="signup-name"
                     className="input"
@@ -381,7 +381,7 @@ export function NeonSignUpPage() {
                   />
                 </div>
                 <div className="field">
-                  <label className="label" htmlFor="signup-email">Partner email address</label>
+                  <label className="label" htmlFor="signup-email">Email address</label>
                   <input
                     id="signup-email"
                     className="input"

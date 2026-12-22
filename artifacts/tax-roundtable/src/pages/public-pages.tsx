@@ -57,7 +57,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
 };
 
 function SearchForm({
-  label = "Search the site",
+  label = "Search volunteer references",
   defaultValue = "",
   large = false,
 }: {
@@ -92,8 +92,13 @@ function SearchForm({
             className={`input${large ? " input-lg" : ""}`}
             type="search"
             value={value}
-            onChange={(event) => setValue(event.target.value)}
-            placeholder="Try a form number, topic or Pub page"
+            onChange={(event) => {
+              setValue(event.target.value);
+              if (error) setError("");
+            }}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${id}-error` : undefined}
+            placeholder="Form, topic or Pub page"
             maxLength={120}
           />
         </div>
@@ -102,7 +107,7 @@ function SearchForm({
         </button>
       </div>
       {error && (
-        <p data-testid="status-search-error" role="alert" className="hint">
+        <p id={`${id}-error`} data-testid="status-search-error" role="alert" className="hint">
           {error}
         </p>
       )}
@@ -136,25 +141,24 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
                 {activeSeason ? ` · ${activeSeason.filingSeasonYear} filing season` : ""}
               </Badge>
             </p>
-            <h1>A field reference for free community tax preparation</h1>
+            <h1>A practical reference for community tax sites</h1>
             <p className="lead">
-              Free tax preparation programs — including VITA, TCE, and partner virtual or drop-off
-              sites — help families file accurately at no cost. This independent Roundtable supports
-              IRS-certified volunteers and site coordinators with practical guides and primary IRS
-              sources; it does not prepare taxpayer returns or schedule site visits.
+              This independent peer resource helps VITA/TCE volunteers and site coordinators find
+              practical guidance backed by primary sources. It is not an IRS service: it does not
+              prepare returns or schedule site visits.
             </p>
             <div className="home-learning-callout">
               <div className="home-learning-copy">
                 <p className="home-learning-title">New or returning volunteer?</p>
                 <p className="home-learning-desc">
-                  Role-based learning paths, VSC requirements, and IRS certification links.
+                  Follow learning steps for your volunteer role and find official IRS training links.
                 </p>
                 <Link
                   data-testid="link-home-learn-certify"
                   className="home-learning-link"
                   href="/training/"
                 >
-                  Open Learn &amp; Certify <ChevronRight size={16} aria-hidden="true" />
+                  View training <ChevronRight size={16} aria-hidden="true" />
                 </Link>
               </div>
             </div>
@@ -193,13 +197,13 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
         <section className="wrap home-hot-topics" aria-labelledby="hot-topics-heading">
           <div className="head-row">
             <div>
-              <h2 id="hot-topics-heading">Hot topics from the volunteer community</h2>
+              <h2 id="hot-topics-heading">Topics volunteers are discussing</h2>
               <p className="hint">
-                Anonymized topic trends from the Tax Roundtable listserv (counts &amp; IRS references
-                only — no member names or message text).
+                Topic trends, thread counts, and reference links are shown. Member names and listserv
+                messages are not shown.
               </p>
             </div>
-            <Link href="/reject-codes/">Open E-File Reject Lookup</Link>
+            <Link href="/reject-codes/">Find e-file reject guidance</Link>
           </div>
           <div className="hot-topics-grid">
             {data.hotTopics.slice(0, 4).map((topic) => (
@@ -228,7 +232,7 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
                         : `/guides/?topic=${encodeURIComponent(topic.topicAreaId)}`
                     }
                   >
-                    View guides &rarr;
+                    Browse references
                   </Link>
                 </div>
               </div>
@@ -267,12 +271,12 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
       <section className="wrap quick-reference-strip" aria-label="Calendar and free tax preparation">
         <div className="quick-ref-copy">
           <div>
-            <h2>Tax-season calendar</h2>
-            <p>Federal IRS filing dates and approved partner learning events.</p>
+            <h2>IRS dates and partner events</h2>
+            <p>Review federal tax dates and approved partner learning events. No local appointments or shifts.</p>
           </div>
         </div>
         <div className="quick-ref-links">
-          <Link className="btn btn-outline" href="/calendar/">Open calendar <ChevronRight size={17} aria-hidden="true" /></Link>
+          <Link className="btn btn-outline" href="/calendar/">View dates and events <ChevronRight size={17} aria-hidden="true" /></Link>
           {locatorHref && <External href={locatorHref}>{locatorLink?.title || "IRS VITA/TCE site locator"}</External>}
         </div>
       </section>
@@ -301,8 +305,8 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
       </section>
       <section className="wrap section">
         <div className="head-row">
-          <h2>Newest reference guides</h2>
-          <Link href="/guides/">Open Tax Prep Reference</Link>
+          <h2>Recently reviewed guides</h2>
+          <Link href="/guides/">Browse all guides</Link>
         </div>
         <ul className="glist glist-2">
           {newest.map((guide) => (
@@ -314,8 +318,8 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
         <div className="split">
           <section className="card">
             <div className="head-row">
-              <h2>Latest Pub corrections</h2>
-              <Link href="/errata/">See all Pub corrections</Link>
+              <h2>Publication corrections</h2>
+              <Link href="/errata/">Browse verified corrections</Link>
             </div>
             <ul className="ulist">
               {data.corrections.map((item) => (
@@ -332,11 +336,11 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
           <section className="card howto">
             <h2>Where the answers come from</h2>
             <ul>
-              <li>Each published guide is written from IRS sources and links to them.</li>
-              <li>Tax Law Assistant answers are checked against cited IRS sources before finalizing.</li>
-              <li>Nothing from Groups.io is posted: no messages and no names.</li>
+              <li>Published guides link to the IRS sources used to prepare them.</li>
+              <li>Assistant answers are checked against the sources they cite.</li>
+              <li>Listserv messages and member names are not published here.</li>
               <li>
-                Correction entries are checked against cited IRS sources before being marked
+                Correction entries are checked against cited IRS sources before they are marked
                 Verified.
               </li>
             </ul>
@@ -344,7 +348,7 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
         </div>
         <p className="ask">
           <MessageCircle size={20} aria-hidden="true" /> Can&apos;t find your answer?{" "}
-          <Link href="/assistant/">Ask the Tax Law Assistant</Link>
+          <Link href="/assistant/">Ask the Tax law assistant</Link>
           {groupsIoUrl && (
             <>
               {" "}or <External href={groupsIoUrl}>{groupsIoLabel}</External>
@@ -415,13 +419,13 @@ function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
     <SiteShell section="guides">
       <section className="section-intro">
         <div className="wrap">
-          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Tax Prep Reference" }]} />
+          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Tax prep reference" }]} />
           <p className="eyebrow">Return preparation &amp; IRS sources</p>
-          <h1>Tax Prep Reference</h1>
+          <h1>Tax prep reference</h1>
           <p className="lead">
             Return-preparation guides, e-file reject fixes, IRS forms, and publication corrections
             for answering questions at the desk. Looking for Quality Site Requirements (QSR),
-            grants, or site setup? Visit <Link href="/site-ops/">Site Operations</Link>.
+            grants, or site setup? Visit <Link href="/site-ops/">Site operations</Link>.
           </p>
           <PrepReferenceSubnav active="guides" />
         </div>
@@ -503,7 +507,7 @@ function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
                 </li>
               ))}
             </ul>
-            <p className="hint">Results update as you change a filter.</p>
+            <p className="hint">Results update when you change a filter.</p>
             <button className="linkbtn" type="button" onClick={clear}>
               Clear filters
             </button>
@@ -532,8 +536,8 @@ function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
             })}
             {shown.length === 0 && (
               <div className="card no-results-box">
-                <h2>No guides match yet</h2>
-                <p>Try another tax year, topic or form.</p>
+                <h2>No guides match these filters</h2>
+                <p>Change a filter or clear them to see all available guides.</p>
                 <button
                   data-testid="button-clear-guide-filters-empty"
                   className="btn btn-outline"
@@ -604,7 +608,7 @@ function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
         <Breadcrumbs
           trail={[
             { label: "Home", href: "/" },
-            { label: "How-to guides", href: "/guides/" },
+            { label: "Tax prep guides", href: "/guides/" },
             {
               label: topicNameFromList(data.topics, currentGuide.topicArea),
               href: `/guides/?topic=${currentGuide.topicArea}&year=all`,
@@ -649,18 +653,22 @@ function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
             <button
               data-testid="button-helpful-yes"
               className="btn btn-outline"
+              type="button"
               disabled={submitting}
+              aria-busy={submitting}
               onClick={() => void recordHelpful(true)}
             >
-              Yes ({displayCounts.yes})
+              {submitting ? "Saving…" : `Yes (${displayCounts.yes})`}
             </button>
             <button
               data-testid="button-helpful-no"
               className="btn btn-outline"
+              type="button"
               disabled={submitting}
+              aria-busy={submitting}
               onClick={() => void recordHelpful(false)}
             >
-              No ({displayCounts.no})
+              {submitting ? "Saving…" : `No (${displayCounts.no})`}
             </button>
           </div>
           {feedbackStatus?.kind === "error" ? (
@@ -928,9 +936,9 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
         <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Search" }]} />
         {!q ? (
           <>
-            <h1>Search the site</h1>
+            <h1>Search volunteer references</h1>
             <div className="card">
-              <SearchForm key="empty" label="Search" />
+              <SearchForm key="empty" label="Search guides, figures, forms and more" />
             </div>
           </>
         ) : hits ? (
@@ -941,7 +949,7 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
             </div>
             {rejectCodes.length > 0 && (
               <section>
-                <h2>E-File Reject Codes</h2>
+                <h2>E-file reject guidance</h2>
                 <div className="card">
                   <ul className="ulist">
                     {rejectCodes.map((rc) => (
@@ -963,7 +971,7 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
             )}
             {parameters.length > 0 && (
               <section>
-                <h2>Tax year numbers &amp; thresholds</h2>
+                <h2>Tax-year figures and thresholds</h2>
                 <div className="card">
                   <ul className="ulist">
                     {parameters.map((param) => (
@@ -988,7 +996,7 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
             )}
             {guides.length > 0 && (
               <section>
-                <h2>How-to guides</h2>
+                <h2>Tax prep guides</h2>
                 <ul className="glist">
                   {guides.map((guide) => (
                     <GuideCard key={guide.slug} guide={guide} />
@@ -998,7 +1006,7 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
             )}
             {corrections.length > 0 && (
               <section>
-                <h2>Pub corrections</h2>
+                <h2>Publication corrections</h2>
                 <div className="card">
                   <ul className="ulist">
                     {corrections.map((item) => (
@@ -1018,7 +1026,7 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
             )}
             {files.length > 0 && (
               <section>
-                <h2>Forms &amp; desk aids</h2>
+                <h2>Forms and desk aids</h2>
                 <ul className="flist">
                   {files.map((file) => {
                     const externalUrl = safeHttpsHref(file.externalUrl || "");
@@ -1040,7 +1048,7 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
             )}
             {links.length > 0 && (
               <section>
-                <h2>Start here &amp; external links</h2>
+                <h2>Related reference links</h2>
                 <ul className="flist">
                   {links.map((link) => (
                     <li className="fitem" key={link.id}>
@@ -1066,15 +1074,15 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
               Nothing found for ‘{q}’ in {yearLabel}.
             </h1>
             <p className="lead">
-              Try a form number, a Pub page such as C-3, or a reject code such as IND-181-01 — or
-              ask the Tax Law Assistant to search all official IRS publications.
+              Try a form number, publication page, or reject code. You can also ask the Tax law
+              assistant a source-grounded question.
             </p>
             <div className="row-actions">
               <Link className="btn" href="/assistant/">
-                Ask Tax Law Assistant
+                Ask Tax law assistant
               </Link>
               <Link className="btn btn-outline" href="/errata/">
-                Check Pub corrections
+                Browse publication corrections
               </Link>
             </div>
             <div className="card stack-gap">
@@ -1175,15 +1183,15 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
           <Breadcrumbs
             trail={[
               { label: "Home", href: "/" },
-              { label: "Tax Prep Reference", href: "/guides/" },
-              { label: "Pub corrections" },
+              { label: "Tax prep reference", href: "/guides/" },
+              { label: "Publication corrections" },
             ]}
           />
-          <p className="eyebrow">Tax Prep Reference</p>
-          <h1>Pub corrections</h1>
+          <p className="eyebrow">Tax prep reference</p>
+          <h1>Publication corrections</h1>
           <p className="lead">
-            Check whether a page in an IRS volunteer publication, such as Pub 4012, has a verified
-            correction before relying on it during return preparation or review.
+            Check verified corrections to IRS volunteer publications before using a page during
+            return preparation or review.
           </p>
           <PrepReferenceSubnav active="errata" />
         </div>
@@ -1192,23 +1200,23 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
         {verifiedCount === 0 && (
           <CollapsibleNotice
             tone="warn"
-            title="Source-checked entries only"
-            summary="Awaiting final moderator verification"
+            title="No corrections are verified yet"
+            summary="Entries remain unpublished until moderator verification"
           >
             <p>
-              Current entries are checked against cited IRS sources and are awaiting final moderator
-              verification.
+              Listed entries are checked against cited IRS sources. They remain unverified until a
+              moderator completes the review.
             </p>
           </CollapsibleNotice>
         )}
         <p>
           <a className="btn btn-outline" href="#report-correction">
-            Report a Pub error
+            Report a publication issue
           </a>
         </p>
         <div className="tbl-wrap">
           <table className="tbl stack">
-            <caption>Publication corrections being checked against current IRS sources.</caption>
+            <caption>Published corrections to IRS volunteer publications, with source and review status.</caption>
             <thead>
               <tr>
                 {[
@@ -1275,11 +1283,16 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
                   </td>
                 </tr>
               ))}
+              {corrections.length === 0 && (
+                <tr>
+                  <td colSpan={7}>No published corrections are listed. You can report an issue for review below.</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
         <section className="formbox" id="report-correction">
-          <h2>Report a correction</h2>
+          <h2>Report a publication issue</h2>
           <CollapsibleNotice
             tone="info"
             title="Review & privacy details"
@@ -1308,7 +1321,7 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
             <div className="grid grid-2">
               <div className="field">
                 <label className="label" htmlFor="report-publication">
-                  Which Pub?
+                  Publication
                 </label>
                 <input
                   data-testid="input-report-publication"
@@ -1336,7 +1349,7 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
             </div>
             <div className="field">
               <label className="label" htmlFor="report-what">
-                What does the Pub get wrong?
+                What needs review?
               </label>
               <textarea
                 data-testid="input-report-details"
@@ -1354,7 +1367,7 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
             </div>
             <div className="field">
               <label className="label" htmlFor="report-source">
-                IRS source (optional, https://)
+                IRS source URL (optional)
               </label>
               <input
                 data-testid="input-report-source"
@@ -1403,16 +1416,16 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
           <Breadcrumbs
             trail={[
               { label: "Home", href: "/" },
-              { label: "Tax Prep Reference", href: "/guides/" },
-              { label: "Forms & IRS pubs" },
+              { label: "Tax prep reference", href: "/guides/" },
+              { label: "Forms and desk aids" },
             ]}
           />
-          <p className="eyebrow">Tax Prep Reference</p>
-          <h1>Forms &amp; IRS pubs</h1>
+          <p className="eyebrow">Tax prep reference</p>
+          <h1>Forms and desk aids</h1>
           <p className="lead">
             Official IRS forms, publications, and return-prep desk aids linked directly to their
             primary sources. Looking for grant and coordinator links? Visit{" "}
-            <Link href="/site-ops/">Site Operations</Link>.
+            <Link href="/site-ops/">Site operations</Link>.
           </p>
           <PrepReferenceSubnav active="files" />
         </div>
@@ -1430,7 +1443,7 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
         </CollapsibleNotice>
         {tools.length > 0 && (
           <section className="card files-top">
-            <h2>Official IRS tools</h2>
+            <h2>Tax preparation tools</h2>
             <ul className="flist">
               {tools.map((item) => (
                 <li className="fitem" key={item.id}>
@@ -1503,7 +1516,8 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
             </ul>
           ) : (
             <div className="card no-results-box" data-testid="status-files-empty">
-              <p>No eligible records are included.</p>
+              <h3>No resources match this filter</h3>
+              <p>Choose another resource type or select “All” to review the available desk aids.</p>
             </div>
           )}
         </section>
@@ -1535,9 +1549,9 @@ function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
     <SiteShell section="site-ops">
       <section className="section-intro">
         <div className="wrap">
-          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Site Operations" }]} />
+          <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Site operations" }]} />
           <p className="eyebrow">Coordinators, QSR &amp; program operations</p>
-          <h1>Site Operations</h1>
+          <h1>Site operations</h1>
           <p className="lead">
             Quality Site Requirements (QSR), SPEC (Stakeholder Partnerships, Education and
             Communication) grants, intake procedures, virtual site models, and coordinator
@@ -1548,7 +1562,7 @@ function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
       <div className="wrap page section-body">
         <div className="grid grid-2 files-top">
           <section className="card">
-            <h2>Coordinator &amp; program links</h2>
+            <h2>Coordinator and program links</h2>
             {uniqueCoordinatorLinks.length > 0 ? (
               <ul className="plain">
                 {uniqueCoordinatorLinks.map((item) => (
@@ -1563,28 +1577,27 @@ function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
                 ))}
               </ul>
             ) : (
-              <p className="muted">No coordinator links are listed yet.</p>
+              <p className="muted">No coordinator or program links are currently listed.</p>
             )}
           </section>
           <section className="card">
             <h2>Related volunteer areas</h2>
             <ul className="plain">
               <li>
-                <Link href="/training/">Learn &amp; Certify — Site Coordinator path</Link>
+                <Link href="/training/">Training — site coordinator path</Link>
                 <p className="small muted" style={{ marginTop: 4, marginBottom: 0 }}>
-                  Review Site Coordinator Training requirements, universal standards, and IRS
+                  Review the coordinator learning path, shared volunteer requirements, and IRS
                   certification links.
                 </p>
               </li>
               <li>
-                <Link href="/calendar/">Tax-season calendar &amp; partner events</Link>
+                <Link href="/calendar/">IRS dates and partner events</Link>
                 <p className="small muted" style={{ marginTop: 4, marginBottom: 0 }}>
-                  Check federal filing dates or submit an upcoming partner learning event for
-                  moderator review.
+                  Check federal tax dates or submit a partner learning event for moderator review.
                 </p>
               </li>
               <li>
-                <Link href="/guides/">Tax Prep Reference</Link>
+                <Link href="/guides/">Tax prep reference</Link>
                 <p className="small muted" style={{ marginTop: 4, marginBottom: 0 }}>
                   Switch to return-preparation guides, IRS forms, and publication corrections.
                 </p>
@@ -1626,15 +1639,15 @@ export function NotFoundPage() {
   return (
     <SiteShell>
       <div className="wrap page">
-        <p className="badge b-gray">404 · Not found</p>
+        <p className="badge b-gray">404 · Page not found</p>
         <h1>We could not find that page</h1>
-        <p className="lead">The address may be incorrect, or that resource is not published.</p>
+        <p className="lead">Check the address, or return to a published volunteer reference.</p>
         <div className="btn-row">
           <Link className="btn" href="/">
             Go to the home page
           </Link>
           <Link className="btn btn-outline" href="/guides/">
-            Browse guides
+            Browse tax prep guides
           </Link>
         </div>
       </div>

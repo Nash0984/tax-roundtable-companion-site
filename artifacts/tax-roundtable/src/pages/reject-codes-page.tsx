@@ -70,15 +70,15 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
           <Breadcrumbs
             trail={[
               { label: "Home", href: "/" },
-              { label: "Tax Prep Reference", href: "/guides/" },
-              { label: "E-File Reject Codes" },
+              { label: "Tax prep reference", href: "/guides/" },
+              { label: "E-file reject guidance" },
             ]}
           />
           <PrepReferenceSubnav active="rejects" />
-          <h1>E-File Reject Code Lookup</h1>
+          <h1>E-file reject guidance</h1>
           <p className="lead">
-            Step-by-step fixes for the IRS MeF and TaxSlayer e-file rejects free tax prep sites run
-            into most often, with primary IRS references and exact navigation paths.
+            Find a reject code, review suggested steps and TaxSlayer navigation, and open the cited
+            IRS reference. Confirm the return details with your site process.
           </p>
           <SourceInfoTooltip variant="compact" />
         </div>
@@ -92,14 +92,14 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
               type="search"
               className="input"
               data-testid="input-reject-filter"
-              placeholder="Search code (e.g. IND-031-04, F8962-070, IP PIN, 1095-A)…"
+              placeholder="Search by code, topic or related form"
               aria-label="Search e-file reject codes"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
           <p className="figures-count" role="status">
-            Showing {filtered.length} of {codes.length} reject codes
+            {filtered.length} of {codes.length} {codes.length === 1 ? "reject code" : "reject codes"}
           </p>
         </div>
 
@@ -126,10 +126,11 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
         )}
 
         {filtered.length === 0 ? (
-          <p className="hint">
-            No reject codes matched "{query}". Try searching by prefix (like IND- or R0000-) or ask
-            the Tax Law Assistant.
-          </p>
+          <div className="empty-panel" role="status">
+            <h2>{codes.length ? "No reject codes match this search" : "No reject guidance is available"}</h2>
+            <p>{codes.length ? "Try a code, category or form, or clear the filters." : "Check back later or use the cited IRS references in your site materials."}</p>
+            {codes.length > 0 && <button type="button" className="btn btn-outline" onClick={() => { setQuery(""); setSelectedCategory("all"); }}>Clear search and category</button>}
+          </div>
         ) : (
           <div className="reject-grid">
             {filtered.map((item) => {
