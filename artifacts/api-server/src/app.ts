@@ -102,6 +102,18 @@ async function currentSiteTitle(): Promise<string> {
   return title;
 }
 
+function toBareHost(value: string): string {
+  let host = value.trim().toLowerCase();
+  for (const scheme of ["https://", "http://"]) {
+    if (host.startsWith(scheme)) {
+      host = host.slice(scheme.length);
+      break;
+    }
+  }
+  const slash = host.indexOf("/");
+  return slash === -1 ? host : host.slice(0, slash);
+}
+
 export function isAllowedCorsOrigin(origin: string | undefined): boolean {
   if (!origin) return true;
 
@@ -126,18 +138,15 @@ export function isAllowedCorsOrigin(origin: string | undefined): boolean {
     }
   }
 
-  for (const hostEnv of ["RAILWAY_PUBLIC_DOMAIN", "REPLIT_DEV_DOMAIN"]) {
-    const host = (process.env[hostEnv] ?? "").trim();
+  const hostCandidates = [
+    process.env["RAILWAY_PUBLIC_DOMAIN"] ?? "",
+    process.env["REPLIT_DEV_DOMAIN"] ?? "",
+    ...(process.env["REPLIT_DOMAINS"] ?? "").split(","),
+  ];
+  for (const candidate of hostCandidates) {
+    const host = toBareHost(candidate);
     if (host) {
-      allowed.add(`https://${host.replace(/^https?:\/\//i, "").replace(/\/.*$/, "")}`.toLowerCase());
-    }
-  }
-
-  const replitDomains = process.env["REPLIT_DOMAINS"] ?? "";
-  for (const host of replitDomains.split(",")) {
-    const trimmed = host.trim();
-    if (trimmed) {
-      allowed.add(`https://${trimmed.replace(/^https?:\/\//i, "").replace(/\/.*$/, "")}`.toLowerCase());
+      allowed.add(`https://${host}`);
     }
   }
 

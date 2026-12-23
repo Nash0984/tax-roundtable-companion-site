@@ -44,7 +44,7 @@ function PartnerGoogleAuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
 
   return (
     <SiteShell>
-      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: crumb }]} />
+      <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: crumb }]} />
       <section className="section">
         <div className="container flex justify-center">
           <div className="bg-white border border-[#CFD0CA] rounded-xl p-6 w-[460px] max-w-full shadow-sm space-y-4">
