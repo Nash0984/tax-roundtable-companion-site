@@ -1,22 +1,17 @@
-import { neonConfig, Pool } from "@neondatabase/serverless";
-import ws from "ws";
-
-// Neon's serverless driver speaks to Neon over HTTPS and WebSocket, so it works
-// in hosts that only allow outbound HTTPS. Node needs a WebSocket constructor.
-neonConfig.webSocketConstructor = ws;
-// Single queries go over fetch (HTTP). Transactions and pool.connect() use WebSocket.
-neonConfig.poolQueryViaFetch = true;
+import { Pool } from "pg";
 
 export class NeonNotConfiguredError extends Error {
   readonly code = "DB_NOT_CONFIGURED" as const;
 
   constructor() {
     super(
-      "NEON_DATABASE_URL is not configured. Add your Neon connection string as a secret named NEON_DATABASE_URL.",
+      "DATABASE_URL is not configured. Mount DATABASE_URL (Cloud SQL) or NEON_DATABASE_URL via Secret Manager.",
     );
     this.name = "NeonNotConfiguredError";
   }
 }
+
+export { NeonNotConfiguredError as DbNotConfiguredError };
 
 let cachedPool: Pool | null = null;
 let cachedConnectionString: string | null = null;
@@ -33,12 +28,16 @@ export function normalizeNeonConnectionString(connectionString: string): string 
   return url.toString();
 }
 
+function readConfiguredConnectionString(): string | undefined {
+  return process.env.DATABASE_URL?.trim() || process.env.NEON_DATABASE_URL?.trim() || undefined;
+}
+
 export function isNeonConfigured(): boolean {
-  return Boolean(process.env.NEON_DATABASE_URL?.trim());
+  return Boolean(readConfiguredConnectionString());
 }
 
 export function getNeonPool(): Pool {
-  const connectionString = process.env.NEON_DATABASE_URL?.trim();
+  const connectionString = readConfiguredConnectionString();
   if (!connectionString) {
     throw new NeonNotConfiguredError();
   }
@@ -67,3 +66,9 @@ export async function closeNeonPool(): Promise<void> {
     await poolToClose.end();
   }
 }
+
+export {
+  getNeonPool as getDbPool,
+  isNeonConfigured as isDbConfigured,
+  closeNeonPool as closeDbPool,
+};

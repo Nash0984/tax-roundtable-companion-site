@@ -222,9 +222,8 @@ export default defineConfig(async ({ command }) => {
           manualChunks(id) {
             if (!id.includes('node_modules')) return undefined;
             if (
-              id.includes('@neon/neon-js') ||
-              id.includes('better-auth') ||
-              id.includes('nanostores') ||
+              id.includes('/node_modules/firebase/') ||
+              id.includes('/node_modules/@firebase/') ||
               id.includes('/node_modules/zod/')
             ) {
               return 'auth-vendor';
