@@ -192,6 +192,7 @@ function EventCard({ event }: { event: PartnerEvent }) {
           });
           return {
             url: created.htmlLink,
+            linkLabel: "Open in Google Calendar",
             message: "Added event to your primary Google Calendar.",
           };
         }}

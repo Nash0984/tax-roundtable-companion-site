@@ -214,8 +214,8 @@ export function AssistantChat({
           <div className="chat-empty">
             <p className="chat-empty-lead">
               {variant === "drawer"
-                ? "Ask about IRS rules, tax-year figures, or VITA/TCE procedures. Follow-ups stay in context; answers include references when available."
-                : "Ask about VITA/TCE procedures, forms, or IRS guidance. Follow-ups carry over from the floating drawer; answers include cited references when available."}
+                ? "Ask about IRS rules, tax-year figures, or VITA/TCE procedures. Follow-ups stay in context, with cited sources on every answer."
+                : "Ask about VITA/TCE procedures, forms, or IRS guidance. Your conversation carries over from the floating drawer, with cited sources on every answer."}
             </p>
             <div className="chat-starters">
               {visibleStarters.map((starter, index) => (
@@ -343,7 +343,7 @@ export function AssistantChat({
         )}
         {statusQuery.error && (
           <p className="chat-warning" role="status">
-            Assistant availability could not be checked. You can still try a question; the response will show if a source-based answer is unavailable.
+            Live assistant status is unavailable. You can still ask a question—if a cited answer isn&apos;t available, we&apos;ll let you know.
           </p>
         )}
         <div className="chat-input-box">
@@ -360,7 +360,7 @@ export function AssistantChat({
             placeholder={
               turns.length > 0
                 ? "Ask a follow-up question…"
-                : "Ask a tax rule, threshold, or VITA/TCE question…"
+                : "Ask about an IRS rule, threshold, or VITA/TCE procedure…"
             }
             value={draftQuestion}
             disabled={isStreaming}

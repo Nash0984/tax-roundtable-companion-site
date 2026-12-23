@@ -190,7 +190,7 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
         {rows.length === 0 ? (
           <div className="empty-panel" role="status">
             <h2>No figures match “{filter}”</h2>
-            <p>Try a shorter term or clear the search to review all available figures.</p>
+            <p>Try a broader keyword (like a form number or credit name), or clear your search to view all figures.</p>
             <button type="button" className="btn btn-outline" onClick={() => setFilter("")}>Clear search</button>
           </div>
         ) : (
@@ -332,6 +332,7 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
           );
           return {
             url: res.spreadsheetUrl,
+            linkLabel: "Open in Google Sheets",
             message: `Exported ${rows.length} tax figure${rows.length === 1 ? "" : "s"} to Google Sheets.`,
           };
         }}

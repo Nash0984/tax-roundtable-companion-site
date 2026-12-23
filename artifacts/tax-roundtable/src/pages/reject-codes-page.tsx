@@ -99,7 +99,9 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
             />
           </div>
           <p className="figures-count" role="status">
-            {filtered.length} of {codes.length} {codes.length === 1 ? "reject code" : "reject codes"}
+            {filtered.length === codes.length
+              ? `${codes.length} ${codes.length === 1 ? "reject code" : "reject codes"}`
+              : `${filtered.length} of ${codes.length} shown`}
           </p>
         </div>
 
@@ -127,9 +129,9 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
 
         {filtered.length === 0 ? (
           <div className="empty-panel" role="status">
-            <h2>{codes.length ? "No reject codes match this search" : "No reject guidance is available"}</h2>
-            <p>{codes.length ? "Try a code, category or form, or clear the filters." : "Check back later or use the cited IRS references in your site materials."}</p>
-            {codes.length > 0 && <button type="button" className="btn btn-outline" onClick={() => { setQuery(""); setSelectedCategory("all"); }}>Clear search and category</button>}
+            <h2>{codes.length ? "No reject codes match this search" : "No reject codes are published yet"}</h2>
+            <p>{codes.length ? "Try a reject code, category, or form number—or clear your filters to see all codes." : "Check back soon, or consult your site's IRS e-file reference materials."}</p>
+            {codes.length > 0 && <button type="button" className="btn btn-outline" onClick={() => { setQuery(""); setSelectedCategory("all"); }}>Clear filters</button>}
           </div>
         ) : (
           <div className="reject-grid">

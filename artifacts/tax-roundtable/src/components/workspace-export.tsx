@@ -153,13 +153,13 @@ export function WorkspaceConfirmDialog({
   targetName: string;
   itemCountLabel: string;
   details?: ReactNode;
-  onConfirm: () => Promise<{ url?: string; message: string }>;
+  onConfirm: () => Promise<{ url?: string; linkLabel?: string; message: string }>;
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [needsAuth, setNeedsAuth] = useState(() => !hasValidAccessToken());
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ url?: string; message: string } | null>(null);
+  const [result, setResult] = useState<{ url?: string; linkLabel?: string; message: string } | null>(null);
   const configured = isWorkspaceAuthConfigured();
 
   useEffect(() => {
@@ -238,8 +238,7 @@ export function WorkspaceConfirmDialog({
 
         {!configured && (
           <div className="alert alert-warn" role="alert">
-            Google Workspace sign-in is not configured yet (set{" "}
-            <code>VITE_GOOGLE_CLIENT_ID</code>).
+            Google Workspace export isn&apos;t enabled on this site yet.
           </div>
         )}
 
@@ -255,7 +254,7 @@ export function WorkspaceConfirmDialog({
             {result.url && (
               <p>
                 <a href={result.url} target="_blank" rel="noopener noreferrer">
-                  Open in Google Workspace
+                  {result.linkLabel || "Open in Google Workspace"}
                 </a>
               </p>
             )}
