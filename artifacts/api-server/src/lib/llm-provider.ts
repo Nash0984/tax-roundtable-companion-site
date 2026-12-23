@@ -9,6 +9,8 @@
  * - The adapter has no tool access, no database access, and never logs prompts or keys.
  */
 
+import { GoogleGenAI } from "@google/genai";
+
 export const SUPPORTED_LLM_PROVIDERS = [
   "anthropic",
   "openai",
@@ -323,6 +325,25 @@ class HostedLlmProvider implements LlmProvider {
     const allowedHosts = [...defaultHosts, ...(this.options.allowedHosts ?? [])];
     assertOutboundHostAllowed(url, allowedHosts);
 
+    if (this.provider === "gemini" && !this.options.fetchFn) {
+      const ai = new GoogleGenAI({ apiKey, httpOptions: { baseUrl: base } });
+      const res = await ai.models.generateContent({
+        model: this.model,
+        contents: request.user,
+        config: {
+          systemInstruction: request.system,
+          temperature: request.temperature ?? 0,
+          maxOutputTokens: request.maxOutputTokens ?? 1200,
+          abortSignal: AbortSignal.timeout(30_000),
+        },
+      });
+      const text = (res.text ?? "").trim();
+      if (text.length > 1_000_000) {
+        throw new Error(`${this.provider} response exceeded the size limit`);
+      }
+      return text;
+    }
+
     const response = await (this.options.fetchFn ?? fetch)(url, {
       method: "POST",
       headers: {
@@ -370,6 +391,32 @@ class HostedLlmProvider implements LlmProvider {
 
     const timeoutSignal = AbortSignal.timeout(45_000);
     const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+
+    if (this.provider === "gemini" && !this.options.fetchFn) {
+      const ai = new GoogleGenAI({ apiKey, httpOptions: { baseUrl: base } });
+      const stream = await ai.models.generateContentStream({
+        model: this.model,
+        contents: request.user,
+        config: {
+          systemInstruction: request.system,
+          temperature: request.temperature ?? 0,
+          maxOutputTokens: request.maxOutputTokens ?? 1200,
+          abortSignal: combinedSignal,
+        },
+      });
+      let fullText = "";
+      for await (const chunk of stream) {
+        const delta = chunk.text ?? "";
+        if (delta) {
+          fullText += delta;
+          if (fullText.length > 1_000_000) {
+            throw new Error(`${this.provider} response exceeded the size limit`);
+          }
+          onDelta(delta);
+        }
+      }
+      return fullText.trim();
+    }
 
     const response = await (this.options.fetchFn ?? fetch)(url, {
       method: "POST",

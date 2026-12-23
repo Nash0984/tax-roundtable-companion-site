@@ -19,6 +19,7 @@ import {
   type User,
 } from "firebase/auth";
 import { useQueryClient } from "@tanstack/react-query";
+import { clearAccessToken } from "@/services/googleAuth";
 
 export interface AuthUser {
   id: string;
@@ -142,6 +143,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const syncUser = useCallback(
     (nextUser: AuthUser | null) => {
       const nextId = nextUser?.id ?? null;
+      if (!nextUser) {
+        clearAccessToken();
+      }
       if (prevUserIdRef.current !== undefined && prevUserIdRef.current !== nextId) {
         queryClient.clear();
       }

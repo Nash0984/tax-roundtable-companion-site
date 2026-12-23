@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Copy, Flag, Printer, Search, Sparkles } from "lucide-react";
+import { Check, Copy, Flag, Printer, Search, Sparkles, Table2 } from "lucide-react";
 import { Link, useSearch } from "wouter";
 import {
   Badge,
@@ -11,6 +11,10 @@ import {
   SiteShell,
 } from "@/components/content-ui";
 import { SourceInfoTooltip } from "@/components/source-info-tooltip";
+import {
+  exportFiguresToGoogleSheet,
+  WorkspaceConfirmDialog,
+} from "@/components/workspace-export";
 import { useAssistantChat } from "@/lib/assistant-context";
 import {
   buildReportCorrectionHref,
@@ -52,6 +56,7 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
   const initialQuery = new URLSearchParams(searchStr).get("q") ?? "";
   const [filter, setFilter] = useState(initialQuery);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const { openWithQuestion } = useAssistantChat();
 
   const years = useMemo(() => {
@@ -140,14 +145,25 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
               </p>
               <SourceInfoTooltip variant="compact" />
             </div>
-            <button
-              type="button"
-              className="btn-outline figures-print-btn"
-              onClick={() => window.print()}
-            >
-              <Printer size={16} aria-hidden="true" />
-              <span>Print desk sheet</span>
-            </button>
+            <div className="figures-header-actions">
+              <button
+                type="button"
+                className="btn-outline figures-print-btn"
+                onClick={() => window.print()}
+              >
+                <Printer size={16} aria-hidden="true" />
+                <span>Print desk sheet</span>
+              </button>
+              <button
+                type="button"
+                className="btn-outline figures-print-btn"
+                disabled={rows.length === 0}
+                onClick={() => setExportOpen(true)}
+              >
+                <Table2 size={16} aria-hidden="true" />
+                <span>Export to Google Sheets</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -289,6 +305,38 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
           </div>
         )}
       </div>
+      <WorkspaceConfirmDialog
+        open={exportOpen}
+        title="Export tax figures to Google Sheets"
+        actionLabel="Create a new Google Sheet in your Drive with the filtered tax-year figures"
+        targetName={`Free Tax Prep Roundtable — ${currentYear} Tax Figures`}
+        itemCountLabel={`${rows.length} figure${rows.length === 1 ? "" : "s"}`}
+        onConfirm={async () => {
+          const sheetRows: string[][] = [
+            ["Figure", "Tax Year", "Value", "Prior Year Value", "Authority Citation", "Notes"],
+            ...rows.map((row) => {
+              const primary = row.current ?? row.prior;
+              return [
+                row.label,
+                String(primary?.taxYear ?? currentYear),
+                row.current?.valueText ?? "",
+                row.prior?.valueText ?? "",
+                primary?.authorityCitation ?? "",
+                primary?.notes ?? "",
+              ];
+            }),
+          ];
+          const res = await exportFiguresToGoogleSheet(
+            `Free Tax Prep Roundtable — ${currentYear} Tax Figures`,
+            sheetRows,
+          );
+          return {
+            url: res.spreadsheetUrl,
+            message: `Exported ${rows.length} tax figure${rows.length === 1 ? "" : "s"} to Google Sheets.`,
+          };
+        }}
+        onClose={() => setExportOpen(false)}
+      />
     </SiteShell>
   );
 }
