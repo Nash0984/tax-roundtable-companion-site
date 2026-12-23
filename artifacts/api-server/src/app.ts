@@ -209,6 +209,39 @@ app.use(
   }),
 );
 
+app.get("/api/auth/config", (_req, res) => {
+  const apiKey = process.env["FIREBASE_WEB_API_KEY"]?.trim();
+  const projectId =
+    process.env["FIREBASE_PROJECT_ID"]?.trim() ||
+    process.env["GOOGLE_CLOUD_PROJECT"]?.trim();
+  const authDomain =
+    process.env["FIREBASE_AUTH_DOMAIN"]?.trim() ||
+    (projectId ? `${projectId}.firebaseapp.com` : "");
+  const appId = process.env["FIREBASE_APP_ID"]?.trim() || "";
+  const storageBucket =
+    process.env["FIREBASE_STORAGE_BUCKET"]?.trim() ||
+    (projectId ? `${projectId}.firebasestorage.app` : "");
+  const messagingSenderId = process.env["FIREBASE_MESSAGING_SENDER_ID"]?.trim() || "";
+
+  if (!apiKey || !projectId || !appId) {
+    res.status(503).json({
+      error: "Firebase authentication is not configured on this server.",
+      code: "AUTH_NOT_CONFIGURED",
+    });
+    return;
+  }
+
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.json({
+    apiKey,
+    authDomain,
+    projectId,
+    storageBucket,
+    messagingSenderId,
+    appId,
+  });
+});
+
 app.use(NEON_AUTH_PROXY_PATH, neonAuthProxyMiddleware());
 
 app.use(
