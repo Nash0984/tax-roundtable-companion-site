@@ -83,13 +83,15 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
             className="brand"
             href="/"
             aria-current={section === "home" ? "page" : undefined}
-            aria-label={`${siteTitle || "Roundtable"} home`}
           >
             <span className="brand-mark" aria-hidden="true">
               FT
             </span>
             <span className="brand-text">
-              <span className="brand-title">{siteTitle || "Roundtable"}</span>
+              <span className="brand-title">
+                {siteTitle || "Roundtable"}
+                <span className="sr-only"> home</span>
+              </span>
               {siteTagline && <span className="brand-sub">{siteTagline}</span>}
             </span>
           </Link>
@@ -124,7 +126,6 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
                   type="button"
                   className="nav-cmdk-btn"
                   data-testid="button-open-command-palette"
-                  aria-label="Search reference content (Command K)"
                   onClick={() => {
                     setOpen(false);
                     setCmdkOpen(true);
@@ -132,6 +133,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
                 >
                   <Search size={14} aria-hidden="true" />
                   <span>Search</span>
+                  <span className="sr-only"> reference content (Command K)</span>
                   <kbd aria-hidden="true">⌘K</kbd>
                 </button>
               </li>
