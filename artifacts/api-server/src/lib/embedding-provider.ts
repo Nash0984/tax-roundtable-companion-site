@@ -48,6 +48,19 @@ function validateEmbeddingVector(vector: unknown, label: string): number[] {
   return normalized;
 }
 
+export function l2NormalizeEmbedding(vector: number[]): number[] {
+  let sumSq = 0;
+  for (let i = 0; i < vector.length; i++) {
+    const v = vector[i]!;
+    sumSq += v * v;
+  }
+  const norm = Math.sqrt(sumSq);
+  if (!Number.isFinite(norm) || norm <= 0) {
+    return vector;
+  }
+  return vector.map((v) => v / norm);
+}
+
 export function formatPgVector(vector: number[]): string {
   const checked = validateEmbeddingVector(vector, "pgvector");
   return `[${checked.join(",")}]`;
@@ -162,7 +175,7 @@ function buildGeminiEmbeddingProvider(
         );
       }
       return items.map((item, idx) =>
-        validateEmbeddingVector(item.values, `Gemini embedding[${idx}]`),
+        l2NormalizeEmbedding(validateEmbeddingVector(item.values, `Gemini embedding[${idx}]`)),
       );
     },
   };
