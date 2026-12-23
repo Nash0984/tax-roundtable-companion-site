@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
+import { getApp, getApps, initializeApp, type FirebaseOptions } from "firebase/app";
 import {
   getAuth,
   GoogleAuthProvider,
@@ -27,42 +27,68 @@ export interface AuthUser {
   emailVerified: boolean;
 }
 
-const firebaseConfig = {
-  apiKey:
-    import.meta.env.VITE_FIREBASE_API_KEY ||
-    "AIzaSyAIVZw76Ps245_qO02TuqgLdUpt0Bh8XPE",
-  authDomain:
-    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ||
-    "tax-roundtable-prod.firebaseapp.com",
-  projectId:
-    import.meta.env.VITE_FIREBASE_PROJECT_ID || "tax-roundtable-prod",
-  storageBucket:
-    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ||
-    "tax-roundtable-prod.firebasestorage.app",
-  messagingSenderId:
-    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "388959868944",
-  appId:
-    import.meta.env.VITE_FIREBASE_APP_ID ||
-    "1:388959868944:web:2023ff5db383986f15d295",
-};
+let cachedAuthPromise: Promise<Auth | null> | null = null;
+let cachedAuthInstance: Auth | null = null;
 
-function getFirebaseApp(): FirebaseApp {
-  return getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+function readBuildTimeFirebaseConfig(): FirebaseOptions | null {
+  const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim();
+  const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim();
+  const appId = import.meta.env.VITE_FIREBASE_APP_ID?.trim();
+  if (!apiKey || !projectId || !appId) return null;
+  return {
+    apiKey,
+    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || `${projectId}.firebaseapp.com`,
+    projectId,
+    storageBucket:
+      import.meta.env.VITE_FIREBASE_STORAGE_BUCKET?.trim() || `${projectId}.firebasestorage.app`,
+    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim() || "",
+    appId,
+  };
 }
 
-let cachedAuth: Auth | null = null;
+function getAuthConfigUrl(): string {
+  const base = (import.meta.env.BASE_URL || "/").endsWith("/")
+    ? import.meta.env.BASE_URL || "/"
+    : `${import.meta.env.BASE_URL}/`;
+  return `${base}api/auth/config`;
+}
 
-export function getFirebaseAuth(): Auth {
-  if (!cachedAuth) {
-    cachedAuth = getAuth(getFirebaseApp());
+async function resolveFirebaseAuth(): Promise<Auth | null> {
+  if (cachedAuthInstance) return cachedAuthInstance;
+  if (typeof window === "undefined") return null;
+
+  if (!cachedAuthPromise) {
+    cachedAuthPromise = (async () => {
+      let config = readBuildTimeFirebaseConfig();
+      if (!config) {
+        try {
+          const res = await fetch(getAuthConfigUrl(), {
+            headers: { Accept: "application/json" },
+          });
+          if (!res.ok) return null;
+          const payload = (await res.json()) as Partial<FirebaseOptions> | null;
+          if (payload?.apiKey && payload?.projectId && payload?.appId) {
+            config = payload as FirebaseOptions;
+          }
+        } catch {
+          return null;
+        }
+      }
+      if (!config) return null;
+      const app = getApps().length > 0 ? getApp() : initializeApp(config);
+      cachedAuthInstance = getAuth(app);
+      return cachedAuthInstance;
+    })();
   }
-  return cachedAuth;
+
+  return cachedAuthPromise;
 }
 
 export async function getAuthIdToken(): Promise<string | null> {
   if (typeof window === "undefined") return null;
   try {
-    const user = getFirebaseAuth().currentUser;
+    const auth = cachedAuthInstance ?? (await resolveFirebaseAuth());
+    const user = auth?.currentUser;
     if (!user) return null;
     return await user.getIdToken();
   } catch {
@@ -71,9 +97,13 @@ export async function getAuthIdToken(): Promise<string | null> {
 }
 
 export async function signInWithGoogle(): Promise<AuthUser | null> {
+  const auth = await resolveFirebaseAuth();
+  if (!auth) {
+    throw new Error("Sign-in is not configured on this server yet.");
+  }
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
-  const cred = await signInWithPopup(getFirebaseAuth(), provider);
+  const cred = await signInWithPopup(auth, provider);
   return mapFirebaseUser(cred.user);
 }
 
@@ -123,12 +153,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshSession = useCallback(async (): Promise<AuthUser | null> => {
     try {
-      const current = getFirebaseAuth().currentUser;
+      const auth = await resolveFirebaseAuth();
+      const current = auth?.currentUser ?? null;
       if (current) {
         await current.reload();
         await current.getIdToken(true);
       }
-      const mapped = mapFirebaseUser(getFirebaseAuth().currentUser);
+      const mapped = mapFirebaseUser(auth?.currentUser ?? null);
       syncUser(mapped);
       return mapped;
     } catch {
@@ -140,18 +171,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [syncUser]);
 
   useEffect(() => {
-    const auth = getFirebaseAuth();
-    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
-      syncUser(mapFirebaseUser(fbUser));
-      setIsLoading(false);
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+
+    void resolveFirebaseAuth().then((auth) => {
+      if (!active) return;
+      if (!auth) {
+        syncUser(null);
+        setIsLoading(false);
+        return;
+      }
+      unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+        syncUser(mapFirebaseUser(fbUser));
+        setIsLoading(false);
+      });
     });
-    return unsubscribe;
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, [syncUser]);
 
   const signOut = useCallback(
     async (redirectTo?: string) => {
       try {
-        await firebaseSignOut(getFirebaseAuth());
+        const auth = await resolveFirebaseAuth();
+        if (auth) {
+          await firebaseSignOut(auth);
+        }
       } finally {
         syncUser(null);
         if (redirectTo && typeof window !== "undefined") {
