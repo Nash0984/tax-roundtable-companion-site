@@ -46,12 +46,16 @@ export function getNeonPool(): Pool {
     if (cachedPool) {
       void cachedPool.end().catch(() => undefined);
     }
-    cachedPool = new Pool({
+    const pool = new Pool({
       connectionString: normalizeNeonConnectionString(connectionString),
       max: 10,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
     });
+    pool.on("error", () => {
+      // Prevent unhandled idle-client error events from crashing the server process.
+    });
+    cachedPool = pool;
     cachedConnectionString = connectionString;
   }
 
