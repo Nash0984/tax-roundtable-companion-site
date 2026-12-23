@@ -22,4 +22,10 @@ describe("normalizeNeonConnectionString", () => {
     assert.equal(strict.searchParams.get("sslmode"), "verify-full");
     assert.equal(unspecified.searchParams.has("sslmode"), false);
   });
+
+  it("preserves Cloud SQL Unix socket connection strings without a TCP host", () => {
+    const unixSocketUrl =
+      "postgresql://roundtable_app:secret@/tax_roundtable?host=/cloudsql/tax-roundtable-prod:us-east1:tax-roundtable-db";
+    assert.equal(normalizeNeonConnectionString(unixSocketUrl), unixSocketUrl);
+  });
 });

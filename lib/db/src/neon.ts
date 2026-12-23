@@ -18,7 +18,14 @@ let cachedConnectionString: string | null = null;
 const LEGACY_SSL_MODES = new Set(["prefer", "require", "verify-ca"]);
 
 export function normalizeNeonConnectionString(connectionString: string): string {
-  const url = new URL(connectionString);
+  let url: URL;
+  try {
+    url = new URL(connectionString);
+  } catch {
+    // Cloud SQL Unix socket URLs (e.g. postgresql://user:pass@/db?host=/cloudsql/...)
+    // omit the TCP host, which causes WHATWG new URL() to throw ERR_INVALID_URL.
+    return connectionString;
+  }
   const sslMode = url.searchParams.get("sslmode")?.toLowerCase();
 
   if (sslMode && LEGACY_SSL_MODES.has(sslMode)) {
