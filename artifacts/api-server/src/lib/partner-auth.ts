@@ -68,8 +68,10 @@ export function isModeratorRole(role: PartnerRole): boolean {
 
 const jwksCache = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
-function getRemoteJwks(neonAuthUrl: string) {
-  const jwksUrl = `${neonAuthUrl}/.well-known/jwks.json`;
+const FIREBASE_JWKS_URL =
+  "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+
+function getRemoteJwks(jwksUrl: string) {
   let cached = jwksCache.get(jwksUrl);
   if (!cached) {
     cached = createRemoteJWKSet(new URL(jwksUrl));
@@ -78,42 +80,79 @@ function getRemoteJwks(neonAuthUrl: string) {
   return cached;
 }
 
+function resolveFirebaseProjectId(): string | null {
+  return (
+    process.env["FIREBASE_PROJECT_ID"]?.trim() ||
+    process.env["GOOGLE_CLOUD_PROJECT"]?.trim() ||
+    null
+  );
+}
+
 const sessionRequestCache = new WeakMap<Request, Promise<VerifiedNeonSession | null>>();
 
 async function resolveNeonAuthSessionUncached(req: Request): Promise<VerifiedNeonSession | null> {
-  const neonAuthUrl = resolveNeonAuthUrl();
-  if (!neonAuthUrl) return null;
-
   const authHeader = req.headers.authorization;
   if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
     const token = authHeader.slice(7).trim();
     if (token) {
-      try {
-        const origin = new URL(neonAuthUrl).origin;
-        const { payload } = await jwtVerify(token, getRemoteJwks(neonAuthUrl), {
-          issuer: origin,
-          audience: origin,
-        });
-        const userId =
-          typeof payload.sub === "string"
-            ? payload.sub
-            : typeof payload.id === "string"
-              ? payload.id
-              : null;
-        if (!userId) return null;
-        const email =
-          typeof payload.email === "string" ? payload.email.trim().toLowerCase() : null;
-        return {
-          userId,
-          email,
-          emailVerified: payload.emailVerified === true || payload.email_verified === true,
-        };
-      } catch (err) {
-        logger.debug({ err }, "Bearer JWT verification failed against Neon Auth JWKS");
-        return null;
+      const firebaseProjectId = resolveFirebaseProjectId();
+      if (firebaseProjectId) {
+        try {
+          const { payload } = await jwtVerify(token, getRemoteJwks(FIREBASE_JWKS_URL), {
+            issuer: `https://securetoken.google.com/${firebaseProjectId}`,
+            audience: firebaseProjectId,
+          });
+          const userId = typeof payload.sub === "string" ? payload.sub : null;
+          if (userId) {
+            const email =
+              typeof payload.email === "string" ? payload.email.trim().toLowerCase() : null;
+            return {
+              userId,
+              email,
+              emailVerified: payload.email_verified === true,
+            };
+          }
+        } catch (err) {
+          logger.debug({ err }, "Bearer JWT verification failed against Firebase Auth JWKS");
+        }
+      }
+
+      const neonAuthUrl = resolveNeonAuthUrl();
+      if (neonAuthUrl) {
+        try {
+          const origin = new URL(neonAuthUrl).origin;
+          const { payload } = await jwtVerify(
+            token,
+            getRemoteJwks(`${neonAuthUrl}/.well-known/jwks.json`),
+            {
+              issuer: origin,
+              audience: origin,
+            },
+          );
+          const userId =
+            typeof payload.sub === "string"
+              ? payload.sub
+              : typeof payload.id === "string"
+                ? payload.id
+                : null;
+          if (!userId) return null;
+          const email =
+            typeof payload.email === "string" ? payload.email.trim().toLowerCase() : null;
+          return {
+            userId,
+            email,
+            emailVerified: payload.emailVerified === true || payload.email_verified === true,
+          };
+        } catch (err) {
+          logger.debug({ err }, "Bearer JWT verification failed against Neon Auth JWKS");
+          return null;
+        }
       }
     }
   }
+
+  const neonAuthUrl = resolveNeonAuthUrl();
+  if (!neonAuthUrl) return null;
 
   const cookieHeader = req.headers.cookie;
   if (!cookieHeader) return null;

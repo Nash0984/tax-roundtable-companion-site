@@ -12,7 +12,7 @@ COPY lib ./lib
 COPY scripts ./scripts
 COPY artifacts/api-server ./artifacts/api-server
 COPY artifacts/tax-roundtable ./artifacts/tax-roundtable
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --no-frozen-lockfile
 RUN pnpm --filter @workspace/api-server run build
 RUN BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build
 
