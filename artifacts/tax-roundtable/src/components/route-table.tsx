@@ -8,6 +8,7 @@ import {
   HomePage,
   NotFoundPage,
   PrintGuidePage,
+  PrworaPage,
   SiteOpsPage,
   SiteSearchPage,
 } from "@/pages/public-pages";
@@ -68,6 +69,7 @@ export function RouteTable() {
         <Route path="/files/" component={FilesPage} />
         <Route path="/figures/" component={FiguresPage} />
         <Route path="/reject-codes/" component={RejectCodesPage} />
+        <Route path="/prwora/" component={PrworaPage} />
         <Route path="/training/" component={TrainingPage} />
         <Route path="/assistant/" component={AssistantPage} />
         <Route path="/calendar/" component={CalendarPage} />

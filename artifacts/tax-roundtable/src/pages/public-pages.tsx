@@ -1566,6 +1566,31 @@ export function SiteOpsPage() {
   );
 }
 
+export function PrworaPage() {
+  return (
+    <SiteShell section="guides">
+      <div className="wrap page">
+        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Tax prep reference", href: "/guides/" }, { label: "PRWORA / T.D. 10064" }]} />
+        <PrepReferenceSubnav active="prwora" />
+        <h1>PRWORA &amp; TY2026 Refundable Credit Eligibility (T.D. 10064)</h1>
+        <p className="lead">
+          Check how Treasury Final Rule T.D. 10064 (91 FR 85190, effective Feb. 22, 2027) applies
+          at intake without entering or storing any taxpayer personal information.
+        </p>
+        <PrworaEligibilityChecker />
+        <div className="btn-row actions" style={{ marginTop: "20px" }}>
+          <Link className="btn btn-outline" href="/guides/itin-form-w7-and-prwora-refundable-credit-rules/">
+            Read full ITIN &amp; PRWORA guide
+          </Link>
+          <External href="https://www.federalregister.gov/documents/2026/12/23/2026-26208/application-of-the-personal-responsibility-and-work-opportunity-reconciliation-act-of-1996-to-the">
+            Federal Register 91 FR 85190
+          </External>
+        </div>
+      </div>
+    </SiteShell>
+  );
+}
+
 export function NotFoundPage() {
   return (
     <SiteShell>

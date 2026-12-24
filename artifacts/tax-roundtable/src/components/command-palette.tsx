@@ -86,6 +86,14 @@ export function CommandPalette({
           href: "/assistant/",
         },
         {
+          id: "jump-prwora",
+          group: "Actions",
+          title: "TY2026 PRWORA / T.D. 10064 Eligibility Check",
+          subtitle: "Zero-PII intake check for Schedule 3-A refundable credits",
+          badge: "Checker",
+          href: "/prwora/",
+        },
+        {
           id: "jump-training",
           group: "Actions",
           title: "Volunteer Training & Certification",
@@ -100,6 +108,23 @@ export function CommandPalette({
           href: "/calendar/",
         },
       );
+    }
+
+    if (
+      q &&
+      ("prwora td 10064 schedule 3-a 3a qualified alien citizenship itin refundable ctc eitc aotc".includes(q) ||
+        q.includes("prwora") ||
+        q.includes("10064") ||
+        q.includes("3-a"))
+    ) {
+      out.push({
+        id: "match-prwora",
+        group: "Actions",
+        title: "TY2026 PRWORA / T.D. 10064 Eligibility Check",
+        subtitle: "Interactive zero-PII intake check for Schedule 3-A refundable credits",
+        badge: "Checker",
+        href: "/prwora/",
+      });
     }
 
     // E-File Reject Codes
