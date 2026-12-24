@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Copy, Flag, Search, Sparkles, Wrench } from "lucide-react";
+import { Check, Copy, Flag, Printer, Search, Sparkles, Wrench } from "lucide-react";
 import { Link } from "wouter";
 import {
   Badge,
@@ -24,6 +24,14 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [handoutItem, setHandoutItem] = useState<RejectCodeRecord | null>(null);
+
+  function printHandout(item: RejectCodeRecord) {
+    setHandoutItem(item);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => window.print());
+    });
+  }
 
   const codes = data.rejectCodes ?? [];
 
@@ -200,6 +208,16 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
                           </>
                         )}
                       </button>
+                      <button
+                        type="button"
+                        className="figures-action-btn"
+                        onClick={() => printHandout(item)}
+                        title="Print a zero-PII taxpayer follow-up checklist"
+                        data-testid={`button-print-reject-${item.code}`}
+                      >
+                        <Printer size={14} aria-hidden="true" />
+                        <span>Print handout</span>
+                      </button>
                       <Link
                         href={buildReportCorrectionHref({
                           pub: `E-File Reject ${item.code}`,
@@ -237,6 +255,40 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
           </div>
         )}
       </div>
+      {handoutItem && (
+        <section className="reject-print-handout" aria-label="Printable taxpayer follow-up checklist">
+          <p className="reject-print-kicker">Free Tax Prep Roundtable · Taxpayer Follow-Up Checklist</p>
+          <h2>
+            {handoutItem.code}: {handoutItem.title}
+          </h2>
+          <p>{handoutItem.summary}</p>
+          {handoutItem.fixSteps.length > 0 && (
+            <>
+              <h3>Next steps to resolve your return</h3>
+              <ul className="reject-print-checklist">
+                {handoutItem.fixSteps.map((step, idx) => (
+                  <li key={idx}>
+                    <span className="reject-print-box" aria-hidden="true">☐</span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {handoutItem.relatedForms.length > 0 && (
+            <p className="reject-print-meta">
+              <strong>Forms or documents to bring:</strong> {handoutItem.relatedForms.join(", ")}
+            </p>
+          )}
+          <p className="reject-print-meta">
+            <strong>IRS reference:</strong> {handoutItem.authorityCitation}
+          </p>
+          <p className="reject-print-privacy">
+            Privacy reminder: Do not write Social Security numbers, ITINs, or bank account numbers
+            on this sheet.
+          </p>
+        </section>
+      )}
     </SiteShell>
   );
 }

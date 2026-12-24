@@ -40,6 +40,9 @@
     "zod": "catalog:"
   },
   "dependencies": {
+    "@fontsource/public-sans": "^5.3.1",
+    "@fontsource/roboto-mono": "^5.3.1",
+    "@fontsource/source-serif-4": "^5.3.2",
     "@uswds/uswds": "3.14.0",
     "firebase": "^11.10.0"
   }

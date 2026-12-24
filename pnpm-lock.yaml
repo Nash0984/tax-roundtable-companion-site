@@ -241,6 +241,15 @@ importers:
 
   artifacts/tax-roundtable:
     dependencies:
+      '@fontsource/public-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/roboto-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/source-serif-4':
+        specifier: ^5.3.2
+        version: 5.3.2
       '@uswds/uswds':
         specifier: 3.14.0
         version: 3.14.0
@@ -1371,6 +1380,15 @@ packages:
 
   '@firebase/webchannel-wrapper@1.0.3':
     resolution: {integrity: sha512-2xCRM9q9FlzGZCdgDMJwc0gyUkWFtkosy7Xxr6sFgQwn+wMNIWd7xIvYNauU1r64B5L5rsGKy/n9TKJ0aAFeqQ==}
+
+  '@fontsource/public-sans@5.3.1':
+    resolution: {integrity: sha512-6aLgm0nsA6Te51Ej7WEa0GSKavf2o60g6pL+xCgywbbIu8uGCkCfC2VKeekFcBJQ8EWl2KGYdciQmYzKAHiJ7Q==}
+
+  '@fontsource/roboto-mono@5.3.1':
+    resolution: {integrity: sha512-yjxz2b7hK2UgC+cL2GTslEH5lQwSiG9kjryGvUek1lySCq/3Z04k4CqDeho0CAEo/v9zGDXK7HFZ/F3tt47HsA==}
+
+  '@fontsource/source-serif-4@5.3.2':
+    resolution: {integrity: sha512-HA1ODuOAOy/gNDqPIqzFA9R6d0zmqtpHVBnhZzDBfvWVodYSy57CD0V5hHdduZ+67YV6w10tZqJ2ngrUAwuWKQ==}
 
   '@google/genai@3.12.0':
     resolution: {integrity: sha512-q3R6b2ROsL2NBT+JJkYwGdLPgrdozU9JX7qZXBfjwKWX6M6+zLI7P37etxrbR9EIHOo9UR0+kVyrIrPUq/virg==}
@@ -6279,6 +6297,12 @@ snapshots:
       tslib: 2.9.1
 
   '@firebase/webchannel-wrapper@1.0.3': {}
+
+  '@fontsource/public-sans@5.3.1': {}
+
+  '@fontsource/roboto-mono@5.3.1': {}
+
+  '@fontsource/source-serif-4@5.3.2': {}
 
   '@google/genai@3.12.0':
     dependencies:

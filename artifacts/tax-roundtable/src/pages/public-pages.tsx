@@ -193,48 +193,47 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
       </section>
       {data.hotTopics && data.hotTopics.length > 0 && (() => {
         const topTopics = data.hotTopics.slice(0, 4);
-        const maxThreads = Math.max(...topTopics.map((t) => t.messagesCount), 1);
-        const totalThreads = topTopics.reduce((sum, t) => sum + t.messagesCount, 0) || 1;
         return (
           <section className="wrap home-hot-topics" aria-labelledby="hot-topics-heading">
             <div className="head-row">
               <div>
-                <h2 id="hot-topics-heading">What volunteers are talking about</h2>
+                <h2 id="hot-topics-heading">What volunteers are running into</h2>
                 <p className="hint">
-                  Live discussion volume and most-cited IRS forms from the Roundtable listserv (no
-                  member names or message text).
+                  Guides and IRS forms matching the most active Roundtable discussions (no member
+                  names or listserv messages are shown).
                 </p>
               </div>
               <Link href="/reject-codes/">Find e-file reject guidance</Link>
             </div>
             <div className="hot-topics-grid">
               {topTopics.map((topic) => {
-                const barWidth = Math.max(12, Math.round((topic.messagesCount / maxThreads) * 100));
-                const sharePct = Math.max(1, Math.round((topic.messagesCount / totalThreads) * 100));
+                const matchingGuides = data.guides
+                  .filter((g) => g.topicArea === topic.topicAreaId)
+                  .slice(0, 2);
                 return (
                   <div key={topic.topicAreaId} className="hot-topic-card">
                     <div className="hot-topic-head">
                       <h3>{topic.topicName}</h3>
                       <Badge tone={topic.possibleErrorsCount > 0 ? "b-amber" : "b-blue"}>
-                        {sharePct}% · {topic.messagesCount.toLocaleString()}
+                        {topic.messagesCount.toLocaleString()} threads
                       </Badge>
                     </div>
-                    <div
-                      className="hot-topic-meter"
-                      role="img"
-                      aria-label={`${topic.topicName}: ${topic.messagesCount.toLocaleString()} threads (${sharePct}% of top topics)`}
-                    >
-                      <div
-                        className={`hot-topic-meter-fill${topic.possibleErrorsCount > 0 ? " is-alert" : ""}`}
-                        style={{ width: `${barWidth}%` }}
-                      />
-                    </div>
-                    {topic.topicDescription && (
-                      <p className="hot-topic-desc">{topic.topicDescription}</p>
+                    {matchingGuides.length > 0 ? (
+                      <ul className="hot-topic-guide-links">
+                        {matchingGuides.map((guide) => (
+                          <li key={guide.slug}>
+                            <Link href={`/guides/${guide.slug}/`}>{plain(guide.title)}</Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      topic.topicDescription && (
+                        <p className="hot-topic-desc">{topic.topicDescription}</p>
+                      )
                     )}
                     {topic.namedReferences.length > 0 && (
-                      <div className="hot-topic-chips" aria-label={`Most cited in ${topic.topicName}`}>
-                        {topic.namedReferences.slice(0, 4).map((reference) => {
+                      <div className="hot-topic-chips" aria-label={`Cited forms in ${topic.topicName}`}>
+                        {topic.namedReferences.slice(0, 3).map((reference) => {
                           const label = reference.replace(/\bPub\.?\s+/gi, "Publication ");
                           return (
                             <Link
@@ -251,7 +250,7 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
                     <div className="hot-topic-foot">
                       {topic.possibleErrorsCount > 0 ? (
                         <Link className="hot-topic-err" href="/errata/">
-                          {topic.possibleErrorsCount} possible publication{" "}
+                          Check {topic.possibleErrorsCount} flagged pub{" "}
                           {topic.possibleErrorsCount === 1 ? "issue" : "issues"}
                         </Link>
                       ) : (
@@ -264,7 +263,7 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
                             : `/guides/?topic=${encodeURIComponent(topic.topicAreaId)}&year=all`
                         }
                       >
-                        Open guides
+                        All {topic.topicName.toLowerCase()}
                       </Link>
                     </div>
                   </div>

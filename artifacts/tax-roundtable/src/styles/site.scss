@@ -1701,10 +1701,39 @@ textarea.input { min-height: 128px; resize: vertical; }
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 
+@page { size: letter; margin: 0.6in; }
+
+.reject-print-handout { display: none; }
+
 @media print {
-  body { background: #fff; }
-  .usa-skipnav, .peer-bar, .site-header, .site-footer, .print-ctl, .helpful { display: none !important; }
+  body { background: #fff; color: #111; }
+  .usa-skipnav, .peer-bar, .site-header, .site-footer, .print-ctl, .helpful, .actions, .floating-assistant { display: none !important; }
   .sheet { border: 0; box-shadow: none; padding: 0; max-width: none; min-height: 0; }
+  .card, .callout, .step, .prwora-checker, table, tr, blockquote { break-inside: avoid; }
+  thead { display: table-header-group; }
+  h1, h2, h3 { break-after: avoid; color: #111 !important; }
+  a { color: #111; text-decoration: underline; }
+  .wrap.page:has(+ .reject-print-handout) { display: none !important; }
+  .reject-print-handout {
+    display: block !important;
+    max-width: 7in;
+    margin: 0 auto;
+    font-size: 11pt;
+    line-height: 1.5;
+    color: #111;
+  }
+  .reject-print-kicker { font-size: 9pt; text-transform: uppercase; letter-spacing: 0.05em; color: #444; margin: 0 0 6px; }
+  .reject-print-checklist { list-style: none; padding: 0; margin: 10px 0 14px; display: grid; gap: 8px; }
+  .reject-print-checklist li { display: flex; align-items: flex-start; gap: 8px; }
+  .reject-print-box { font-size: 13pt; line-height: 1.2; }
+  .reject-print-meta { margin: 8px 0; font-size: 10pt; }
+  .reject-print-privacy {
+    margin-top: 16px;
+    padding: 8px 12px;
+    border: 1px solid #111;
+    font-weight: 700;
+    font-size: 10pt;
+  }
 }
 
 .training-year-note { margin-top: 10px; color: var(--ink3); font-size: 14px; }
@@ -2685,6 +2714,25 @@ textarea.input { min-height: 128px; resize: vertical; }
   font-size: 0.84rem;
   color: var(--ink2);
   line-height: 1.4;
+}
+.hot-topic-guide-links {
+  list-style: none;
+  margin: 2px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hot-topic-guide-links a {
+  display: block;
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: var(--blue, #005ea2);
+  line-height: 1.35;
+  text-decoration: none;
+}
+.hot-topic-guide-links a:hover {
+  text-decoration: underline;
 }
 .hot-topic-chips {
   display: flex;
