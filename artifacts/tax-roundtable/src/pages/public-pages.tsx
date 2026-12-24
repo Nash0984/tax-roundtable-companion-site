@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
+import { PrworaEligibilityChecker } from "@/components/prwora-checker";
 import {
   Badge,
   Breadcrumbs,
@@ -676,6 +677,9 @@ function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
           )}
         </ul>
         <GuideContent guide={currentGuide} />
+        {currentGuide.slug === "itin-form-w7-and-prwora-refundable-credit-rules" && (
+          <PrworaEligibilityChecker />
+        )}
         <div className="btn-row actions">
           <Link
             data-testid="link-guide-print"
