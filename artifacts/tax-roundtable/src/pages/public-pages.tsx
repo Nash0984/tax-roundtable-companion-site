@@ -567,7 +567,7 @@ function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
         </ul>
         <GuideContent guide={currentGuide} />
         {currentGuide.slug === "itin-form-w7-and-prwora-refundable-credit-rules" && (
-          <PrworaEligibilityChecker />
+          <PrworaEligibilityChecker embedded />
         )}
         <div className="btn-row actions">
           <Link
@@ -1572,10 +1572,10 @@ export function PrworaPage() {
       <div className="wrap page">
         <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Tax prep reference", href: "/guides/" }, { label: "PRWORA / T.D. 10064" }]} />
         <PrepReferenceSubnav active="prwora" />
-        <h1>PRWORA &amp; TY2026 Refundable Credit Eligibility (T.D. 10064)</h1>
+        <h1>PRWORA &amp; TY2026 Refundable Credits</h1>
         <p className="lead">
-          Check how Treasury Final Rule T.D. 10064 (91 FR 85190, effective Feb. 22, 2027) applies
-          at intake without entering or storing any taxpayer personal information.
+          Zero-PII intake check for Treasury Final Rule T.D. 10064 (91 FR 85190, effective Feb. 22,
+          2027) and P.L. 119-21 SSN rules. Nothing is saved or transmitted.
         </p>
         <PrworaEligibilityChecker />
         <div className="btn-row actions" style={{ marginTop: "20px" }}>
