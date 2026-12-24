@@ -59,10 +59,10 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
 
   const nav = [
     { label: "Training", href: "/training/", id: "training" },
-    { label: "Tax prep reference", href: "/guides/", id: "guides" },
-    { label: "Site operations", href: "/site-ops/", id: "site-ops" },
-    { label: "IRS dates & partner events", href: "/calendar/", id: "calendar" },
-    { label: "Tax law assistant", href: "/assistant/", id: "assistant" },
+    { label: "Reference", href: "/guides/", id: "guides" },
+    { label: "Site ops", href: "/site-ops/", id: "site-ops" },
+    { label: "Calendar", href: "/calendar/", id: "calendar" },
+    { label: "Assistant", href: "/assistant/", id: "assistant" },
   ];
 
   return (

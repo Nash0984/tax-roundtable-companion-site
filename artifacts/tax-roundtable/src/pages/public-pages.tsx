@@ -135,17 +135,14 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
       <section className="hero home-hero">
         <div className="wrap home-hero-grid">
           <div className="home-hero-purpose">
-            <p className="hero-badge">
-              <Badge tone="b-blue">
-                Tax year {data.activeTaxYear}
-                {activeSeason ? ` · ${activeSeason.filingSeasonYear} filing season` : ""}
-              </Badge>
+            <p className="eyebrow">
+              Tax year {data.activeTaxYear}
+              {activeSeason ? ` · ${activeSeason.filingSeasonYear} filing season` : ""}
             </p>
             <h1>A practical reference for community tax sites</h1>
             <p className="lead">
-              This independent peer resource helps VITA/TCE volunteers and site coordinators find
-              practical guidance backed by primary sources. It is not an IRS service: it does not
-              prepare returns or schedule site visits.
+              Independent, source-cited guidance for VITA/TCE volunteers and site coordinators.
+              Not an IRS service—does not prepare returns or schedule site visits.
             </p>
             <div className="home-learning-callout">
               <div className="home-learning-copy">
