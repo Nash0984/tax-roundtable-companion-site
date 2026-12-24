@@ -67,16 +67,7 @@ export function CommandPalette({
     const q = trimmed.toLowerCase();
     const out: PaletteItem[] = [];
 
-    if (trimmed.length >= 3) {
-      out.push({
-        id: "ask-assistant-live",
-        group: "Actions",
-        title: `Ask the Tax Law Assistant: "${trimmed}"`,
-        subtitle: "Get a cited answer from IRS and Roundtable references",
-        badge: "AI",
-        assistantQuestion: trimmed,
-      });
-    } else {
+    if (!q) {
       out.push(
         {
           id: "jump-figures",
@@ -119,7 +110,8 @@ export function CommandPalette({
           rc.code.toLowerCase().includes(q) ||
           rc.title.toLowerCase().includes(q) ||
           rc.category.toLowerCase().includes(q) ||
-          rc.taxslayerPath.toLowerCase().includes(q),
+          rc.taxslayerPath.toLowerCase().includes(q) ||
+          rc.summary.toLowerCase().includes(q),
       )
       .slice(0, q ? 5 : 2);
 
@@ -165,8 +157,10 @@ export function CommandPalette({
         (g) =>
           !q ||
           plain(g.title).toLowerCase().includes(q) ||
+          plain(g.shortAnswer).toLowerCase().includes(q) ||
           plain(g.summary).toLowerCase().includes(q) ||
-          g.slug.toLowerCase().includes(q),
+          g.slug.toLowerCase().includes(q) ||
+          (g.keywords ?? []).some((k) => k.toLowerCase().includes(q)),
       )
       .slice(0, q ? 6 : 4);
 
@@ -175,7 +169,7 @@ export function CommandPalette({
         id: `guide-${g.slug}`,
         group: "Volunteer guides",
         title: plain(g.title),
-        subtitle: plain(g.summary).slice(0, 110),
+        subtitle: plain(g.shortAnswer || g.summary).slice(0, 110),
         href: `/guides/${g.slug}/`,
       });
     }
@@ -202,7 +196,7 @@ export function CommandPalette({
       });
     }
 
-    // Official IRS publications
+    // Official IRS publications & forms
     const matchedPubs = data.files
       .filter(
         (f) =>
@@ -221,6 +215,39 @@ export function CommandPalette({
         subtitle: f.revisionLabel || f.note.slice(0, 90),
         badge: f.taxYear ? `TY ${f.taxYear}` : undefined,
         externalUrl: f.externalUrl,
+      });
+    }
+
+    // Official IRS & partner links when searching
+    if (q) {
+      const matchedLinks = data.links
+        .filter(
+          (l) =>
+            l.title.toLowerCase().includes(q) ||
+            l.description.toLowerCase().includes(q),
+        )
+        .slice(0, 3);
+
+      for (const l of matchedLinks) {
+        out.push({
+          id: `link-${l.id}`,
+          group: "IRS publications",
+          title: l.title,
+          subtitle: l.description.slice(0, 95),
+          externalUrl: l.url,
+        });
+      }
+    }
+
+    // Offer Tax Law Assistant after direct instant matches
+    if (trimmed.length >= 3) {
+      out.push({
+        id: "ask-assistant-live",
+        group: "Actions",
+        title: `Ask the Tax Law Assistant: "${trimmed}"`,
+        subtitle: "Get a cited answer from IRS and Roundtable references",
+        badge: "AI",
+        assistantQuestion: trimmed,
       });
     }
 

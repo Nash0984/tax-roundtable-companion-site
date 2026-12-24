@@ -283,27 +283,32 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
         </div>
       </section>
       <section className="wrap section">
-        <h2>Browse by topic</h2>
-        <div className="grid grid-topics">
-          {data.topics.map((topic) => {
-            const count = data.guides.filter((guide) => guide.topicArea === topic.id).length;
-            const topicHref =
-              topic.section === "site_ops"
-                ? `/site-ops/#${topic.id}`
-                : `/guides/?topic=${topic.id}&year=all`;
-            return (
-              <article className="card topic" key={topic.id}>
-                <h3>
-                  <Link href={topicHref}>{topic.name}</Link>
-                </h3>
-                <p>{topic.description}</p>
-                <p className="count" data-testid={`text-topic-count-${topic.id}`}>
-                  {count ? `${count} ${count === 1 ? "guide" : "guides"}` : "No guides yet"}
-                </p>
-              </article>
-            );
-          })}
-        </div>
+        <details className="home-topics-disclosure">
+          <summary>
+            <span>Browse all {data.topics.length} reference topics</span>
+            <span className="hint">{data.guides.length} published guides</span>
+          </summary>
+          <div className="grid grid-topics">
+            {data.topics.map((topic) => {
+              const count = data.guides.filter((guide) => guide.topicArea === topic.id).length;
+              const topicHref =
+                topic.section === "site_ops"
+                  ? `/site-ops/#${topic.id}`
+                  : `/guides/?topic=${topic.id}&year=all`;
+              return (
+                <article className="card topic" key={topic.id}>
+                  <h3>
+                    <Link href={topicHref}>{topic.name}</Link>
+                  </h3>
+                  <p>{topic.description}</p>
+                  <p className="count" data-testid={`text-topic-count-${topic.id}`}>
+                    {count ? `${count} ${count === 1 ? "guide" : "guides"}` : "No guides yet"}
+                  </p>
+                </article>
+              );
+            })}
+          </div>
+        </details>
       </section>
       <section className="wrap section">
         <div className="head-row">

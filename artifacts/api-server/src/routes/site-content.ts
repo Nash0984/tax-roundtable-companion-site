@@ -11,6 +11,7 @@ import {
 import { containsPersonalDetails } from "../lib/privacy";
 import { invalidateSiteTitleCache } from "../lib/site-title-cache";
 import { resolveGuideTemplateTokens } from "../lib/text-utils";
+import { syncGroupsIoTopicSignals } from "../lib/groupsio-topic-miner";
 import { publicWriteRateLimit } from "../middlewares/rate-limit";
 
 
@@ -1554,6 +1555,27 @@ router.post("/admin/reject-codes/:code/deactivate", async (req, res) => {
     res.json(mapAdminRejectCodeRow(result.rows[0]));
   } catch (err) {
     handleDbError(res, err, "POST /api/admin/reject-codes/:code/deactivate");
+  }
+});
+
+router.post("/admin/sync/groupsio", async (req, res) => {
+  try {
+    const pool = resolvePool();
+    if (!(await requireSiteModerator(req, res, pool, deps.authDeps))) return;
+
+    const maxPagesRaw = Number(req.body?.maxPages ?? 15);
+    const maxPages = Number.isFinite(maxPagesRaw) && maxPagesRaw > 0 ? Math.min(maxPagesRaw, 50) : 15;
+    const summary = await syncGroupsIoTopicSignals(pool, {
+      apiKey: process.env.GROUPS_IO_API_KEY ?? "",
+      groupName: process.env.GROUPS_IO_GROUP_NAME,
+      maxPages,
+      suggestionThreshold: Number(process.env.GUIDE_SUGGESTION_THRESHOLD ?? 10) || 10,
+      dryRun: false,
+    });
+    invalidateBootstrapCache(pool);
+    res.json({ ok: true, summary });
+  } catch (err) {
+    handleDbError(res, err, "POST /api/admin/sync/groupsio");
   }
 });
 
