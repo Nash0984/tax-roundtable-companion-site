@@ -33,7 +33,7 @@ VALUES
   (
     'irs-pub-5325-training-cert',
     'starter-link',
-    'IRS Pub. 5325 — VITA/TCE Training and Certification',
+    'IRS Pub. 5325 — Fact Sheet: Filing Season Training for SPEC Partners and Volunteers',
     'https://www.irs.gov/pub/irs-pdf/p5325.pdf',
     'Official IRS overview of annual volunteer certification requirements, Link & Learn Taxes tracks, and Form 13615.',
     18,
