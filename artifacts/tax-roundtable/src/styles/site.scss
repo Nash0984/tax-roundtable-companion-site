@@ -2828,10 +2828,10 @@ textarea.input { min-height: 128px; resize: vertical; }
   min-height: 36px;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.prwora-seg-btn:hover { border-color: var(--accent, #005ea2); }
+.prwora-seg-btn:hover { border-color: var(--navy); }
 .prwora-seg-btn.is-active {
-  background: var(--accent, #005ea2);
-  border-color: var(--accent, #005ea2);
+  background: var(--navy);
+  border-color: var(--navy);
   color: #ffffff;
 }
 .prwora-choice-row {
@@ -2858,11 +2858,11 @@ textarea.input { min-height: 128px; resize: vertical; }
 }
 .prwora-choice-card strong { font-size: 0.87rem; line-height: 1.3; }
 .prwora-choice-card span { font-size: 0.78rem; color: var(--ink2); line-height: 1.35; }
-.prwora-choice-card:hover { border-color: var(--accent, #005ea2); }
+.prwora-choice-card:hover { border-color: var(--navy); }
 .prwora-choice-card.is-active {
-  border-color: var(--accent, #005ea2);
+  border-color: var(--navy);
   background: #edf5ff;
-  box-shadow: 0 0 0 1px var(--accent, #005ea2);
+  box-shadow: 0 0 0 1px var(--navy);
 }
 .prwora-doc-bar { margin-top: 2px; }
 .prwora-doc-toggle {
@@ -2875,7 +2875,7 @@ textarea.input { min-height: 128px; resize: vertical; }
   gap: 6px;
   font-size: 0.83rem;
   font-weight: 600;
-  color: var(--accent, #005ea2);
+  color: var(--navy);
   cursor: pointer;
 }
 .prwora-doc-toggle svg.is-open { transform: rotate(180deg); }
@@ -2905,7 +2905,7 @@ textarea.input { min-height: 128px; resize: vertical; }
 }
 .prwora-doc-chip span { color: var(--ink2); }
 .prwora-doc-chip.is-active {
-  border-color: var(--accent, #005ea2);
+  border-color: var(--navy);
   background: #edf5ff;
 }
 .prwora-doc-note {
