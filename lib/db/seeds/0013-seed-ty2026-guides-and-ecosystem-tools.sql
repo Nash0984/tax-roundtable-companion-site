@@ -157,69 +157,6 @@ VALUES
     'Official federal VIN decoder to verify U.S. final assembly for the TY2026 passenger vehicle loan interest deduction (Schedule 1-A Part IV).',
     20,
     true
-  ),
-  (
-    'tool-graham-credits-benefits',
-    'tool',
-    'Quick Household Tax Credits & Benefits Screener',
-    'https://grahamoneill.com/tools/tax-credits-and-benefits-screening',
-    'Zero-PII TY2026 federal EITC, CTC, CDCC, and SNAP rough estimator for exit-desk benefits screening.',
-    21,
-    true
-  ),
-  (
-    'tool-graham-immigration-matrix',
-    'tool',
-    'Tax Credits & Benefits by Immigration Status Lookup',
-    'https://grahamoneill.com/tools/benefits-by-immigration-status',
-    'Zero-PII SSN vs. ITIN credit and federal benefit eligibility lookup for mixed-status and Form W-7 intake.',
-    22,
-    true
-  ),
-  (
-    'tool-graham-glossary-cure-kit',
-    'tool',
-    'Plain Language Benefits Glossary, Cure Packet Builder & Greeter Companion',
-    'https://grahamoneill.com/tools/plain-language-public-benefits-glossary',
-    'Zero-PII IRS notice and e-file reject cure packet builder plus bilingual EN/ES Form 13614-C greeter companion.',
-    23,
-    true
-  ),
-  (
-    'tool-graham-medical-exemption',
-    'tool',
-    'Medical Exemption Form Checker',
-    'https://grahamoneill.com/tools/medical-exemption-form-checker',
-    'Zero-PII completeness checker for SNAP and Medicaid medical or work-requirement exemption paperwork.',
-    24,
-    true
-  ),
-  (
-    'tool-cfa-getyourrefund',
-    'tool',
-    'Code for America GetYourRefund',
-    'https://www.getyourrefund.org/en',
-    'National virtual VITA platform (Assist and FileMyself) for taxpayers needing online or assisted tax filing.',
-    25,
-    true
-  ),
-  (
-    'tool-cfa-getyourrefund-faq',
-    'tool',
-    'GetYourRefund Bilingual Tax FAQ (EN/ES)',
-    'https://www.getyourrefund.org/en/faq',
-    'Plain-language English and Spanish taxpayer Q&As covering 2026 filing rules, IRS notices, and missing forms.',
-    26,
-    true
-  ),
-  (
-    'tool-cfa-530a-guide',
-    'tool',
-    'Code for America 530A Childhood Accounts Guide (Form 4547)',
-    'https://530a.getyourrefund.org/en/',
-    'Plain-language guide to Form 4547 childhood accounts and public-benefit interactions.',
-    27,
-    true
   )
 ON CONFLICT (id) DO UPDATE SET
   kind = EXCLUDED.kind,
