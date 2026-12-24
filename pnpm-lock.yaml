@@ -146,9 +146,9 @@ overrides:
   '@expo/ngrok-bin>@expo/ngrok-bin-win32-ia32': '-'
   '@expo/ngrok-bin>@expo/ngrok-bin-win32-x64': '-'
   esbuild: 0.28.2
-  js-yaml@4.3.2: https://npm.aikido.io/2ffcf1f5a71cc8276e902/js-yaml@4.3.2-aikido.1
+  js-yaml@<4.3.3: ^4.3.3
   postcss-selector-parser@<6.1.5: ^6.1.5
-  minimatch@10.2.6: https://npm.aikido.io/2ffcf1f5a71cc8276e902/minimatch@10.2.6-aikido.1
+  minimatch@<10.2.6: ^10.2.6
   plist@<5.0.1: ^5.0.1
   css-what@<8.1.0: ^8.1.0
 
@@ -521,8 +521,8 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1(ajv@8.20.0)
       js-yaml:
-        specifier: https://npm.aikido.io/2ffcf1f5a71cc8276e902/js-yaml@4.3.2-aikido.1
-        version: https://npm.aikido.io/2ffcf1f5a71cc8276e902/js-yaml@4.3.2-aikido.1
+        specifier: ^4.3.3
+        version: 4.3.3
       mdast-util-from-markdown:
         specifier: ^2.1.0
         version: 2.1.0
@@ -3580,9 +3580,8 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@https://npm.aikido.io/2ffcf1f5a71cc8276e902/js-yaml@4.3.2-aikido.1:
-    resolution: {tarball: https://npm.aikido.io/2ffcf1f5a71cc8276e902/js-yaml@4.3.2-aikido.1}
-    version: 4.3.2-aikido.1
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
   jsc-safe-url@0.2.4:
@@ -3921,9 +3920,8 @@ packages:
     resolution: {integrity: sha512-jf84uxzwiuiIVKiOLpfYk7N46TSy8ubTonmneY9vrpHNAnp0QBt2BxWV9dO3/j+BoVAb+a5G6YDPW3M5HOdMWQ==}
     engines: {node: '>=4'}
 
-  minimatch@https://npm.aikido.io/2ffcf1f5a71cc8276e902/minimatch@10.2.6-aikido.1:
-    resolution: {tarball: https://npm.aikido.io/2ffcf1f5a71cc8276e902/minimatch@10.2.6-aikido.1}
-    version: 10.2.6-aikido.1
+  minimatch@10.2.6:
+    resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
     engines: {node: 18 || 20 || >=22}
 
   minimist@1.2.8:
@@ -5733,7 +5731,7 @@ snapshots:
       chalk: 4.1.2
       debug: 4.4.3
       ignore: 5.3.2
-      minimatch: https://npm.aikido.io/2ffcf1f5a71cc8276e902/minimatch@10.2.6-aikido.1
+      minimatch: 10.2.6
       resolve-from: 5.0.0
       semver: 7.8.6
     transitivePeerDependencies:
@@ -5978,7 +5976,7 @@ snapshots:
     dependencies:
       '@babel/code-frame': 7.29.20
       chalk: 4.1.2
-      js-yaml: https://npm.aikido.io/2ffcf1f5a71cc8276e902/js-yaml@4.3.2-aikido.1
+      js-yaml: 4.3.3
 
   '@firebase/ai@1.4.1(@firebase/app-types@0.9.3)(@firebase/app@0.13.2)':
     dependencies:
@@ -8580,7 +8578,7 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@https://npm.aikido.io/2ffcf1f5a71cc8276e902/js-yaml@4.3.2-aikido.1:
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 
@@ -9213,7 +9211,7 @@ snapshots:
 
   mimic-fn@1.2.0: {}
 
-  minimatch@https://npm.aikido.io/2ffcf1f5a71cc8276e902/minimatch@10.2.6-aikido.1:
+  minimatch@10.2.6:
     dependencies:
       brace-expansion: 5.1.6
 
@@ -9360,7 +9358,7 @@ snapshots:
       execa: 9.6.1
       get-tsconfig: 4.14.6
       jiti: 2.7.0
-      js-yaml: https://npm.aikido.io/2ffcf1f5a71cc8276e902/js-yaml@4.3.2-aikido.1
+      js-yaml: 4.3.3
       json5: 2.2.3
       string-argv: 0.3.2
     optionalDependencies:
