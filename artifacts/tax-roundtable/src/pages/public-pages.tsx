@@ -191,88 +191,6 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
           </div>
         </div>
       </section>
-      {data.hotTopics && data.hotTopics.length > 0 && (() => {
-        const topTopics = data.hotTopics.slice(0, 4);
-        return (
-          <section className="wrap home-hot-topics" aria-labelledby="hot-topics-heading">
-            <div className="head-row">
-              <div>
-                <h2 id="hot-topics-heading">What volunteers are running into</h2>
-                <p className="hint">
-                  Guides and IRS forms matching the most active Roundtable discussions (no member
-                  names or listserv messages are shown).
-                </p>
-              </div>
-              <Link href="/reject-codes/">Find e-file reject guidance</Link>
-            </div>
-            <div className="hot-topics-grid">
-              {topTopics.map((topic) => {
-                const matchingGuides = data.guides
-                  .filter((g) => g.topicArea === topic.topicAreaId)
-                  .slice(0, 2);
-                return (
-                  <div key={topic.topicAreaId} className="hot-topic-card">
-                    <div className="hot-topic-head">
-                      <h3>{topic.topicName}</h3>
-                      <Badge tone={topic.possibleErrorsCount > 0 ? "b-amber" : "b-blue"}>
-                        {topic.messagesCount.toLocaleString()} threads
-                      </Badge>
-                    </div>
-                    {matchingGuides.length > 0 ? (
-                      <ul className="hot-topic-guide-links">
-                        {matchingGuides.map((guide) => (
-                          <li key={guide.slug}>
-                            <Link href={`/guides/${guide.slug}/`}>{plain(guide.title)}</Link>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      topic.topicDescription && (
-                        <p className="hot-topic-desc">{topic.topicDescription}</p>
-                      )
-                    )}
-                    {topic.namedReferences.length > 0 && (
-                      <div className="hot-topic-chips" aria-label={`Cited forms in ${topic.topicName}`}>
-                        {topic.namedReferences.slice(0, 3).map((reference) => {
-                          const label = reference.replace(/\bPub\.?\s+/gi, "Publication ");
-                          return (
-                            <Link
-                              key={reference}
-                              className="hot-topic-chip"
-                              href={`/search/?q=${encodeURIComponent(reference)}`}
-                            >
-                              {label}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    )}
-                    <div className="hot-topic-foot">
-                      {topic.possibleErrorsCount > 0 ? (
-                        <Link className="hot-topic-err" href="/errata/">
-                          Check {topic.possibleErrorsCount} flagged pub{" "}
-                          {topic.possibleErrorsCount === 1 ? "issue" : "issues"}
-                        </Link>
-                      ) : (
-                        <span className="hint">{topic.latestMonth}</span>
-                      )}
-                      <Link
-                        href={
-                          topic.topicAreaId === "software-and-efile"
-                            ? "/reject-codes/"
-                            : `/guides/?topic=${encodeURIComponent(topic.topicAreaId)}&year=all`
-                        }
-                      >
-                        All {topic.topicName.toLowerCase()}
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })()}
       {secondaryTasks.length > 0 && (
         <section className="wrap home-more-tasks" aria-labelledby="more-tasks-heading">
           <div className="head-row home-more-tasks-head">
@@ -312,34 +230,6 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
           <Link className="btn btn-outline" href="/calendar/">View dates and events <ChevronRight size={17} aria-hidden="true" /></Link>
           {locatorHref && <External href={locatorHref}>{locatorLink?.title || "IRS VITA/TCE site locator"}</External>}
         </div>
-      </section>
-      <section className="wrap section">
-        <details className="home-topics-disclosure">
-          <summary>
-            <span>Browse all {data.topics.length} reference topics</span>
-            <span className="hint">{data.guides.length} published guides</span>
-          </summary>
-          <div className="grid grid-topics">
-            {data.topics.map((topic) => {
-              const count = data.guides.filter((guide) => guide.topicArea === topic.id).length;
-              const topicHref =
-                topic.section === "site_ops"
-                  ? `/site-ops/#${topic.id}`
-                  : `/guides/?topic=${topic.id}&year=all`;
-              return (
-                <article className="card topic" key={topic.id}>
-                  <h3>
-                    <Link href={topicHref}>{topic.name}</Link>
-                  </h3>
-                  <p>{topic.description}</p>
-                  <p className="count" data-testid={`text-topic-count-${topic.id}`}>
-                    {count ? `${count} ${count === 1 ? "guide" : "guides"}` : "No guides yet"}
-                  </p>
-                </article>
-              );
-            })}
-          </div>
-        </details>
       </section>
       <section className="wrap section">
         <div className="head-row">
