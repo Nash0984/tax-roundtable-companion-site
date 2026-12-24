@@ -12,9 +12,6 @@
     "audit:deps": "pnpm audit --audit-level=high"
   },
   "private": true,
-  "dependencies": {
-    "@replit/connectors-sdk": "^0.7.0"
-  },
   "devDependencies": {
     "prettier": "^3.10.2",
     "typescript": "~5.9.3"
