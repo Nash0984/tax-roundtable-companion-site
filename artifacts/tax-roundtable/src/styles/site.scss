@@ -2665,6 +2665,49 @@ textarea.input { min-height: 128px; resize: vertical; }
   gap: 8px;
 }
 .hot-topic-head h3 { margin: 0; font-size: 0.98rem; line-height: 1.3; }
+.hot-topic-meter {
+  height: 7px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--head, #f0f4f8);
+  overflow: hidden;
+}
+.hot-topic-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--blue, #005ea2);
+}
+.hot-topic-meter-fill.is-alert {
+  background: #b55d00;
+}
+.hot-topic-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink2);
+  line-height: 1.4;
+}
+.hot-topic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hot-topic-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--head, #f7f9fc);
+  color: var(--blue, #005ea2);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  min-height: 28px;
+}
+.hot-topic-chip:hover {
+  border-color: var(--blue, #005ea2);
+  text-decoration: underline;
+}
 .hot-topic-refs { margin: 0; font-size: 0.84rem; color: var(--ink2); line-height: 1.45; }
 .hot-topic-foot {
   margin-top: auto;
@@ -2675,7 +2718,8 @@ textarea.input { min-height: 128px; resize: vertical; }
   gap: 8px;
   font-size: 0.84rem;
 }
-.hot-topic-err { color: #8a4b00; font-weight: 600; font-size: 0.78rem; }
+.hot-topic-err { color: #8a4b00; font-weight: 600; font-size: 0.78rem; text-decoration: none; }
+.hot-topic-err:hover { text-decoration: underline; }
 
 /* Unified database-driven source & privacy tooltip */
 .source-info-tip {

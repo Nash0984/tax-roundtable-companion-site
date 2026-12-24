@@ -190,58 +190,89 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
           </div>
         </div>
       </section>
-      {data.hotTopics && data.hotTopics.length > 0 && (
-        <section className="wrap home-hot-topics" aria-labelledby="hot-topics-heading">
-          <div className="head-row">
-            <div>
-              <h2 id="hot-topics-heading">Topics volunteers are discussing</h2>
-              <p className="hint">
-                Topic trends, thread counts, and reference links are shown. Member names and listserv
-                messages are not shown.
-              </p>
-            </div>
-            <Link href="/reject-codes/">Find e-file reject guidance</Link>
-          </div>
-          <div className="hot-topics-grid">
-            {data.hotTopics.slice(0, 4).map((topic) => (
-              <div key={topic.topicAreaId} className="hot-topic-card">
-                <div className="hot-topic-head">
-                  <h3>{topic.topicName}</h3>
-                  <Badge tone={topic.possibleErrorsCount > 0 ? "b-amber" : "b-blue"}>
-                    {topic.messagesCount.toLocaleString()} threads
-                  </Badge>
-                </div>
-                {topic.namedReferences.length > 0 && (
-                  <p className="hot-topic-refs">
-                    <strong>Most cited:</strong>{" "}
-                    {topic.namedReferences
-                      .slice(0, 4)
-                      .map((reference) => reference.replace(/\bPub\.?\s+/gi, "Publication "))
-                      .join(" · ")}
-                  </p>
-                )}
-                <div className="hot-topic-foot">
-                  {topic.possibleErrorsCount > 0 && (
-                      <span className="hot-topic-err">
-                        {topic.possibleErrorsCount} possible publication{" "}
-                        {topic.possibleErrorsCount === 1 ? "issue" : "issues"} flagged
-                      </span>
-                  )}
-                  <Link
-                    href={
-                      topic.topicAreaId === "software-and-efile"
-                        ? "/reject-codes/"
-                        : `/guides/?topic=${encodeURIComponent(topic.topicAreaId)}`
-                    }
-                  >
-                    Browse references
-                  </Link>
-                </div>
+      {data.hotTopics && data.hotTopics.length > 0 && (() => {
+        const topTopics = data.hotTopics.slice(0, 4);
+        const maxThreads = Math.max(...topTopics.map((t) => t.messagesCount), 1);
+        const totalThreads = topTopics.reduce((sum, t) => sum + t.messagesCount, 0) || 1;
+        return (
+          <section className="wrap home-hot-topics" aria-labelledby="hot-topics-heading">
+            <div className="head-row">
+              <div>
+                <h2 id="hot-topics-heading">What volunteers are talking about</h2>
+                <p className="hint">
+                  Live discussion volume and most-cited IRS forms from the Roundtable listserv (no
+                  member names or message text).
+                </p>
               </div>
-            ))}
-          </div>
-        </section>
-      )}
+              <Link href="/reject-codes/">Find e-file reject guidance</Link>
+            </div>
+            <div className="hot-topics-grid">
+              {topTopics.map((topic) => {
+                const barWidth = Math.max(12, Math.round((topic.messagesCount / maxThreads) * 100));
+                const sharePct = Math.max(1, Math.round((topic.messagesCount / totalThreads) * 100));
+                return (
+                  <div key={topic.topicAreaId} className="hot-topic-card">
+                    <div className="hot-topic-head">
+                      <h3>{topic.topicName}</h3>
+                      <Badge tone={topic.possibleErrorsCount > 0 ? "b-amber" : "b-blue"}>
+                        {sharePct}% · {topic.messagesCount.toLocaleString()}
+                      </Badge>
+                    </div>
+                    <div
+                      className="hot-topic-meter"
+                      role="img"
+                      aria-label={`${topic.topicName}: ${topic.messagesCount.toLocaleString()} threads (${sharePct}% of top topics)`}
+                    >
+                      <div
+                        className={`hot-topic-meter-fill${topic.possibleErrorsCount > 0 ? " is-alert" : ""}`}
+                        style={{ width: `${barWidth}%` }}
+                      />
+                    </div>
+                    {topic.topicDescription && (
+                      <p className="hot-topic-desc">{topic.topicDescription}</p>
+                    )}
+                    {topic.namedReferences.length > 0 && (
+                      <div className="hot-topic-chips" aria-label={`Most cited in ${topic.topicName}`}>
+                        {topic.namedReferences.slice(0, 4).map((reference) => {
+                          const label = reference.replace(/\bPub\.?\s+/gi, "Publication ");
+                          return (
+                            <Link
+                              key={reference}
+                              className="hot-topic-chip"
+                              href={`/search/?q=${encodeURIComponent(reference)}`}
+                            >
+                              {label}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <div className="hot-topic-foot">
+                      {topic.possibleErrorsCount > 0 ? (
+                        <Link className="hot-topic-err" href="/errata/">
+                          {topic.possibleErrorsCount} possible publication{" "}
+                          {topic.possibleErrorsCount === 1 ? "issue" : "issues"}
+                        </Link>
+                      ) : (
+                        <span className="hint">{topic.latestMonth}</span>
+                      )}
+                      <Link
+                        href={
+                          topic.topicAreaId === "software-and-efile"
+                            ? "/reject-codes/"
+                            : `/guides/?topic=${encodeURIComponent(topic.topicAreaId)}&year=all`
+                        }
+                      >
+                        Open guides
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
       {secondaryTasks.length > 0 && (
         <section className="wrap home-more-tasks" aria-labelledby="more-tasks-heading">
           <div className="head-row home-more-tasks-head">
