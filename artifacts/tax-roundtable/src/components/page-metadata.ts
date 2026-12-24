@@ -59,6 +59,12 @@ const pages: Record<string, PageMetadata> = {
       "Step-by-step fixes, TaxSlayer navigation paths, and IRS references for the most common VITA and TCE e-file reject codes.",
     noIndex: false,
   },
+  "/prwora": {
+    title: "PRWORA & Refundable Credits | Tax prep reference",
+    description:
+      "Zero-PII TY2026 eligibility check under Treasury Final Rule T.D. 10064 (91 FR 85190) for refundable tax credits, SSN vs. ITIN rules, and Schedule 3-A.",
+    noIndex: false,
+  },
   "/training": {
     title: "Volunteer training",
     description:
