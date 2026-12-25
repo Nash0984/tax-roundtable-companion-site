@@ -28,13 +28,13 @@ function NumberRow({ row, year }: { row: TaxNumberRow; year: number }) {
         {shown.notes && <span className="credits-note">{shown.notes}</span>}
       </th>
       <td className="num numbers-now" data-label={String(year)}>
-        {row.current?.valueText ?? "None"}
+        {row.current?.valueText ?? "Not listed"}
       </td>
       <td className="num" data-label={String(year - 1)}>
-        {row.prior?.valueText ?? "None"}
+        {row.prior?.valueText ?? "Not listed"}
       </td>
       <td className="num" data-label="Change">
-        {row.change || (row.prior ? "Changed" : "New")}
+        {row.change || (row.current && row.prior ? "Changed" : "Not listed")}
       </td>
       <td data-label="Source" className="numbers-source">
         {href ? <External href={href}>{shown.authorityCitation}</External> : shown.authorityCitation}

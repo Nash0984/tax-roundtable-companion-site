@@ -198,7 +198,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
       answer: null,
       providerId: provider.id,
       message:
-        "The generated answer did not pass sentence-level citation, figure, or quotation checks, so it was withheld. Review the matched tax parameters and verified sources below.",
+        "The answer did not pass our check against its sources, so it is not shown. The closest sources are below.",
       verification,
       evidence,
     });
@@ -427,7 +427,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
         answer: null,
         providerId: provider.id,
         message:
-          "The generated answer did not pass sentence-level citation, figure, or quotation checks, so it was withheld. Review the matched tax parameters and verified sources below.",
+          "The answer did not pass our check against its sources, so it is not shown. The closest sources are below.",
         verification,
         evidence,
       }),
