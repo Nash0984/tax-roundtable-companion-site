@@ -1,25 +1,30 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   AlertCircle,
   Baby,
   Calculator,
   Car,
-  Check,
   CheckCircle2,
   Clock,
   Compass,
-  Copy,
   Globe2,
   RotateCcw,
-  ShieldCheck,
 } from "lucide-react";
 import { Link } from "wouter";
+import { ChoiceGroup } from "@/components/choice-group";
 import {
   Breadcrumbs,
   External,
   PrepReferenceSubnav,
+  SiteDataGate,
   SiteShell,
 } from "@/components/content-ui";
+import { CopyNoteButton } from "@/components/copy-note-button";
+import { formatDate, type SiteBootstrapData } from "@/lib/site-data";
+import { freeFilingOptions, type FilingQuestions } from "@/tools/free-filing-options";
+import { priorTaxYears, refundDeadline } from "@/tools/refund-deadlines";
+import { schedule1ADeductions, type Schedule1AFilingStatus } from "@/tools/schedule-1a-deductions";
+import { substantialPresence } from "@/tools/substantial-presence";
 
 type ToolTab = "vin" | "spt" | "obbba" | "530a" | "triage" | "refund-cutoff";
 
@@ -35,6 +40,46 @@ interface VinDecodeApiResponse {
   error?: string;
 }
 
+const dollars = (value: number) => `$${Math.round(value).toLocaleString("en-US")}`;
+
+function NumberField({
+  label,
+  hint,
+  value,
+  onChange,
+  max,
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  onChange: (value: string) => void;
+  max?: number;
+}) {
+  return (
+    <label className="tools-field">
+      <span>{label}</span>
+      {hint && <small>{hint}</small>}
+      <input
+        type="number"
+        inputMode="decimal"
+        min={0}
+        max={max}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+
+function StartOver({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="figures-action-btn" onClick={onClick}>
+      <RotateCcw size={14} aria-hidden="true" />
+      <span>Start over</span>
+    </button>
+  );
+}
+
 function VinDecoderTool() {
   const [vinInput, setVinInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -45,7 +90,7 @@ function VinDecoderTool() {
     e.preventDefault();
     const cleaned = vinInput.trim().toUpperCase();
     if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(cleaned)) {
-      setError("Enter a valid 17-character VIN (letters I, O, and Q are not used).");
+      setError("Enter a valid 17-character VIN (the letters I, O and Q are never used).");
       setResult(null);
       return;
     }
@@ -72,24 +117,26 @@ function VinDecoderTool() {
     <div className="card tools-panel">
       <div className="tools-panel-head">
         <div>
-          <h2>Vehicle VIN Final Assembly Check (Schedule 1-A Part IV)</h2>
+          <h2>Was the car assembled in the United States?</h2>
           <p className="hint">
-            Verify U.S. final assembly via the federal NHTSA vPIC API for the TY2025–2028 Car Loan
-            Interest Deduction (up to $10,000; new personal-use vehicle loan originated after Dec.
-            31, 2024).
+            The car loan interest deduction is only for a new vehicle with final assembly in the
+            United States, bought for personal use with a loan made after December 31, 2024. The
+            vehicle identification number (VIN) is sent to the federal vehicle database. Do not
+            enter anything else about the client.
           </p>
         </div>
       </div>
 
       <form className="tools-vin-form" onSubmit={handleDecode}>
-        <label htmlFor="vin-input" className="sr-only">
-          17-character Vehicle Identification Number (VIN)
+        <label htmlFor="vin-input" className="tools-sublabel tools-vin-label">
+          VIN (17 letters and numbers)
         </label>
         <input
           id="vin-input"
           type="text"
           maxLength={17}
-          placeholder="Enter 17-character VIN (e.g. 1FTFW1E50NFA00001)"
+          aria-describedby="vin-where"
+          autoComplete="off"
           value={vinInput}
           onChange={(e) => setVinInput(e.target.value.toUpperCase())}
           className="tools-input"
@@ -98,6 +145,10 @@ function VinDecoderTool() {
           {loading ? "Checking…" : "Check VIN"}
         </button>
       </form>
+
+      <p className="hint" id="vin-where">
+        Find it on the loan papers, the registration, or the driver's side of the dashboard.
+      </p>
 
       {error && (
         <div className="prwora-result is-restricted" role="alert">
@@ -126,7 +177,7 @@ function VinDecoderTool() {
               </strong>
             </div>
             <span className={`prwora-pill ${result.isUsAssembled ? "is-ok" : "is-no"}`}>
-              {result.isUsAssembled ? "U.S. Final Assembly" : "Non-U.S. Assembly"}
+              {result.isUsAssembled ? "Assembled in the U.S." : result.plantCountry ? "Assembled elsewhere" : "Not reported"}
             </span>
           </div>
           <p className="prwora-verdict-sub">
@@ -138,832 +189,539 @@ function VinDecoderTool() {
             </strong>
             .{" "}
             {result.isUsAssembled
-              ? "Meets the U.S. final assembly requirement if the loan is for a new personal-use vehicle originated after Dec. 31, 2024."
-              : "Vehicles assembled outside the United States do not qualify for the Schedule 1-A Part IV Car Loan Interest Deduction."}
+              ? "The car meets the assembly rule. Check the other rules in the guide."
+              : result.plantCountry
+                ? "The interest on this car's loan is not deductible."
+                : "The database does not say where this car was assembled. Look at the label on the driver's door frame or ask the dealer."}
           </p>
         </div>
       )}
 
       <p className="hint">
-        Official source:{" "}
-        <External href="https://vpic.nhtsa.dot.gov/decoder/">NHTSA vPIC VIN Decoder</External> ·{" "}
-        <Link href="/guides/working-families-tax-cuts-schedule-1a/">
-          Schedule 1-A deduction guide
-        </Link>
+        Source:{" "}
+        <External href="https://vpic.nhtsa.dot.gov/decoder/">NHTSA VIN decoder</External> ·{" "}
+        <Link href="/guides/working-families-tax-cuts-schedule-1a/">Guide to these deductions</Link>
       </p>
     </div>
   );
 }
 
-function SubstantialPresenceTool() {
-  const [days2026, setDays2026] = useState("120");
-  const [days2025, setDays2025] = useState("120");
-  const [days2024, setDays2024] = useState("120");
-  const [exemptStudent, setExemptStudent] = useState(false);
+function SubstantialPresenceTool({ taxYear }: { taxYear: number }) {
+  const [exempt, setExempt] = useState<"yes" | "no" | null>(null);
+  const [thisYear, setThisYear] = useState("");
+  const [lastYear, setLastYear] = useState("");
+  const [yearBefore, setYearBefore] = useState("");
 
-  const calc = useMemo(() => {
-    if (exemptStudent) {
-      return {
-        weighted: 0,
-        resident: false,
-        reason:
-          "Exempt individual (F/J/M/Q student within first 5 calendar years or teacher/trainee within 2 of 6 years): days in exempt status do not count toward SPT. Prepare Form 1040-NR and Form 8843 (refer if site lacks Foreign Student certification).",
-      };
-    }
-    const d26 = Math.max(0, Math.min(365, Number(days2026) || 0));
-    const d25 = Math.max(0, Math.min(365, Number(days2025) || 0));
-    const d24 = Math.max(0, Math.min(366, Number(days2024) || 0));
-    const weighted = d26 + d25 / 3 + d24 / 6;
-    const resident = d26 >= 31 && weighted >= 183;
-    return {
-      weighted,
-      resident,
-      reason: resident
-        ? "Meets both the 31-day current-year test and 183-day weighted 3-year test. Treated as a U.S. resident alien for tax purposes (Form 1040) unless a closer-connection or treaty tie-breaker applies."
-        : d26 < 31
-          ? "Fewer than 31 days in the U.S. during 2026. Treated as a nonresident alien (Form 1040-NR)."
-          : "Weighted 3-year total is below 183 days. Treated as a nonresident alien (Form 1040-NR).",
-    };
-  }, [days2024, days2025, days2026, exemptStudent]);
+  const counted = substantialPresence(taxYear, {
+    thisYear: Number(thisYear),
+    lastYear: Number(lastYear),
+    yearBefore: Number(yearBefore),
+  });
+  const ready = exempt === "yes" || (exempt === "no" && thisYear !== "");
+  const resident = exempt === "no" && counted.isResident;
 
   return (
     <div className="card tools-panel">
-      <div className="tools-panel-head">
-        <div>
-          <h2>Substantial Presence Test (Pub 4011 — Form 1040 vs. 1040-NR)</h2>
-          <p className="hint">
-            Determine whether a non-U.S. citizen without a green card is a resident alien (Form
-            1040) or nonresident alien (Form 1040-NR) for TY2026.
-          </p>
-        </div>
+      <div>
+        <h2>Form 1040 or Form 1040-NR?</h2>
+        <p className="hint">
+          For a client who is not a U.S. citizen and has no green card. A green card holder is a
+          resident and files Form 1040. This is the IRS substantial presence test.
+        </p>
       </div>
 
-      <label className="prwora-doc-chip tools-check">
-        <input
-          type="checkbox"
-          checked={exemptStudent}
-          onChange={(e) => setExemptStudent(e.target.checked)}
-        />
-        <span>
-          <strong>Exempt individual</strong> (F/J/M/Q student in first 5 calendar years or
-          teacher/trainee in 2 of last 6 years)
-        </span>
-      </label>
+      <ChoiceGroup
+        legend="Are the client's days exempt from the count?"
+        hint="Usually a student on an F, J, M or Q visa in their first 5 calendar years, or a teacher or trainee on a J or Q visa in 2 of the last 6 years."
+        choices={[
+          { value: "yes", label: "Yes, exempt" },
+          { value: "no", label: "No" },
+        ]}
+        value={exempt}
+        onChange={setExempt}
+      />
 
-      {!exemptStudent && (
+      {exempt === "no" && (
         <div className="tools-num-grid">
-          <label className="tools-field">
-            <span>2026 days in U.S. (× 1)</span>
-            <input
-              type="number"
-              min={0}
-              max={365}
-              value={days2026}
-              onChange={(e) => setDays2026(e.target.value)}
-            />
-          </label>
-          <label className="tools-field">
-            <span>2025 days in U.S. (× 1/3)</span>
-            <input
-              type="number"
-              min={0}
-              max={365}
-              value={days2025}
-              onChange={(e) => setDays2025(e.target.value)}
-            />
-          </label>
-          <label className="tools-field">
-            <span>2024 days in U.S. (× 1/6)</span>
-            <input
-              type="number"
-              min={0}
-              max={366}
-              value={days2024}
-              onChange={(e) => setDays2024(e.target.value)}
-            />
-          </label>
+          <NumberField label={`Days in the U.S. in ${taxYear}`} value={thisYear} onChange={setThisYear} max={366} />
+          <NumberField label={`Days in ${taxYear - 1}`} value={lastYear} onChange={setLastYear} max={366} />
+          <NumberField label={`Days in ${taxYear - 2}`} value={yearBefore} onChange={setYearBefore} max={366} />
         </div>
       )}
 
-      <div
-        className={`prwora-result ${calc.resident ? "is-eligible" : "is-restricted"}`}
-        role="status"
-        aria-live="polite"
-      >
-        <div className="prwora-verdict-bar">
-          <div className="prwora-result-title">
-            {calc.resident ? (
+      <div role="status" aria-live="polite">
+        {ready && (
+          <div className="prwora-result is-eligible">
+            <div className="prwora-result-title">
               <CheckCircle2 size={20} aria-hidden="true" />
-            ) : (
-              <AlertCircle size={20} aria-hidden="true" />
-            )}
-            <strong>
-              {calc.resident
-                ? "Resident alien for tax purposes (Form 1040)"
-                : "Nonresident alien (Form 1040-NR)"}
-            </strong>
+              <strong>{resident ? "Resident: Form 1040" : "Nonresident: Form 1040-NR"}</strong>
+            </div>
+            <p className="prwora-verdict-sub">
+              {exempt === "yes"
+                ? "Exempt days do not count. The client also files Form 8843. Only a volunteer with the Foreign Student certification can prepare this return."
+                : counted.under31Days
+                  ? `The client was here fewer than 31 days in ${taxYear}. Only a volunteer with the Foreign Student certification can prepare this return.`
+                  : resident
+                    ? `The count is ${counted.countedDays.toFixed(1)} days, and 183 meets the test. A tax treaty or a closer connection to another country can change this.`
+                    : `The count is ${counted.countedDays.toFixed(1)} days, under the 183 that meet the test. Only a volunteer with the Foreign Student certification can prepare this return.`}
+            </p>
           </div>
-          {!exemptStudent && (
-            <span className={`prwora-pill ${calc.resident ? "is-ok" : "is-warn"}`}>
-              Weighted total: {calc.weighted.toFixed(1)} days
-            </span>
-          )}
-        </div>
-        <p className="prwora-verdict-sub">{calc.reason}</p>
+        )}
       </div>
 
       <p className="hint">
-        <Link href="/guides/foreign-student-and-nonresident-form-1040nr/">
-          Foreign Student &amp; Form 1040-NR guide
-        </Link>
+        Source: <External href="https://www.irs.gov/individuals/international-taxpayers/substantial-presence-test">IRS substantial presence test</External> ·{" "}
+        <Link href="/guides/foreign-student-and-nonresident-form-1040nr/">Guide to Form 1040-NR</Link>
       </p>
     </div>
   );
 }
 
-/** Schedule 1-A Part II & III decrease fractional $1,000 increments to the next lower whole number; Part IV increases to the next higher whole number. */
-function phaseOut(
-  raw: number,
-  magi: number,
-  threshold: number,
-  ratePerThousand: number,
-  rounding: "floor" | "ceil",
-): number {
-  if (raw <= 0) return 0;
-  if (magi <= threshold) return raw;
-  const ratio = (magi - threshold) / 1000;
-  const steps = rounding === "ceil" ? Math.ceil(ratio) : Math.floor(ratio);
-  return Math.max(0, raw - steps * ratePerThousand);
-}
+function Schedule1AEstimator({ taxYear }: { taxYear: number }) {
+  const blank = { modifiedAgi: "", tips: "", overtimePremium: "", carLoanInterest: "" };
+  const [filingStatus, setFilingStatus] = useState<Schedule1AFilingStatus | null>(null);
+  const [entries, setEntries] = useState(blank);
+  const [peopleAge65, setPeopleAge65] = useState<"0" | "1" | "2">("0");
+  const [timeAndAHalf, setTimeAndAHalf] = useState("");
+  const enter = (key: keyof typeof blank) => (value: string) =>
+    setEntries((current) => ({ ...current, [key]: value }));
 
-function Schedule1AEstimator() {
-  const [mfj, setMfj] = useState(false);
-  const [mfs, setMfs] = useState(false);
-  const [magi, setMagi] = useState("45000");
-  const [tips, setTips] = useState("0");
-  const [overtime, setOvertime] = useState("0");
-  const [paystubOtTotal, setPaystubOtTotal] = useState("");
-  const [carInterest, setCarInterest] = useState("0");
-  const [seniors65, setSeniors65] = useState("0");
-  const [copied, setCopied] = useState(false);
-
-  const paystubPremium = Math.round((Math.max(0, Number(paystubOtTotal) || 0) / 3) * 100) / 100;
-
-  function resetAll() {
-    setMfj(false);
-    setMfs(false);
-    setMagi("45000");
-    setTips("0");
-    setOvertime("0");
-    setPaystubOtTotal("");
-    setCarInterest("0");
-    setSeniors65("0");
-    setCopied(false);
-  }
-
-  const calc = useMemo(() => {
-    const m = Math.max(0, Number(magi) || 0);
-    const tipsCap = mfs
-      ? 0
-      : phaseOut(Math.min(25000, Math.max(0, Number(tips) || 0)), m, mfj ? 300000 : 150000, 100, "floor");
-    const otMax = mfj ? 25000 : 12500;
-    const otCap = mfs
-      ? 0
-      : phaseOut(Math.min(otMax, Math.max(0, Number(overtime) || 0)), m, mfj ? 300000 : 150000, 100, "floor");
-    const carCap = phaseOut(
-      Math.min(10000, Math.max(0, Number(carInterest) || 0)),
-      m,
-      mfj ? 200000 : 100000,
-      200,
-      "ceil",
-    );
-    const seniorCount = Math.min(mfj ? 2 : 1, Math.max(0, Number(seniors65) || 0));
-    const seniorCap = mfs
-      ? 0
-      : Math.max(
-          0,
-          seniorCount * 6000 - Math.max(0, m - (mfj ? 150000 : 75000)) * 0.06,
-        );
-
-    const total = tipsCap + otCap + carCap + seniorCap;
-    return { tipsCap, otCap, carCap, seniorCap, total };
-  }, [carInterest, magi, mfj, mfs, overtime, seniors65, tips]);
+  const ready = filingStatus !== null && entries.modifiedAgi !== "";
+  const result = schedule1ADeductions({
+    filingStatus: filingStatus ?? "single",
+    modifiedAgi: Number(entries.modifiedAgi),
+    tips: Number(entries.tips),
+    overtimePremium: Number(entries.overtimePremium),
+    carLoanInterest: Number(entries.carLoanInterest),
+    peopleAge65: Number(peopleAge65),
+  });
+  const rows: [string, number][] = [
+    ["Tips", result.tips],
+    ["Overtime", result.overtime],
+    ["Car loan interest", result.carLoanInterest],
+    ["Age 65 or older", result.seniors],
+  ];
+  const premium = Math.round(Math.max(0, Number(timeAndAHalf) || 0) / 3);
 
   return (
     <div className="card tools-panel">
-      <div className="tools-panel-head">
-        <div>
-          <h2>Schedule 1-A (OBBBA) Deduction Estimator (TY2025–2028)</h2>
-          <p className="hint">
-            Uses official IRS Schedule 1-A rounding rules (Parts II–III floor $1,000 steps; Part IV
-            rounds up $1,000 steps). Available whether itemizing or taking the standard deduction.
-          </p>
-        </div>
+      <div>
+        <h2>Tips, overtime, car loan and age 65 deductions</h2>
+        <p className="hint">
+          An estimate of Schedule 1-A for {taxYear}. The client can take these with the standard
+          deduction or with itemized deductions. TaxSlayer has the final amount.
+        </p>
       </div>
 
-      <div className="prwora-seg" role="radiogroup" aria-label="Filing status for Schedule 1-A">
-        <button
-          type="button"
-          className={`prwora-seg-btn ${!mfj && !mfs ? "is-active" : ""}`}
-          onClick={() => {
-            setMfj(false);
-            setMfs(false);
-          }}
-        >
-          Single / HoH / QSS
-        </button>
-        <button
-          type="button"
-          className={`prwora-seg-btn ${mfj ? "is-active" : ""}`}
-          onClick={() => {
-            setMfj(true);
-            setMfs(false);
-          }}
-        >
-          Married Filing Jointly
-        </button>
-        <button
-          type="button"
-          className={`prwora-seg-btn ${mfs ? "is-active" : ""}`}
-          onClick={() => {
-            setMfj(false);
-            setMfs(true);
-          }}
-        >
-          Married Filing Separately
-        </button>
-      </div>
+      <ChoiceGroup
+        legend="Filing status"
+        choices={[
+          { value: "single", label: "Single, head of household or surviving spouse" },
+          { value: "joint", label: "Married filing jointly" },
+          { value: "separate", label: "Married filing separately" },
+        ]}
+        value={filingStatus}
+        onChange={(next) => {
+          setFilingStatus(next);
+          if (next !== "joint" && peopleAge65 === "2") setPeopleAge65("1");
+        }}
+      />
 
       <div className="tools-num-grid">
-        <label className="tools-field">
-          <span>Estimated MAGI ($)</span>
-          <input type="number" min={0} value={magi} onChange={(e) => setMagi(e.target.value)} />
-        </label>
-        <label className="tools-field">
-          <span>Qualified tips ($)</span>
-          <input type="number" min={0} value={tips} onChange={(e) => setTips(e.target.value)} />
-        </label>
-        <label className="tools-field">
-          <span>Qualified overtime (0.5x premium $)</span>
-          <input type="number" min={0} value={overtime} onChange={(e) => setOvertime(e.target.value)} />
-        </label>
-        <label className="tools-field">
-          <span>U.S.-assembled car loan interest ($)</span>
-          <input
-            type="number"
-            min={0}
-            value={carInterest}
-            onChange={(e) => setCarInterest(e.target.value)}
-          />
-        </label>
-        <label className="tools-field">
-          <span>Eligible spouses age 65+ (0–{mfj ? 2 : 1})</span>
-          <input
-            type="number"
-            min={0}
-            max={mfj ? 2 : 1}
-            value={seniors65}
-            onChange={(e) => setSeniors65(e.target.value)}
-          />
-        </label>
+        <NumberField label="Adjusted gross income ($)" hint="Form 1040, line 11b" value={entries.modifiedAgi} onChange={enter("modifiedAgi")} />
+        <NumberField label="Qualified tips ($)" hint="W-2 box 12, code TP" value={entries.tips} onChange={enter("tips")} />
+        <NumberField label="Overtime premium ($)" hint="W-2 box 12, code TT" value={entries.overtimePremium} onChange={enter("overtimePremium")} />
+        <NumberField label="Car loan interest ($)" hint="New car assembled in the U.S." value={entries.carLoanInterest} onChange={enter("carLoanInterest")} />
       </div>
 
-      <details className="prwora-disclosure" style={{ marginBottom: 14 }}>
+      <ChoiceGroup
+        legend={`Filers born before January 2, ${taxYear - 64}`}
+        choices={
+          filingStatus === "joint"
+            ? [
+                { value: "0", label: "None" },
+                { value: "1", label: "One spouse" },
+                { value: "2", label: "Both spouses" },
+              ]
+            : [
+                { value: "0", label: "No" },
+                { value: "1", label: "Yes" },
+              ]
+        }
+        value={peopleAge65}
+        onChange={setPeopleAge65}
+      />
+
+      <details className="prwora-disclosure">
         <summary>
-          <Calculator size={14} aria-hidden="true" /> Paystub overtime helper (convert 1.5x overtime pay to qualified 0.5x premium)
+          <Calculator size={14} aria-hidden="true" /> Work out the overtime premium from a pay stub
         </summary>
-        <div className="tools-num-grid" style={{ marginTop: 10 }}>
-          <label className="tools-field">
-            <span>Total 1.5x overtime pay on paystub ($)</span>
-            <input
-              type="number"
-              min={0}
-              placeholder="e.g. 6000"
-              value={paystubOtTotal}
-              onChange={(e) => setPaystubOtTotal(e.target.value)}
-            />
-          </label>
-          <div style={{ display: "flex", alignItems: "flex-end", gap: 10 }}>
+        <div className="tools-num-grid">
+          <NumberField
+            label="Total time-and-a-half pay ($)"
+            hint="Only the extra half is deductible, which is one third of this total."
+            value={timeAndAHalf}
+            onChange={setTimeAndAHalf}
+          />
+          <div className="tools-field-action">
             <button
               type="button"
               className="btn btn-outline"
-              disabled={paystubPremium <= 0}
-              onClick={() => setOvertime(String(Math.round(paystubPremium)))}
+              disabled={premium <= 0}
+              onClick={() => enter("overtimePremium")(String(premium))}
             >
-              Use 1/3 premium (${Math.round(paystubPremium).toLocaleString("en-US")})
+              Use {dollars(premium)}
             </button>
           </div>
         </div>
       </details>
 
-      <div className="prwora-result is-eligible" role="status" aria-live="polite">
-        <div className="prwora-verdict-bar">
-          <div className="prwora-result-title">
-            <Calculator size={20} aria-hidden="true" />
-            <strong>Estimated Schedule 1-A total: ${Math.round(calc.total).toLocaleString("en-US")}</strong>
+      <div role="status" aria-live="polite">
+        {ready && (
+          <div className="prwora-result is-eligible">
+            <div className="prwora-verdict-bar">
+              <div className="prwora-result-title">
+                <Calculator size={20} aria-hidden="true" />
+                <strong>Estimated deductions: {dollars(result.total)}</strong>
+              </div>
+              <div className="figures-row-actions">
+                <CopyNoteButton
+                  text={[
+                    `Schedule 1-A estimate, tax year ${taxYear}: ${dollars(result.total)}`,
+                    ...rows.map(([name, value]) => `${name}: ${dollars(value)}`),
+                  ].join("\n")}
+                />
+                <StartOver
+                  onClick={() => {
+                    setFilingStatus(null);
+                    setEntries(blank);
+                    setPeopleAge65("0");
+                    setTimeAndAHalf("");
+                  }}
+                />
+              </div>
+            </div>
+            <dl className="tools-breakdown">
+              {rows.map(([name, value]) => (
+                <div key={name}>
+                  <dt>{name}</dt>
+                  <dd>{dollars(value)}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="prwora-verdict-sub">
+              {filingStatus === "separate"
+                ? "A married client must file jointly to deduct tips or overtime, or to take the age 65 deduction."
+                : "Each person who had the tips or overtime, or who is 65 or older, needs a valid Social Security number."}
+            </p>
           </div>
-          <div className="figures-row-actions">
-            {mfs && (
-              <span className="prwora-pill is-warn">Tips, Overtime &amp; Senior require MFJ</span>
-            )}
-            <button
-              type="button"
-              className="figures-action-btn"
-              onClick={() => {
-                const status = mfj ? "MFJ" : mfs ? "MFS" : "Single/HoH/QSS";
-                const text = [
-                  `Schedule 1-A Estimate (no PII): $${Math.round(calc.total).toLocaleString("en-US")} total (${status}, MAGI $${Number(magi || 0).toLocaleString("en-US")})`,
-                  `- Tips: $${Math.round(calc.tipsCap).toLocaleString("en-US")} | Overtime: $${Math.round(calc.otCap).toLocaleString("en-US")} | Car interest: $${Math.round(calc.carCap).toLocaleString("en-US")} | Senior 65+: $${Math.round(calc.seniorCap).toLocaleString("en-US")}`,
-                ].join("\n");
-                void navigator.clipboard?.writeText(text);
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 2000);
-              }}
-            >
-              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-              <span>{copied ? "Copied" : "Copy note"}</span>
-            </button>
-            <button type="button" className="figures-action-btn" onClick={resetAll}>
-              <RotateCcw size={14} aria-hidden="true" />
-              <span>Reset</span>
-            </button>
-          </div>
-        </div>
-        <div className="prwora-table-wrap">
-          <table className="prwora-table">
-            <thead>
-              <tr>
-                <th>Schedule 1-A Part</th>
-                <th>Estimated deduction</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Part II — Qualified Tips</td>
-                <td><strong>${Math.round(calc.tipsCap).toLocaleString("en-US")}</strong></td>
-              </tr>
-              <tr>
-                <td>Part III — Qualified Overtime</td>
-                <td><strong>${Math.round(calc.otCap).toLocaleString("en-US")}</strong></td>
-              </tr>
-              <tr>
-                <td>Part IV — Car Loan Interest</td>
-                <td><strong>${Math.round(calc.carCap).toLocaleString("en-US")}</strong></td>
-              </tr>
-              <tr>
-                <td>Part V — Enhanced Senior (65+)</td>
-                <td><strong>${Math.round(calc.seniorCap).toLocaleString("en-US")}</strong></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Childhood530ATool() {
-  const [birthWindow, setBirthWindow] = useState<"2025_2028" | "under_18" | "18_plus">("2025_2028");
-  const [isUsCitizen, setIsUsCitizen] = useState(true);
-  const [hasValidSsn, setHasValidSsn] = useState(true);
-
-  const getsPilotDeposit = birthWindow === "2025_2028" && isUsCitizen && hasValidSsn;
-  const getsAccountOnly = birthWindow === "under_18" && hasValidSsn;
-
-  return (
-    <div className="card tools-panel">
-      <div className="tools-panel-head">
-        <div>
-          <h2>530A Childhood Accounts (Form 4547) &amp; § 6409 Benefit Protection</h2>
-          <p className="hint">
-            Check Form 4547 eligibility for a 530A account and the $1,000 Treasury pilot deposit,
-            plus federal benefit disregard rules.
-          </p>
-        </div>
-      </div>
-
-      <div className="prwora-seg" role="radiogroup" aria-label="Child age / birth window">
-        <button
-          type="button"
-          className={`prwora-seg-btn ${birthWindow === "2025_2028" ? "is-active" : ""}`}
-          onClick={() => setBirthWindow("2025_2028")}
-        >
-          Born 2025–2028
-        </button>
-        <button
-          type="button"
-          className={`prwora-seg-btn ${birthWindow === "under_18" ? "is-active" : ""}`}
-          onClick={() => setBirthWindow("under_18")}
-        >
-          Under 18 (born before 2025)
-        </button>
-        <button
-          type="button"
-          className={`prwora-seg-btn ${birthWindow === "18_plus" ? "is-active" : ""}`}
-          onClick={() => setBirthWindow("18_plus")}
-        >
-          Age 18 or older
-        </button>
-      </div>
-
-      <div className="prwora-doc-chips">
-        <label className="prwora-doc-chip tools-check">
-          <input
-            type="checkbox"
-            checked={isUsCitizen}
-            onChange={(e) => setIsUsCitizen(e.target.checked)}
-          />
-          <span>Child is a <strong>U.S. citizen</strong></span>
-        </label>
-        <label className="prwora-doc-chip tools-check">
-          <input
-            type="checkbox"
-            checked={hasValidSsn}
-            onChange={(e) => setHasValidSsn(e.target.checked)}
-          />
-          <span>Child has a <strong>valid SSN</strong> before election</span>
-        </label>
-      </div>
-
-      <div
-        className={`prwora-result ${getsPilotDeposit || getsAccountOnly ? "is-eligible" : "is-restricted"}`}
-        role="status"
-        aria-live="polite"
-      >
-        <div className="prwora-verdict-bar">
-          <div className="prwora-result-title">
-            {getsPilotDeposit || getsAccountOnly ? (
-              <CheckCircle2 size={20} aria-hidden="true" />
-            ) : (
-              <AlertCircle size={20} aria-hidden="true" />
-            )}
-            <strong>
-              {getsPilotDeposit
-                ? "Eligible for 530A account + $1,000 Treasury pilot deposit"
-                : getsAccountOnly
-                  ? "Eligible for 530A account election (no $1,000 pilot deposit)"
-                  : "Not eligible for Form 4547 election"}
-            </strong>
-          </div>
-          <span className={`prwora-pill ${getsPilotDeposit ? "is-ok" : getsAccountOnly ? "is-warn" : "is-no"}`}>
-            {getsPilotDeposit ? "File Form 4547 Part III" : getsAccountOnly ? "File Form 4547 Part II" : "Ineligible"}
-          </span>
-        </div>
-        <p className="prwora-verdict-sub">
-          {getsPilotDeposit
-            ? "Check Form 4547 Part III to elect the $1,000 Treasury pilot contribution. Excluded from T.D. 10064 (PRWORA) restrictions, though the child must have a valid SSN."
-            : getsAccountOnly
-              ? "Children under 18 with a valid SSN can open a 530A account via Form 4547, but the $1,000 pilot contribution is limited to U.S.-citizen children born 2025–2028."
-              : "Requires a qualifying child under age 18 with a valid SSN (and U.S. citizenship + 2025–2028 birth year for the $1,000 pilot deposit)."}
-        </p>
-        <p className="prwora-verdict-sub" style={{ marginBottom: 0 }}>
-          <strong>26 U.S.C. § 6409 benefit protection:</strong> Federal tax refunds (including EITC
-          and CTC) are disregarded as income and excluded from countable assets for{" "}
-          <strong>12 months from receipt</strong> across SNAP, Medicaid, SSI, and TANF.
-        </p>
+        )}
       </div>
 
       <p className="hint">
-        Official form:{" "}
-        <External href="https://www.irs.gov/pub/irs-pdf/f4547.pdf">IRS Form 4547</External> ·{" "}
-        <External href="https://www.irs.gov/instructions/i4547">Form 4547 Instructions</External>
+        Source: <External href="https://www.irs.gov/pub/irs-pdf/f1040s1a.pdf">IRS Schedule 1-A</External> ·{" "}
+        <Link href="/guides/working-families-tax-cuts-schedule-1a/">Guide to these deductions</Link>
       </p>
     </div>
   );
 }
 
-function ScopeTriageTool() {
-  const [incomeBand, setIncomeBand] = useState<"under_69" | "69_89" | "over_89">("under_69");
-  const [stateCode, setStateCode] = useState<"CO" | "NJ" | "OTHER">("OTHER");
-  const [noFedRequirement, setNoFedRequirement] = useState(false);
-  const [outOfScopeItem, setOutOfScopeItem] = useState(false);
-  const [copied, setCopied] = useState(false);
+function ChildAccountTool() {
+  const [born, setBorn] = useState<"2025-2028" | "under-18" | "adult" | null>(null);
+  const [citizen, setCitizen] = useState<"yes" | "no" | null>(null);
+  const [ssn, setSsn] = useState<"yes" | "no" | null>(null);
 
-  function resetTriage() {
-    setIncomeBand("under_69");
-    setStateCode("OTHER");
-    setNoFedRequirement(false);
-    setOutOfScopeItem(false);
-    setCopied(false);
-  }
-
-  const recommendation = useMemo(() => {
-    if (outOfScopeItem) {
-      return {
-        tone: "is-restricted" as const,
-        pill: "Out of VITA scope",
-        title: "Refer outside VITA/TCE",
-        detail:
-          "Items like rental property (except military), Schedule C losses, or complex digital asset trades are out of VITA/TCE scope (Pub 5683 / Pub 4012). Refer to a qualified preparer or LITC if controversy exists.",
-      };
-    }
-    if (noFedRequirement && (stateCode === "CO" || stateCode === "NJ")) {
-      return {
-        tone: "is-eligible" as const,
-        pill: `SimpleFile (${stateCode})`,
-        title: `Route to SimpleFile ${stateCode} State-Only (15 min)`,
-        detail:
-          stateCode === "CO"
-            ? "Colorado households with no federal filing requirement (<$15,000 Single / <$26,000 MFJ) can file state-only on SimpleFile with no income documents."
-            : "New Jersey households with no federal filing requirement (<$10,000 Single / <$20,000 MFJ) can claim state child credits on SimpleFile in ~15 minutes.",
-      };
-    }
-    if (incomeBand === "under_69") {
-      return {
-        tone: "is-eligible" as const,
-        pill: "In-person VITA or GetYourRefund Assist",
-        title: "Eligible for full-service VITA / TCE or GetYourRefund Assist",
-        detail:
-          "Serve in person at a local VITA/TCE site (use the IRS Site Locator for interpretation or paper intake) or route to GetYourRefund Assist (<$69,000, covering TY2023–2025).",
-      };
-    }
-    if (incomeBand === "69_89") {
-      return {
-        tone: "is-eligible" as const,
-        pill: "GetYourRefund FileMyself / FSA",
-        title: "Route to Facilitated Self-Assistance (FileMyself <$89,000)",
-        detail:
-          "Above the $69,000 full-service Assist threshold, taxpayers under $89,000 can self-prepare via GetYourRefund FileMyself (supports Form 1040-NR).",
-      };
-    }
-    return {
-      tone: "is-restricted" as const,
-      pill: "Above VITA income limit",
-      title: "Refer to IRS Free File / commercial self-prep",
-      detail:
-        "Household income exceeds the $89,000 FileMyself limit. Confirm whether local TCE (age 60+) or military VITA rules apply before turning away.",
-    };
-  }, [incomeBand, noFedRequirement, outOfScopeItem, stateCode]);
+  const yesNo = [
+    { value: "yes", label: "Yes" },
+    { value: "no", label: "No" },
+  ] as const;
+  const canOpen = (born === "2025-2028" || born === "under-18") && ssn === "yes";
+  const getsDeposit = canOpen && born === "2025-2028" && citizen === "yes";
+  const ready = born === "adult" || ssn === "no" || (canOpen && (born === "under-18" || citizen !== null));
 
   return (
     <div className="card tools-panel">
-      <div className="tools-panel-head">
-        <div>
-          <h2>VITA Scope &amp; Routing Triage (Pub 5683)</h2>
-          <p className="hint">
-            Route taxpayers at greeting between in-person VITA/TCE, GetYourRefund, SimpleFile
-            (CO/NJ), or out-of-scope referral.
-          </p>
-        </div>
-      </div>
-
-      <div className="tools-num-grid">
-        <div>
-          <p className="tools-sublabel">Household income</p>
-          <div className="prwora-seg">
-            <button
-              type="button"
-              className={`prwora-seg-btn ${incomeBand === "under_69" ? "is-active" : ""}`}
-              onClick={() => setIncomeBand("under_69")}
-            >
-              Under $69,000
-            </button>
-            <button
-              type="button"
-              className={`prwora-seg-btn ${incomeBand === "69_89" ? "is-active" : ""}`}
-              onClick={() => setIncomeBand("69_89")}
-            >
-              $69k–$89k
-            </button>
-            <button
-              type="button"
-              className={`prwora-seg-btn ${incomeBand === "over_89" ? "is-active" : ""}`}
-              onClick={() => setIncomeBand("over_89")}
-            >
-              Over $89,000
-            </button>
-          </div>
-        </div>
-        <div>
-          <p className="tools-sublabel">State</p>
-          <div className="prwora-seg">
-            {(["OTHER", "CO", "NJ"] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                className={`prwora-seg-btn ${stateCode === s ? "is-active" : ""}`}
-                onClick={() => setStateCode(s)}
-              >
-                {s === "OTHER" ? "Other state" : s}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="prwora-doc-chips">
-        <label className="prwora-doc-chip tools-check">
-          <input
-            type="checkbox"
-            checked={noFedRequirement}
-            onChange={(e) => setNoFedRequirement(e.target.checked)}
-          />
-          <span>No federal filing requirement (state credit only)</span>
-        </label>
-        <label className="prwora-doc-chip tools-check">
-          <input
-            type="checkbox"
-            checked={outOfScopeItem}
-            onChange={(e) => setOutOfScopeItem(e.target.checked)}
-          />
-          <span>Out-of-scope topic (rental, Schedule C loss, complex crypto)</span>
-        </label>
-      </div>
-
-      <div className={`prwora-result ${recommendation.tone}`} role="status" aria-live="polite">
-        <div className="prwora-verdict-bar">
-          <div className="prwora-result-title">
-            <Compass size={20} aria-hidden="true" />
-            <strong>{recommendation.title}</strong>
-          </div>
-          <div className="figures-row-actions">
-            <span className={`prwora-pill ${recommendation.tone === "is-eligible" ? "is-ok" : "is-warn"}`}>
-              {recommendation.pill}
-            </span>
-            <button
-              type="button"
-              className="figures-action-btn"
-              onClick={() => {
-                const text = [
-                  `Intake Triage Slip (no PII): ${recommendation.title} [${recommendation.pill}]`,
-                  `Income: ${incomeBand} | State: ${stateCode}${noFedRequirement ? " | No federal filing req" : ""}${outOfScopeItem ? " | Out-of-scope trigger" : ""}`,
-                  `Guidance: ${recommendation.detail}`,
-                ].join("\n");
-                void navigator.clipboard?.writeText(text);
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 2000);
-              }}
-            >
-              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-              <span>{copied ? "Copied" : "Copy note"}</span>
-            </button>
-            <button type="button" className="figures-action-btn" onClick={resetTriage}>
-              <RotateCcw size={14} aria-hidden="true" />
-              <span>Reset</span>
-            </button>
-          </div>
-        </div>
-        <p className="prwora-verdict-sub" style={{ marginBottom: 0 }}>
-          {recommendation.detail}
+      <div>
+        <h2>Can this child get a savings account and $1,000?</h2>
+        <p className="hint">
+          Form 4547 opens a Trump Account, a savings account for a child under 18. The Treasury adds
+          $1,000 for some children.
         </p>
       </div>
+
+      <ChoiceGroup
+        legend="When was the child born?"
+        choices={[
+          { value: "2025-2028", label: "2025 to 2028" },
+          { value: "under-18", label: "Before 2025, and under 18" },
+          { value: "adult", label: "18 or older" },
+        ]}
+        value={born}
+        onChange={setBorn}
+      />
+      <ChoiceGroup legend="Does the child have a Social Security number?" choices={yesNo} value={ssn} onChange={setSsn} />
+      {born === "2025-2028" && (
+        <ChoiceGroup legend="Is the child a U.S. citizen?" choices={yesNo} value={citizen} onChange={setCitizen} />
+      )}
+
+      <div role="status" aria-live="polite">
+        {ready && (
+          <div className={`prwora-result ${canOpen ? "is-eligible" : "is-restricted"}`}>
+            <div className="prwora-result-title">
+              {canOpen ? <CheckCircle2 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
+              <strong>
+                {getsDeposit
+                  ? "Yes: an account and the $1,000 deposit"
+                  : canOpen
+                    ? "An account, without the $1,000 deposit"
+                    : "Not eligible for an account"}
+              </strong>
+            </div>
+            <p className="prwora-verdict-sub">
+              {getsDeposit
+                ? "File Form 4547 and complete Part III to ask for the deposit."
+                : canOpen
+                  ? "File Form 4547. The deposit is only for U.S. citizen children born from 2025 to 2028."
+                  : "The child must be under 18 and have a Social Security number before the form is filed."}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <p className="hint">
+        Source: <External href="https://www.irs.gov/instructions/i4547">IRS instructions for Form 4547</External> ·{" "}
+        <Link href="/handouts/tax-refund-and-benefits/">Handout: refunds and public benefits</Link>
+      </p>
     </div>
   );
 }
 
-const REFUND_CUTOFF_YEARS: Array<{
-  taxYear: number;
-  standardDeadline: string;
-  extendedDeadline: string;
-  efileNote: string;
-}> = [
-  {
-    taxYear: 2022,
-    standardDeadline: "April 15, 2026",
-    extendedDeadline: "October 15, 2026",
-    efileNote: "IRS MeF e-file closed for TY2022; must paper-file Form 1040 if extension keeps the refund open, or verify if April 15, 2026 cutoff passed.",
-  },
-  {
-    taxYear: 2023,
-    standardDeadline: "April 15, 2027",
-    extendedDeadline: "October 15, 2027",
-    efileNote: "TY2023 prior-year return can still be e-filed during the 2027 filing season if MeF supports it; otherwise paper-file with certified mail.",
-  },
-  {
-    taxYear: 2024,
-    standardDeadline: "April 18, 2028",
-    extendedDeadline: "October 16, 2028",
-    efileNote: "Within the 3-year IRC § 6511 refund window. Pull IRS Wage & Income Transcript if W-2s or 1099s are missing.",
-  },
-  {
-    taxYear: 2025,
-    standardDeadline: "April 15, 2029",
-    extendedDeadline: "October 15, 2029",
-    efileNote: "Open for e-file and refund claims. Check Form 1040 withholding, EITC, and CTC eligibility.",
-  },
-];
+function FreeFilingTool({ data }: { data: SiteBootstrapData }) {
+  const [income, setIncome] = useState("");
+  const [scope, setScope] = useState<"yes" | "no" | null>(null);
+  const [mustFile, setMustFile] = useState<"yes" | "no" | null>(null);
+  const [home, setHome] = useState<FilingQuestions["home"]>("elsewhere");
 
-function RefundCutoffTool() {
-  const [selectedYear, setSelectedYear] = useState<number>(2023);
-  const [hadExtension, setHadExtension] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const limit = (key: string) =>
+    data.parameters.find((p) => p.parameterKey === key && p.taxYear === data.activeTaxYear);
+  const vita = limit("vita_general_income_guideline");
+  const irsFreeFile = limit("irs_free_file_agi_limit");
 
-  const info =
-    REFUND_CUTOFF_YEARS.find((row) => row.taxYear === selectedYear) ?? REFUND_CUTOFF_YEARS[1];
-  const cutoffStr = hadExtension ? info.extendedDeadline : info.standardDeadline;
-  const cutoffDate = new Date(cutoffStr);
-  const now = new Date();
-  const msLeft = cutoffDate.getTime() - now.getTime();
-  const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
-  const isOpen = daysLeft >= 0;
+  const ready = scope === "yes" || (scope === "no" && income !== "" && mustFile !== null);
+  const options =
+    ready && vita?.valueNumeric && irsFreeFile?.valueNumeric
+      ? freeFilingOptions(
+          {
+            income: Number(income),
+            outsideVolunteerScope: scope === "yes",
+            notRequiredToFile: mustFile === "no",
+            home,
+          },
+          { vita: vita.valueNumeric, irsFreeFile: irsFreeFile.valueNumeric },
+        )
+      : [];
 
   return (
     <div className="card tools-panel">
-      <div className="tools-panel-head">
-        <div>
-          <h2>Prior-Year 3-Year Refund Cutoff (IRC § 6511)</h2>
-          <p className="hint">
-            Check the statutory 3-year deadline to claim an unclaimed prior-year refund and what
-            records to pull when W-2s/1099s are missing.
-          </p>
-        </div>
+      <div>
+        <h2>Can we prepare this return?</h2>
+        <p className="hint">Use it at the front desk to send the client to the right free service.</p>
       </div>
 
-      <div className="tools-num-grid">
-        <div>
-          <p className="tools-sublabel">Prior tax year</p>
-          <div className="prwora-seg">
-            {REFUND_CUTOFF_YEARS.map((row) => (
-              <button
-                key={row.taxYear}
-                type="button"
-                className={`prwora-seg-btn ${selectedYear === row.taxYear ? "is-active" : ""}`}
-                onClick={() => setSelectedYear(row.taxYear)}
-              >
-                TY {row.taxYear}
-              </button>
-            ))}
+      <ChoiceGroup
+        legend="Does the return have any of these?"
+        hint={
+          <>
+            Rental income, a business loss, many digital asset sales, or another topic your site
+            cannot prepare. The Scope of Service chart in{" "}
+            <External href="https://www.irs.gov/pub/irs-pdf/p4012.pdf">Pub. 4012</External> has the
+            full list. Volunteers with the Military certification can prepare some rental income.
+          </>
+        }
+        choices={[
+          { value: "yes", label: "Yes" },
+          { value: "no", label: "No" },
+        ]}
+        value={scope}
+        onChange={setScope}
+      />
+
+      {scope === "no" && (
+        <>
+          <div className="tools-num-grid">
+            <NumberField label="Household income for the year ($)" value={income} onChange={setIncome} />
           </div>
-        </div>
-        <div style={{ display: "flex", alignItems: "flex-end" }}>
-          <label className="prwora-doc-chip tools-check">
-            <input
-              type="checkbox"
-              checked={hadExtension}
-              onChange={(e) => setHadExtension(e.target.checked)}
+          <ChoiceGroup
+            legend="Does the client have to file a federal return?"
+            choices={[
+              { value: "yes", label: "Yes, or not sure" },
+              { value: "no", label: "No" },
+            ]}
+            value={mustFile}
+            onChange={setMustFile}
+          />
+          {mustFile === "no" && (
+            <ChoiceGroup
+              legend="Where does the client live?"
+              choices={[
+                { value: "colorado", label: "Colorado" },
+                { value: "new-jersey", label: "New Jersey" },
+                { value: "elsewhere", label: "Somewhere else" },
+              ]}
+              value={home}
+              onChange={setHome}
             />
-            <span>Filed a timely Form 4868 extension (Oct. 15)</span>
-          </label>
-        </div>
+          )}
+        </>
+      )}
+
+      <div role="status" aria-live="polite">
+        {options.length > 0 && (
+          <div className="prwora-result is-eligible">
+            <div className="prwora-verdict-bar">
+              <div className="prwora-result-title">
+                <Compass size={20} aria-hidden="true" />
+                <strong>{scope === "yes" ? "We cannot prepare this return" : "Free ways to file"}</strong>
+              </div>
+              <div className="figures-row-actions">
+                <CopyNoteButton text={options.map((o) => `${o.name}: ${o.detail}`).join("\n")} />
+                <StartOver
+                  onClick={() => {
+                    setIncome("");
+                    setScope(null);
+                    setMustFile(null);
+                    setHome("elsewhere");
+                  }}
+                />
+              </div>
+            </div>
+            <ul className="tools-options">
+              {options.map((option) => (
+                <li key={option.id}>
+                  <strong>{option.href ? <External href={option.href}>{option.name}</External> : option.name}</strong>
+                  <span>{option.detail}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
-      <div
-        className={`prwora-result ${isOpen ? "is-eligible" : "is-restricted"}`}
-        role="status"
-        aria-live="polite"
-      >
-        <div className="prwora-verdict-bar">
-          <div className="prwora-result-title">
-            <Clock size={20} aria-hidden="true" />
-            <strong>
-              TY {info.taxYear} refund deadline: {cutoffStr}
-            </strong>
-          </div>
-          <div className="figures-row-actions">
-            <span className={`prwora-pill ${isOpen ? "is-ok" : "is-warn"}`}>
-              {isOpen ? `Open (${daysLeft} days left)` : "3-year window expired"}
-            </span>
-            <button
-              type="button"
-              className="figures-action-btn"
-              onClick={() => {
-                const text = [
-                  `TY ${info.taxYear} Refund Cutoff (no PII): ${cutoffStr} — ${isOpen ? `Open (${daysLeft} days left)` : "3-year window expired"}`,
-                  `Extension: ${hadExtension ? "Yes (Form 4868)" : "No"} | Note: ${info.efileNote}`,
-                  "Source: IRC § 6511(a)/(b)",
-                ].join("\n");
-                void navigator.clipboard?.writeText(text);
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 2000);
-              }}
-            >
-              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-              <span>{copied ? "Copied" : "Copy note"}</span>
-            </button>
-          </div>
-        </div>
-        <p className="prwora-verdict-sub">{info.efileNote}</p>
-        <ul className="reject-steps" style={{ marginTop: 8 }}>
-          <li>
-            <strong>Missing W-2 or 1099?</strong> Have the taxpayer sign in to their IRS Online
-            Account (or submit Form 4506-T) to get a free <strong>Wage &amp; Income Transcript</strong>.
-          </li>
-          <li>
-            <strong>Paper-filing near deadline:</strong> Send by USPS Certified Mail with Return
-            Receipt before {cutoffStr} to prove timely postmark under IRC § 7502.
-          </li>
-        </ul>
+      {vita && (
+        <p className="hint">
+          Source: <External href={vita.authorityUrl}>{vita.authorityCitation}</External>. Checked{" "}
+          {formatDate(vita.verifiedOn)}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function RefundDeadlineTool({ activeTaxYear }: { activeTaxYear: number }) {
+  const [year, setYear] = useState<string | null>(null);
+  const [extension, setExtension] = useState<"no" | "yes">("no");
+  const now = new Date();
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+  const result = year
+    ? refundDeadline(Number(year), { activeTaxYear, hadExtension: extension === "yes", today })
+    : null;
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>Is it too late to claim an old refund?</h2>
+        <p className="hint">
+          For a client who never filed for an earlier year. The IRS keeps the refund after three
+          years.
+        </p>
       </div>
+
+      <ChoiceGroup
+        legend="Which tax year?"
+        choices={priorTaxYears(activeTaxYear).map((value) => ({ value: String(value), label: String(value) }))}
+        value={year}
+        onChange={setYear}
+      />
+      <ChoiceGroup
+        legend="Did the client get an extension for that year?"
+        hint="They filed Form 4868 by the April deadline."
+        choices={[
+          { value: "no", label: "No, or not sure" },
+          { value: "yes", label: "Yes" },
+        ]}
+        value={extension}
+        onChange={setExtension}
+      />
+
+      <div role="status" aria-live="polite">
+        {result && (
+          <div className={`prwora-result ${result.isOpen ? "is-eligible" : "is-restricted"}`}>
+            <div className="prwora-verdict-bar">
+              <div className="prwora-result-title">
+                <Clock size={20} aria-hidden="true" />
+                <strong>
+                  {result.isOpen
+                    ? `File by ${formatDate(result.lastDay)}`
+                    : `The deadline was ${formatDate(result.lastDay)}`}
+                </strong>
+              </div>
+              <CopyNoteButton
+                text={`${result.taxYear} refund: ${result.isOpen ? "file by" : "deadline was"} ${formatDate(result.lastDay)}. ${result.canEfile ? "Can be e-filed." : "Must be mailed."}`}
+              />
+            </div>
+            <ul className="tools-options">
+              {result.isOpen ? (
+                <>
+                  <li>
+                    {result.daysLeft} {result.daysLeft === 1 ? "day" : "days"} left.
+                    {result.fallsOnWeekend && " The last day falls on a weekend, so file before it."}
+                  </li>
+                  <li>
+                    {result.canEfile
+                      ? `The IRS takes ${result.taxYear} returns by e-file this season.`
+                      : `The IRS no longer takes ${result.taxYear} returns by e-file. Print the return and send it by certified mail.`}
+                  </li>
+                  <li>
+                    If a W-2 or 1099 is missing, the client can get a wage and income transcript from
+                    their IRS online account or with Form 4506-T.
+                  </li>
+                </>
+              ) : (
+                <li>
+                  The IRS cannot pay this refund. Ask about disaster relief, military service in a
+                  combat zone, or a disability that kept the client from handling money, because
+                  each can move the deadline.
+                </li>
+              )}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      <p className="hint">
+        Source: <External href="https://www.irs.gov/filing/time-you-can-claim-a-credit-or-refund">IRS time limits for a refund</External> ·{" "}
+        <External href="https://www.irs.gov/pub/irs-pdf/p4164.pdf">Pub. 4164, e-file years</External>
+      </p>
     </div>
   );
 }
 
 const TOOL_TABS: Array<{ id: ToolTab; label: string; Icon: typeof Car }> = [
-  { id: "vin", label: "Car VIN check", Icon: Car },
-  { id: "spt", label: "1040 vs. 1040-NR", Icon: Globe2 },
-  { id: "obbba", label: "2025–2028 deductions", Icon: ShieldCheck },
-  { id: "530a", label: "530A child accounts", Icon: Baby },
-  { id: "triage", label: "In-scope check", Icon: Compass },
-  { id: "refund-cutoff", label: "3-year refund cutoff", Icon: Clock },
+  { id: "triage", label: "Can we prepare it?", Icon: Compass },
+  { id: "obbba", label: "Tips, overtime, age 65", Icon: Calculator },
+  { id: "vin", label: "Car assembly check", Icon: Car },
+  { id: "refund-cutoff", label: "Old refund deadline", Icon: Clock },
+  { id: "spt", label: "1040 or 1040-NR", Icon: Globe2 },
+  { id: "530a", label: "Child account and $1,000", Icon: Baby },
 ];
 
-export function ToolsPage() {
-  const initialTab = (() => {
-    if (typeof window === "undefined") return "vin" as ToolTab;
-    const param = new URLSearchParams(window.location.search).get("tab") as ToolTab | null;
-    return param && TOOL_TABS.some((t) => t.id === param) ? param : "vin";
-  })();
-  const [activeTab, setActiveTab] = useState<ToolTab>(initialTab);
+function ToolsPageContent({ data }: { data: SiteBootstrapData }) {
+  const [activeTab, setActiveTab] = useState<ToolTab>(() => {
+    const param = new URLSearchParams(window.location.search).get("tab");
+    return TOOL_TABS.find((tab) => tab.id === param)?.id ?? "triage";
+  });
 
   function handleTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const currentIndex = TOOL_TABS.findIndex((t) => t.id === activeTab);
@@ -991,10 +749,10 @@ export function ToolsPage() {
           ]}
         />
         <PrepReferenceSubnav active="tools" />
-        <h1>Calculators &amp; intake checks</h1>
+        <h1>Calculators and checks</h1>
         <p className="lead">
-          Quick checks for intake and quality review. Nothing entered here is saved or sent. Also
-          see the <Link href="/prwora/">Refundable credits check</Link>.
+          Quick checks for the front desk and quality review. Never enter a client's name or Social
+          Security number. Also see the <Link href="/prwora/">Refundable credits check</Link>.
         </p>
 
         <div
@@ -1024,12 +782,12 @@ export function ToolsPage() {
 
         {(
           [
+            { id: "triage", node: <FreeFilingTool data={data} /> },
+            { id: "obbba", node: <Schedule1AEstimator taxYear={data.activeTaxYear} /> },
             { id: "vin", node: <VinDecoderTool /> },
-            { id: "spt", node: <SubstantialPresenceTool /> },
-            { id: "obbba", node: <Schedule1AEstimator /> },
-            { id: "530a", node: <Childhood530ATool /> },
-            { id: "triage", node: <ScopeTriageTool /> },
-            { id: "refund-cutoff", node: <RefundCutoffTool /> },
+            { id: "refund-cutoff", node: <RefundDeadlineTool activeTaxYear={data.activeTaxYear} /> },
+            { id: "spt", node: <SubstantialPresenceTool taxYear={data.activeTaxYear} /> },
+            { id: "530a", node: <ChildAccountTool /> },
           ] as const
         ).map(({ id, node }) => (
           <div
@@ -1048,4 +806,8 @@ export function ToolsPage() {
       </div>
     </SiteShell>
   );
+}
+
+export function ToolsPage() {
+  return <SiteDataGate section="guides">{(data) => <ToolsPageContent data={data} />}</SiteDataGate>;
 }

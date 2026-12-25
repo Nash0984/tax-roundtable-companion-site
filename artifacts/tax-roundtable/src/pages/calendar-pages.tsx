@@ -287,7 +287,6 @@ export function CalendarPage() {
           tone="info"
           title="About these calendar listings"
           summary="IRS reference dates and approved partner events only"
-          role="note"
         >
           <p>
             IRS dates are reference points and can vary by circumstance; confirm deadlines with
