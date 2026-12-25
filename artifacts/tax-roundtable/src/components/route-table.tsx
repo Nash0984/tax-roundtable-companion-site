@@ -43,6 +43,12 @@ const FiguresPage = lazy(() =>
 const RejectCodesPage = lazy(() =>
   import("@/pages/reject-codes-page").then((m) => ({ default: m.RejectCodesPage })),
 );
+const HandoutsPage = lazy(() =>
+  import("@/pages/handouts-page").then((m) => ({ default: m.HandoutsPage })),
+);
+const HandoutPage = lazy(() =>
+  import("@/pages/handouts-page").then((m) => ({ default: m.HandoutPage })),
+);
 const TrainingPage = lazy(() =>
   import("@/pages/training-page").then((m) => ({ default: m.TrainingPage })),
 );
@@ -70,6 +76,8 @@ export function RouteTable() {
         <Route path="/search/" component={SiteSearchPage} />
         <Route path="/errata/" component={ErrataPage} />
         <Route path="/files/" component={FilesPage} />
+        <Route path="/handouts/" component={HandoutsPage} />
+        <Route path="/handouts/:id/" component={HandoutPage} />
         <Route path="/figures/" component={FiguresPage} />
         <Route path="/reject-codes/" component={RejectCodesPage} />
         <Route path="/prwora/" component={PrworaPage} />

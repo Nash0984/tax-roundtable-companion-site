@@ -28,6 +28,12 @@ Returns the training page data: `trainingSteps`, `trainingRoles` (with steps and
 - **Response `200 OK`**: JSON payload with the four training fields.
 - **Errors**: `503` (`DB_NOT_CONFIGURED`), `500` (`DB_ERROR`).
 
+### `GET /api/handouts`
+Returns active printable handouts from the `handouts` table (`migrations/0013-handouts.sql`), in display order. Section kinds are `steps`, `bullets`, `checklist`, `fields`, and `table`.
+
+- **Response `200 OK`**: `{ "handouts": [ ... ] }`
+- **Errors**: `503` (`DB_NOT_CONFIGURED`), `500` (`DB_ERROR`).
+
 ### `GET /api/parameters`
 Queries active effective-dated tax parameters with optional filters.
 
