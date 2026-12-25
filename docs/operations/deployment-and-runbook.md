@@ -10,7 +10,7 @@ The server applies pending files from `lib/db/migrations/` and `lib/db/seeds/` b
 - **Record**: each file that ran is named in `schema_migrations` and never runs again.
 - **Two starts at once**: a PostgreSQL advisory lock makes the second copy wait, then find nothing to do.
 - **One transaction**: all pending files commit together or not at all.
-- **Older files**: on the existing database, files up to seed 0015 are recorded without running, after a query confirms their tables or rows exist.
+- **Older files**: on the existing database, files up to seed 0015 are recorded without running, after a query confirms their tables or rows exist. Seed 0016 runs. The two handout files run only if their table or rows are absent.
 
 ### Adding an update
 

@@ -5,11 +5,15 @@
  * existed. It is a query returning true when the database has the file's effect.
  * On an existing database such a file is recorded without running, so it cannot
  * overwrite later edits. New files must not have it.
+ *
+ * `runIfAbsent` is for files that may or may not have been run by hand: record
+ * the file when `alreadyApplied` is true, and run it when it is not.
  */
 export interface DbUpdate {
   /** Path under lib/db. */
   file: string;
   alreadyApplied?: string;
+  runIfAbsent?: boolean;
 }
 
 const literals = (values: string[]) =>
@@ -341,4 +345,11 @@ export const DB_UPDATES: DbUpdate[] = [
     ],
   }) },
   { file: "seeds/0016-trim-home-tasks-and-community-link.sql" },
+  // Merged before this list existed, so either may already have been run by hand.
+  { file: "migrations/0013-handouts.sql", alreadyApplied: hasTables("handouts"), runIfAbsent: true },
+  {
+    file: "seeds/0017-seed-handouts.sql",
+    alreadyApplied: "SELECT EXISTS (SELECT 1 FROM handouts)",
+    runIfAbsent: true,
+  },
 ];

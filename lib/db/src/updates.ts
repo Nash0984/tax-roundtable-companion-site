@@ -59,21 +59,21 @@ async function assertEveryFileListed(dir: string, updates: DbUpdate[]) {
   }
 }
 
-/** Returns the older files the database does not show the effect of. */
-async function findMissing(client: PoolClient, updates: DbUpdate[]): Promise<string[]> {
-  const missing: string[] = [];
+/** Returns the files whose effect the database does not show. */
+async function findAbsent(client: PoolClient, updates: DbUpdate[]): Promise<DbUpdate[]> {
+  const absent: DbUpdate[] = [];
   await inOrder(updates, async (update) => {
     await client.query("SAVEPOINT presence");
     try {
-      if ((await scalar(client, update.alreadyApplied!)) !== true) missing.push(update.file);
+      if ((await scalar(client, update.alreadyApplied!)) !== true) absent.push(update);
       await client.query("RELEASE SAVEPOINT presence");
     } catch {
       // The query names a table or column that is not there.
       await client.query("ROLLBACK TO SAVEPOINT presence");
-      missing.push(update.file);
+      absent.push(update);
     }
   });
-  return missing;
+  return absent;
 }
 
 async function record(client: PoolClient, name: string) {
@@ -115,8 +115,10 @@ async function applyPending(
   // All updates share one transaction, so a database is never left half built.
   const isNewDatabase =
     (await scalar(client, "SELECT to_regclass('public.tax_seasons') IS NULL")) === true;
-  const adopted = isNewDatabase ? [] : pending.filter((update) => update.alreadyApplied);
-  const missing = await findMissing(client, adopted);
+  const checked = isNewDatabase ? [] : pending.filter((update) => update.alreadyApplied);
+  const absent = await findAbsent(client, checked);
+  const adopted = checked.filter((update) => !absent.includes(update));
+  const missing = absent.filter((update) => !update.runIfAbsent).map((update) => update.file);
   if (missing.length > 0) {
     throw new Error(
       `The database does not show these older files as applied: ${missing.join(", ")}. ` +

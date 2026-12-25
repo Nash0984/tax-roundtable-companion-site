@@ -14,10 +14,10 @@ import {
 
 const dbDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nameOf = (update: DbUpdate) => path.basename(update.file);
-const older = DB_UPDATES.filter((update) => update.alreadyApplied);
+const older = DB_UPDATES.filter((update) => update.alreadyApplied && !update.runIfAbsent);
+const HANDOUTS = ["0013-handouts.sql", "0017-seed-handouts.sql"];
 const TRIM = "0016-trim-home-tasks-and-community-link.sql";
 const POOL_SIZE = 4;
-const BOTH_PENDING = 2;
 // Error text naming the failed file and cause: matches "seeds/9002-bad.sql: division by zero", rejects "9002-bad.sql".
 const FAILED_SEED = /9002-bad\.sql.*division by zero/;
 // File name in an error: matches "9001-bad.sql failed", rejects "9001-bad-sql".
@@ -43,10 +43,12 @@ describe("database update list", () => {
     assert.equal(new Set(DB_UPDATES.map(nameOf)).size, DB_UPDATES.length);
   });
 
-  it("marks every file before 0016 as older, and lets 0016 run", () => {
+  it("marks every file before 0016 as older, and never requires a later one", () => {
     const trim = DB_UPDATES.findIndex((u) => nameOf(u) === TRIM);
     assert.ok(trim >= 0);
-    DB_UPDATES.forEach((u, i) => assert.equal(Boolean(u.alreadyApplied), i < trim, u.file));
+    DB_UPDATES.forEach((u, i) =>
+      assert.equal(Boolean(u.alreadyApplied && !u.runIfAbsent), i < trim, u.file),
+    );
   });
 
   it("leaves no file able to commit or roll back the shared transaction", async () => {
@@ -165,7 +167,7 @@ describe("applying database updates", { skip: !adminUrl && "DB_UPDATES_TEST_URL 
     assert.deepEqual(await snapshot(pool), beforeSecondRun);
   });
 
-  it("marks older files on a live-like database, keeps moderator edits and runs 0016", async () => {
+  it("marks older files on a live-like database, keeps moderator edits and runs the rest", async () => {
     const pool = await liveLikeDatabase();
     await pool.query("UPDATE guides SET title = 'Moderator title'");
     await pool.query("UPDATE efile_reject_codes SET is_active = false, summary = 'Moderator summary'");
@@ -179,7 +181,7 @@ describe("applying database updates", { skip: !adminUrl && "DB_UPDATES_TEST_URL 
 
     const result = await run(pool);
 
-    assert.deepEqual(result.applied, [TRIM]);
+    assert.deepEqual(result.applied, [TRIM, ...HANDOUTS]);
     assert.deepEqual(
       result.markedApplied,
       older.map(nameOf).filter((name) => !recordedByHand.includes(name)),
@@ -190,6 +192,20 @@ describe("applying database updates", { skip: !adminUrl && "DB_UPDATES_TEST_URL 
     assert.equal(link.rows[0].is_active, false);
     const task = await pool.query("SELECT href FROM site_prompts WHERE id = 'task-current-numbers'");
     assert.equal(task.rows[0].href, "/figures/");
+  });
+
+  it("records handout files already run by hand, without overwriting edits", async () => {
+    const handouts = DB_UPDATES.filter((u) => HANDOUTS.includes(nameOf(u)));
+    const pool = await liveLikeDatabase([...older, ...handouts]);
+    await pool.query("UPDATE handouts SET title = 'Edited by hand'");
+    await pool.query("DELETE FROM handouts WHERE id = 'check-your-w-2'");
+
+    const result = await run(pool);
+
+    assert.deepEqual(result.applied, [TRIM]);
+    assert.ok(result.markedApplied.includes("0017-seed-handouts.sql"));
+    const { rows } = await pool.query("SELECT DISTINCT title FROM handouts");
+    assert.deepEqual(rows, [{ title: "Edited by hand" }]);
   });
 
   it("stops without changing anything when an existing database lacks an older file", async () => {
@@ -215,10 +231,9 @@ describe("applying database updates", { skip: !adminUrl && "DB_UPDATES_TEST_URL 
         "CREATE TABLE IF NOT EXISTS once_log (n serial);\nSELECT pg_sleep(1);\nINSERT INTO once_log DEFAULT VALUES;",
     });
     const results = await Promise.all([run(pool, { dir, updates }), run(pool, { dir, updates })]);
-    assert.deepEqual(
-      results.map((r) => r.applied.length).sort(),
-      [0, BOTH_PENDING],
-    );
+    const [idle, worked] = results.map((r) => r.applied).sort((a, b) => a.length - b.length);
+    assert.deepEqual(idle, []);
+    assert.deepEqual(worked, [TRIM, ...HANDOUTS, "9001-once.sql"]);
     const { rows } = await pool.query("SELECT count(*)::int AS n FROM once_log");
     assert.equal(rows[0].n, 1);
   });
