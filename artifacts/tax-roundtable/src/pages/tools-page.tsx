@@ -1,5 +1,15 @@
 import { useMemo, useState } from "react";
-import { Calculator, Car, CheckCircle2, Globe2, ShieldCheck, AlertCircle } from "lucide-react";
+import {
+  AlertCircle,
+  Baby,
+  Calculator,
+  Car,
+  CheckCircle2,
+  Compass,
+  Globe2,
+  Lock,
+  ShieldCheck,
+} from "lucide-react";
 import { Link } from "wouter";
 import {
   Breadcrumbs,
@@ -8,7 +18,7 @@ import {
   SiteShell,
 } from "@/components/content-ui";
 
-type ToolTab = "vin" | "spt" | "obbba";
+type ToolTab = "vin" | "spt" | "obbba" | "530a" | "triage" | "privacy";
 
 interface VinDecodeApiResponse {
   vin: string;
@@ -152,7 +162,6 @@ function SubstantialPresenceTool() {
     if (exemptStudent) {
       return {
         weighted: 0,
-        d26: 0,
         resident: false,
         reason:
           "Exempt individual (F/J/M/Q student within first 5 calendar years or teacher/trainee within 2 of 6 years): days in exempt status do not count toward SPT. Prepare Form 1040-NR and Form 8843 (refer if site lacks Foreign Student certification).",
@@ -165,7 +174,6 @@ function SubstantialPresenceTool() {
     const resident = d26 >= 31 && weighted >= 183;
     return {
       weighted,
-      d26,
       resident,
       reason: resident
         ? "Meets both the 31-day current-year test and 183-day weighted 3-year test. Treated as a U.S. resident alien for tax purposes (Form 1040) unless a closer-connection or treaty tie-breaker applies."
@@ -270,11 +278,19 @@ function SubstantialPresenceTool() {
   );
 }
 
-function phaseOut(raw: number, magi: number, threshold: number, ratePerThousand = 100): number {
+/** Schedule 1-A Part II & III decrease fractional $1,000 increments to the next lower whole number; Part IV increases to the next higher whole number. */
+function phaseOut(
+  raw: number,
+  magi: number,
+  threshold: number,
+  ratePerThousand: number,
+  rounding: "floor" | "ceil",
+): number {
   if (raw <= 0) return 0;
   if (magi <= threshold) return raw;
-  const excessThousands = Math.ceil((magi - threshold) / 1000);
-  return Math.max(0, raw - excessThousands * ratePerThousand);
+  const ratio = (magi - threshold) / 1000;
+  const steps = rounding === "ceil" ? Math.ceil(ratio) : Math.floor(ratio);
+  return Math.max(0, raw - steps * ratePerThousand);
 }
 
 function Schedule1AEstimator() {
@@ -288,10 +304,20 @@ function Schedule1AEstimator() {
 
   const calc = useMemo(() => {
     const m = Math.max(0, Number(magi) || 0);
-    const tipsCap = phaseOut(Math.min(25000, Math.max(0, Number(tips) || 0)), m, mfj ? 300000 : 150000);
+    const tipsCap = mfs
+      ? 0
+      : phaseOut(Math.min(25000, Math.max(0, Number(tips) || 0)), m, mfj ? 300000 : 150000, 100, "floor");
     const otMax = mfj ? 25000 : 12500;
-    const otCap = mfs ? 0 : phaseOut(Math.min(otMax, Math.max(0, Number(overtime) || 0)), m, mfj ? 300000 : 150000);
-    const carCap = phaseOut(Math.min(10000, Math.max(0, Number(carInterest) || 0)), m, mfj ? 200000 : 100000, 200);
+    const otCap = mfs
+      ? 0
+      : phaseOut(Math.min(otMax, Math.max(0, Number(overtime) || 0)), m, mfj ? 300000 : 150000, 100, "floor");
+    const carCap = phaseOut(
+      Math.min(10000, Math.max(0, Number(carInterest) || 0)),
+      m,
+      mfj ? 200000 : 100000,
+      200,
+      "ceil",
+    );
     const seniorCount = Math.min(mfj ? 2 : 1, Math.max(0, Number(seniors65) || 0));
     const seniorCap = mfs
       ? 0
@@ -310,8 +336,8 @@ function Schedule1AEstimator() {
         <div>
           <h2>Schedule 1-A (OBBBA) Deduction Estimator (TY2025–2028)</h2>
           <p className="hint">
-            Estimate capped and MAGI-phased-out Schedule 1-A deductions (available whether itemizing
-            or taking the standard deduction).
+            Uses official IRS Schedule 1-A rounding rules (Parts II–III floor $1,000 steps; Part IV
+            rounds up $1,000 steps). Available whether itemizing or taking the standard deduction.
           </p>
         </div>
       </div>
@@ -389,7 +415,9 @@ function Schedule1AEstimator() {
             <Calculator size={20} aria-hidden="true" />
             <strong>Estimated Schedule 1-A total: ${Math.round(calc.total).toLocaleString("en-US")}</strong>
           </div>
-          {mfs && <span className="prwora-pill is-warn">Overtime &amp; Senior excluded on MFS</span>}
+          {mfs && (
+            <span className="prwora-pill is-warn">Tips, Overtime &amp; Senior require MFJ</span>
+          )}
         </div>
         <div className="prwora-table-wrap">
           <table className="prwora-table">
@@ -424,6 +452,330 @@ function Schedule1AEstimator() {
   );
 }
 
+function Childhood530ATool() {
+  const [birthWindow, setBirthWindow] = useState<"2025_2028" | "under_18" | "18_plus">("2025_2028");
+  const [isUsCitizen, setIsUsCitizen] = useState(true);
+  const [hasValidSsn, setHasValidSsn] = useState(true);
+
+  const getsPilotDeposit = birthWindow === "2025_2028" && isUsCitizen && hasValidSsn;
+  const getsAccountOnly = birthWindow === "under_18" && hasValidSsn;
+
+  return (
+    <div className="card tools-panel">
+      <div className="tools-panel-head">
+        <div>
+          <h2>530A Childhood Accounts (Form 4547) &amp; § 6409 Benefit Protection</h2>
+          <p className="hint">
+            Check Form 4547 eligibility for a 530A account and the $1,000 Treasury pilot deposit,
+            plus federal benefit disregard rules.
+          </p>
+        </div>
+      </div>
+
+      <div className="prwora-seg" role="radiogroup" aria-label="Child age / birth window">
+        <button
+          type="button"
+          className={`prwora-seg-btn ${birthWindow === "2025_2028" ? "is-active" : ""}`}
+          onClick={() => setBirthWindow("2025_2028")}
+        >
+          Born 2025–2028
+        </button>
+        <button
+          type="button"
+          className={`prwora-seg-btn ${birthWindow === "under_18" ? "is-active" : ""}`}
+          onClick={() => setBirthWindow("under_18")}
+        >
+          Under 18 (born before 2025)
+        </button>
+        <button
+          type="button"
+          className={`prwora-seg-btn ${birthWindow === "18_plus" ? "is-active" : ""}`}
+          onClick={() => setBirthWindow("18_plus")}
+        >
+          Age 18 or older
+        </button>
+      </div>
+
+      <div className="prwora-doc-chips">
+        <label className="prwora-doc-chip tools-check">
+          <input
+            type="checkbox"
+            checked={isUsCitizen}
+            onChange={(e) => setIsUsCitizen(e.target.checked)}
+          />
+          <span>Child is a <strong>U.S. citizen</strong></span>
+        </label>
+        <label className="prwora-doc-chip tools-check">
+          <input
+            type="checkbox"
+            checked={hasValidSsn}
+            onChange={(e) => setHasValidSsn(e.target.checked)}
+          />
+          <span>Child has a <strong>valid SSN</strong> before election</span>
+        </label>
+      </div>
+
+      <div
+        className={`prwora-result ${getsPilotDeposit || getsAccountOnly ? "is-eligible" : "is-restricted"}`}
+        role="status"
+        aria-live="polite"
+      >
+        <div className="prwora-verdict-bar">
+          <div className="prwora-result-title">
+            {getsPilotDeposit || getsAccountOnly ? (
+              <CheckCircle2 size={20} aria-hidden="true" />
+            ) : (
+              <AlertCircle size={20} aria-hidden="true" />
+            )}
+            <strong>
+              {getsPilotDeposit
+                ? "Eligible for 530A account + $1,000 Treasury pilot deposit"
+                : getsAccountOnly
+                  ? "Eligible for 530A account election (no $1,000 pilot deposit)"
+                  : "Not eligible for Form 4547 election"}
+            </strong>
+          </div>
+          <span className={`prwora-pill ${getsPilotDeposit ? "is-ok" : getsAccountOnly ? "is-warn" : "is-no"}`}>
+            {getsPilotDeposit ? "File Form 4547 Part III" : getsAccountOnly ? "File Form 4547 Part II" : "Ineligible"}
+          </span>
+        </div>
+        <p className="prwora-verdict-sub">
+          {getsPilotDeposit
+            ? "Check Form 4547 Part III to elect the $1,000 Treasury pilot contribution. Excluded from T.D. 10064 (PRWORA) restrictions, though the child must have a valid SSN."
+            : getsAccountOnly
+              ? "Children under 18 with a valid SSN can open a 530A account via Form 4547, but the $1,000 pilot contribution is limited to U.S.-citizen children born 2025–2028."
+              : "Requires a qualifying child under age 18 with a valid SSN (and U.S. citizenship + 2025–2028 birth year for the $1,000 pilot deposit)."}
+        </p>
+        <p className="prwora-verdict-sub" style={{ marginBottom: 0 }}>
+          <strong>26 U.S.C. § 6409 benefit protection:</strong> Federal tax refunds (including EITC
+          and CTC) are disregarded as income and excluded from countable assets for{" "}
+          <strong>12 months from receipt</strong> across SNAP, Medicaid, SSI, and TANF.
+        </p>
+      </div>
+
+      <p className="hint">
+        Official form:{" "}
+        <External href="https://www.irs.gov/pub/irs-pdf/f4547.pdf">IRS Form 4547</External> ·{" "}
+        <External href="https://www.irs.gov/instructions/i4547">Form 4547 Instructions</External>
+      </p>
+    </div>
+  );
+}
+
+function ScopeTriageTool() {
+  const [incomeBand, setIncomeBand] = useState<"under_69" | "69_89" | "over_89">("under_69");
+  const [stateCode, setStateCode] = useState<"CO" | "NJ" | "OTHER">("OTHER");
+  const [noFedRequirement, setNoFedRequirement] = useState(false);
+  const [outOfScopeItem, setOutOfScopeItem] = useState(false);
+
+  const recommendation = useMemo(() => {
+    if (outOfScopeItem) {
+      return {
+        tone: "is-restricted" as const,
+        pill: "Out of VITA scope",
+        title: "Refer outside VITA/TCE",
+        detail:
+          "Items like rental property (except military), Schedule C losses, or complex digital asset trades are out of VITA/TCE scope (Pub 5683 / Pub 4012). Refer to a qualified preparer or LITC if controversy exists.",
+      };
+    }
+    if (noFedRequirement && (stateCode === "CO" || stateCode === "NJ")) {
+      return {
+        tone: "is-eligible" as const,
+        pill: `SimpleFile (${stateCode})`,
+        title: `Route to SimpleFile ${stateCode} State-Only (15 min)`,
+        detail:
+          stateCode === "CO"
+            ? "Colorado households with no federal filing requirement (<$15,000 Single / <$26,000 MFJ) can file state-only on SimpleFile with no income documents."
+            : "New Jersey households with no federal filing requirement (<$10,000 Single / <$20,000 MFJ) can claim state child credits on SimpleFile in ~15 minutes.",
+      };
+    }
+    if (incomeBand === "under_69") {
+      return {
+        tone: "is-eligible" as const,
+        pill: "In-person VITA or GetYourRefund Assist",
+        title: "Eligible for full-service VITA / TCE or GetYourRefund Assist",
+        detail:
+          "Serve in person at a local VITA/TCE site (use the IRS Site Locator for interpretation or paper intake) or route to GetYourRefund Assist (<$69,000, covering TY2023–2025).",
+      };
+    }
+    if (incomeBand === "69_89") {
+      return {
+        tone: "is-eligible" as const,
+        pill: "GetYourRefund FileMyself / FSA",
+        title: "Route to Facilitated Self-Assistance (FileMyself <$89,000)",
+        detail:
+          "Above the $69,000 full-service Assist threshold, taxpayers under $89,000 can self-prepare via GetYourRefund FileMyself (supports Form 1040-NR).",
+      };
+    }
+    return {
+      tone: "is-restricted" as const,
+      pill: "Above VITA income limit",
+      title: "Refer to IRS Free File / commercial self-prep",
+      detail:
+        "Household income exceeds the $89,000 FileMyself limit. Confirm whether local TCE (age 60+) or military VITA rules apply before turning away.",
+    };
+  }, [incomeBand, noFedRequirement, outOfScopeItem, stateCode]);
+
+  return (
+    <div className="card tools-panel">
+      <div className="tools-panel-head">
+        <div>
+          <h2>VITA Scope &amp; Routing Triage (Pub 5683)</h2>
+          <p className="hint">
+            Route taxpayers at greeting between in-person VITA/TCE, GetYourRefund, SimpleFile
+            (CO/NJ), or out-of-scope referral.
+          </p>
+        </div>
+      </div>
+
+      <div className="tools-num-grid">
+        <div>
+          <p className="tools-sublabel">Household income</p>
+          <div className="prwora-seg">
+            <button
+              type="button"
+              className={`prwora-seg-btn ${incomeBand === "under_69" ? "is-active" : ""}`}
+              onClick={() => setIncomeBand("under_69")}
+            >
+              Under $69,000
+            </button>
+            <button
+              type="button"
+              className={`prwora-seg-btn ${incomeBand === "69_89" ? "is-active" : ""}`}
+              onClick={() => setIncomeBand("69_89")}
+            >
+              $69k–$89k
+            </button>
+            <button
+              type="button"
+              className={`prwora-seg-btn ${incomeBand === "over_89" ? "is-active" : ""}`}
+              onClick={() => setIncomeBand("over_89")}
+            >
+              Over $89,000
+            </button>
+          </div>
+        </div>
+        <div>
+          <p className="tools-sublabel">State</p>
+          <div className="prwora-seg">
+            {(["OTHER", "CO", "NJ"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                className={`prwora-seg-btn ${stateCode === s ? "is-active" : ""}`}
+                onClick={() => setStateCode(s)}
+              >
+                {s === "OTHER" ? "Other state" : s}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="prwora-doc-chips">
+        <label className="prwora-doc-chip tools-check">
+          <input
+            type="checkbox"
+            checked={noFedRequirement}
+            onChange={(e) => setNoFedRequirement(e.target.checked)}
+          />
+          <span>No federal filing requirement (state credit only)</span>
+        </label>
+        <label className="prwora-doc-chip tools-check">
+          <input
+            type="checkbox"
+            checked={outOfScopeItem}
+            onChange={(e) => setOutOfScopeItem(e.target.checked)}
+          />
+          <span>Out-of-scope topic (rental, Schedule C loss, complex crypto)</span>
+        </label>
+      </div>
+
+      <div className={`prwora-result ${recommendation.tone}`} role="status" aria-live="polite">
+        <div className="prwora-verdict-bar">
+          <div className="prwora-result-title">
+            <Compass size={20} aria-hidden="true" />
+            <strong>{recommendation.title}</strong>
+          </div>
+          <span className={`prwora-pill ${recommendation.tone === "is-eligible" ? "is-ok" : "is-warn"}`}>
+            {recommendation.pill}
+          </span>
+        </div>
+        <p className="prwora-verdict-sub" style={{ marginBottom: 0 }}>
+          {recommendation.detail}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const PRIVACY_ITEMS = [
+  { id: "passwords", label: "Browser 'Offer to save passwords' is OFF on all site laptops" },
+  { id: "payments", label: "Browser 'Save and fill payment methods' (routing/account numbers) is OFF" },
+  { id: "addresses", label: "Browser 'Save and fill addresses / SSNs' autofill is OFF" },
+  { id: "downloads", label: "Downloads & browsing history cleared on exit; zero taxpayer PDFs stored locally" },
+  { id: "form13715", label: "Revised Form 13715 (Rev. 10-2026) & Form 15272 security plan submitted" },
+];
+
+function WorkstationPrivacyTool() {
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const doneCount = PRIVACY_ITEMS.filter((item) => checked[item.id]).length;
+  const allDone = doneCount === PRIVACY_ITEMS.length;
+
+  return (
+    <div className="card tools-panel">
+      <div className="tools-panel-head">
+        <div>
+          <h2>Shared Workstation Privacy &amp; Form 13715 Check (Pub 4299 / QSR #10)</h2>
+          <p className="hint">
+            Pre-opening check for site coordinators and IT leads. Never store SSNs, bank routing
+            numbers, or taxpayer PDFs in browser autofill or local folders.
+          </p>
+        </div>
+      </div>
+
+      <div className="tools-checklist">
+        {PRIVACY_ITEMS.map((item) => (
+          <label key={item.id} className="prwora-doc-chip tools-check-full">
+            <input
+              type="checkbox"
+              checked={Boolean(checked[item.id])}
+              onChange={(e) =>
+                setChecked((prev) => ({ ...prev, [item.id]: e.target.checked }))
+              }
+            />
+            <span>{item.label}</span>
+          </label>
+        ))}
+      </div>
+
+      <div
+        className={`prwora-result ${allDone ? "is-eligible" : "is-restricted"}`}
+        role="status"
+        aria-live="polite"
+      >
+        <div className="prwora-verdict-bar">
+          <div className="prwora-result-title">
+            {allDone ? (
+              <CheckCircle2 size={20} aria-hidden="true" />
+            ) : (
+              <Lock size={20} aria-hidden="true" />
+            )}
+            <strong>
+              {allDone
+                ? "Workstation meets Pub 4299 & QSR #10 privacy checks"
+                : `${doneCount} of ${PRIVACY_ITEMS.length} privacy checks verified`}
+            </strong>
+          </div>
+          <span className={`prwora-pill ${allDone ? "is-ok" : "is-warn"}`}>
+            {allDone ? "Ready to open" : "Action needed"}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ToolsPage() {
   const [activeTab, setActiveTab] = useState<ToolTab>("vin");
 
@@ -438,10 +790,11 @@ export function ToolsPage() {
           ]}
         />
         <PrepReferenceSubnav active="tools" />
-        <h1>Volunteer calculators &amp; lookups</h1>
+        <h1>Volunteer calculators &amp; intake tools</h1>
         <p className="lead">
-          Zero-PII intake and quality-review helpers. Nothing entered here is stored or logged. Also
-          see the <Link href="/prwora/">PRWORA / T.D. 10064 refundable credit check</Link>.
+          Interactive, zero-PII intake and quality-review tools. Nothing entered here is stored or
+          logged. Also see the{" "}
+          <Link href="/prwora/">PRWORA / T.D. 10064 refundable credit check</Link>.
         </p>
 
         <div className="prwora-seg tools-tabs" role="tablist" aria-label="Volunteer calculators">
@@ -461,7 +814,7 @@ export function ToolsPage() {
             className={`prwora-seg-btn ${activeTab === "spt" ? "is-active" : ""}`}
             onClick={() => setActiveTab("spt")}
           >
-            <Globe2 size={15} aria-hidden="true" /> Substantial Presence Test
+            <Globe2 size={15} aria-hidden="true" /> Substantial Presence
           </button>
           <button
             type="button"
@@ -472,11 +825,41 @@ export function ToolsPage() {
           >
             <ShieldCheck size={15} aria-hidden="true" /> Schedule 1-A Estimator
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "530a"}
+            className={`prwora-seg-btn ${activeTab === "530a" ? "is-active" : ""}`}
+            onClick={() => setActiveTab("530a")}
+          >
+            <Baby size={15} aria-hidden="true" /> 530A &amp; § 6409
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "triage"}
+            className={`prwora-seg-btn ${activeTab === "triage" ? "is-active" : ""}`}
+            onClick={() => setActiveTab("triage")}
+          >
+            <Compass size={15} aria-hidden="true" /> Scope Triage
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "privacy"}
+            className={`prwora-seg-btn ${activeTab === "privacy" ? "is-active" : ""}`}
+            onClick={() => setActiveTab("privacy")}
+          >
+            <Lock size={15} aria-hidden="true" /> Workstation Privacy
+          </button>
         </div>
 
         {activeTab === "vin" && <VinDecoderTool />}
         {activeTab === "spt" && <SubstantialPresenceTool />}
         {activeTab === "obbba" && <Schedule1AEstimator />}
+        {activeTab === "530a" && <Childhood530ATool />}
+        {activeTab === "triage" && <ScopeTriageTool />}
+        {activeTab === "privacy" && <WorkstationPrivacyTool />}
       </div>
     </SiteShell>
   );

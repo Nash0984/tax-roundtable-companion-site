@@ -3320,3 +3320,20 @@ html, body {
   width: fit-content;
   cursor: pointer;
 }
+.tools-sublabel {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.tools-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tools-check-full {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 9px 12px;
+  cursor: pointer;
+}
