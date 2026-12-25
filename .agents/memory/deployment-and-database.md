@@ -1,11 +1,10 @@
 ---
 name: Deployment and database targets
-description: Production hosting on Google Cloud Run and live PostgreSQL database on Neon for Free Tax Prep Roundtable.
+description: Production hosting and live PostgreSQL database on Google Cloud Run and Cloud SQL for Free Tax Prep Roundtable.
 ---
 
-- Use the user's Neon PostgreSQL project (`tax-roundtable-site`, `neondb`) via the `NEON_DATABASE_URL` secret; never use Replit's built-in `DATABASE_URL`.
+- The live PostgreSQL database is Cloud SQL for PostgreSQL 16 (instance `tax-roundtable-prod:us-east1:tax-roundtable-db`, database `tax_roundtable`, user `roundtable_app`), mounted through Secret Manager as `DATABASE_URL=database-url:latest`. The legacy `NEON_DATABASE_URL` fallback remains supported in `lib/db/src/neon.ts`.
 - The application has no separate development version; do not assume or create a development database branch for it.
-- Use the user's Neon PostgreSQL project (`tax-roundtable-site`, `neondb`) via the `NEON_DATABASE_URL` secret for the live application; never use Replit's built-in `DATABASE_URL`.
 - Production deploys to Google Cloud Run (project `tax-roundtable-prod`, service `tax-roundtable`, region `us-east1`, public URL `https://tax-roundtable.cloud.run`) from the `main` branch of `Nash0984/tax-roundtable-companion-site`.
 
 **Why:** The user clarified on 2026-12-22 that this application has no development version. A standard practice is not permission to create additional environments or branches.
