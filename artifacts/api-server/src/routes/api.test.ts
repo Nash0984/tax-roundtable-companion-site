@@ -653,6 +653,42 @@ describe("API server endpoints", () => {
     });
   });
 
+  describe("GET /api/handouts", () => {
+    it("returns 503 when the database is unconfigured", async () => {
+      const res = await fetch(`${baseUrl}/api/handouts`);
+      assert.equal(res.status, 503);
+    });
+
+    it("maps active handouts", async () => {
+      const sections = [{ heading: "Plan", kind: "fields", items: ["Amount I owe"] }];
+      stubNeonQueries(async (sql) => {
+        assert.match(sql, /FROM handouts\s+WHERE is_active = true/);
+        return {
+          rows: [
+            {
+              id: "you-owe-now-what",
+              title: "You owe tax. Now what?",
+              audience: "client",
+              summary: "Balance due help.",
+              volunteer_note: "Confirm fees.",
+              intro: "File on time.",
+              sections,
+              sources: [{ label: "IRS Topic 202", url: "https://www.irs.gov/taxtopics/tc202" }],
+              reviewed_on: "2026-12-25",
+            },
+          ],
+        };
+      });
+      const res = await fetch(`${baseUrl}/api/handouts`);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as { handouts: Record<string, unknown>[] };
+      assert.equal(body.handouts.length, 1);
+      assert.equal(body.handouts[0]?.volunteerNote, "Confirm fees.");
+      assert.equal(body.handouts[0]?.reviewedOn, "2026-12-25");
+      assert.deepEqual(body.handouts[0]?.sections, sections);
+    });
+  });
+
   describe("GET /api/site/training", () => {
     it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
       const res = await fetch(`${baseUrl}/api/site/training`);

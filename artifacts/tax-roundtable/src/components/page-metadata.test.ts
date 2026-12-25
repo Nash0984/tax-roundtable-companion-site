@@ -46,6 +46,14 @@ describe("page metadata", () => {
     );
   });
 
+  it("titles each handout from its address", () => {
+    assert.equal(
+      resolvePageMetadata("/handouts/you-owe-now-what", [], "").title,
+      "Handout: you owe now what",
+    );
+    assert.ok(PAGE_METADATA_PATHS.includes("/handouts"));
+  });
+
   it("provides prerender paths and shared crawler metadata for route variants", () => {
     assert.ok(PAGE_METADATA_PATHS.includes("/calendar"));
     assert.deepEqual(

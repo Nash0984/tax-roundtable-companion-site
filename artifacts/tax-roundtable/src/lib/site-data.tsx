@@ -285,6 +285,22 @@ export interface SiteTrainingData {
   trainingTracks: TrainingTrackRecord[];
 }
 
+export type HandoutSection =
+  | { heading: string; kind: "steps" | "bullets" | "checklist" | "fields"; items: string[] }
+  | { heading: string; kind: "table"; columns: string[]; rows: string[][] };
+
+export interface HandoutRecord {
+  id: string;
+  title: string;
+  audience: "client" | "letter";
+  summary: string;
+  volunteerNote: string;
+  intro: string;
+  sections: HandoutSection[];
+  sources: { label: string; url: string }[];
+  reviewedOn: string;
+}
+
 export interface SyncStateRecord {
   sourceKey: string;
   sourceType: string;
@@ -724,6 +740,13 @@ export function useTrainingData() {
   return useQuery<SiteTrainingData, Error>({
     queryKey: ["site-training"],
     queryFn: () => fetchJson<SiteTrainingData>("api/site/training"),
+  });
+}
+
+export function useHandouts() {
+  return useQuery<{ handouts: HandoutRecord[] }, Error>({
+    queryKey: ["handouts"],
+    queryFn: () => fetchJson<{ handouts: HandoutRecord[] }>("api/handouts"),
   });
 }
 

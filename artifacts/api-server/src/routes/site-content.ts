@@ -965,6 +965,32 @@ router.get("/reject-codes", async (req, res) => {
   }
 });
 
+router.get("/handouts", async (_req, res) => {
+  try {
+    const result = await resolvePool().query(
+      `SELECT id, title, audience, summary, volunteer_note, intro, sections, sources, reviewed_on
+       FROM handouts
+       WHERE is_active = true
+       ORDER BY sort_order ASC, id ASC`,
+    );
+    res.json({
+      handouts: result.rows.map((row) => ({
+        id: String(row.id),
+        title: String(row.title),
+        audience: String(row.audience),
+        summary: String(row.summary),
+        volunteerNote: String(row.volunteer_note ?? ""),
+        intro: String(row.intro ?? ""),
+        sections: row.sections,
+        sources: row.sources,
+        reviewedOn: toIsoDate(row.reviewed_on),
+      })),
+    });
+  } catch (err) {
+    handleDbError(res, err, "GET /api/handouts");
+  }
+});
+
 router.get("/hot-topics", async (_req, res) => {
   try {
     const pool = resolvePool();

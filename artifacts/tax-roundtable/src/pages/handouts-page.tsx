@@ -1,0 +1,229 @@
+import type { ReactNode } from "react";
+import { Printer } from "lucide-react";
+import { Link, useRoute } from "wouter";
+import {
+  Badge,
+  Breadcrumbs,
+  PrepReferenceSubnav,
+  safeHttpsHref,
+  SiteShell,
+} from "@/components/content-ui";
+import {
+  formatApiError,
+  formatDate,
+  useHandouts,
+  type HandoutRecord,
+  type HandoutSection,
+} from "@/lib/site-data";
+import { NotFoundPage } from "@/pages/public-pages";
+
+const AUDIENCE_LABELS: Record<HandoutRecord["audience"], string> = {
+  client: "Give to client",
+  letter: "Letter to client",
+};
+
+function HandoutsGate({ children }: { children: (handouts: HandoutRecord[]) => ReactNode }) {
+  const { data, error, refetch } = useHandouts();
+  if (data) return <>{children(data.handouts)}</>;
+
+  const apiError = error ? formatApiError(error) : null;
+  return (
+    <SiteShell section="guides">
+      <div className="wrap page">
+        {apiError ? (
+          <>
+            <div className="alert alert-warn" role="alert" data-testid="status-handouts-error">
+              <strong>{apiError.title}.</strong> {apiError.message}
+            </div>
+            <p className="stack-gap">
+              <button type="button" className="btn btn-outline" onClick={() => void refetch()}>
+                Retry
+              </button>
+            </p>
+          </>
+        ) : (
+          <div className="card" role="status" aria-live="polite">
+            <p>Loading handouts…</p>
+          </div>
+        )}
+      </div>
+    </SiteShell>
+  );
+}
+
+export function HandoutsPage() {
+  return (
+    <HandoutsGate>
+      {(handouts) => (
+        <SiteShell section="guides">
+          <section className="section-intro">
+            <div className="wrap">
+              <Breadcrumbs
+                trail={[
+                  { label: "Home", href: "/" },
+                  { label: "Tax prep reference", href: "/guides/" },
+                  { label: "Handouts" },
+                ]}
+              />
+              <PrepReferenceSubnav active="handouts" />
+              <h1>Handouts</h1>
+              <p className="lead">
+                One-page sheets to print and give to clients. Fill in any blanks by hand after
+                printing.
+              </p>
+            </div>
+          </section>
+          <div className="wrap page section-body">
+            {handouts.length === 0 ? (
+              <div className="empty-panel" role="status">
+                <h2>No handouts are published yet</h2>
+              </div>
+            ) : (
+              <ul className="handout-grid">
+                {handouts.map((handout) => (
+                  <li className="card" key={handout.id} data-testid={`card-handout-${handout.id}`}>
+                    <Badge tone="b-gray">{AUDIENCE_LABELS[handout.audience]}</Badge>
+                    <h2>
+                      <Link href={`/handouts/${handout.id}/`}>{handout.title}</Link>
+                    </h2>
+                    <p>{handout.summary}</p>
+                    <p className="small muted">Reviewed {formatDate(handout.reviewedOn)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </SiteShell>
+      )}
+    </HandoutsGate>
+  );
+}
+
+function SectionBody({ section }: { section: HandoutSection }) {
+  switch (section.kind) {
+    case "table":
+      return (
+        <table>
+          <thead>
+            <tr>
+              {section.columns.map((column) => (
+                <th key={column} scope="col">
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {section.rows.map(([first, ...rest]) => (
+              <tr key={first}>
+                <th scope="row">{first}</th>
+                {rest.map((cell, index) => (
+                  <td key={index}>{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    case "steps":
+      return (
+        <ol>
+          {section.items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ol>
+      );
+    case "fields":
+      return (
+        <div className="handout-fields">
+          {section.items.map((item) => (
+            <p key={item}>
+              <span>{item}:</span>
+              <span className="handout-line" aria-hidden="true" />
+            </p>
+          ))}
+        </div>
+      );
+    case "checklist":
+    case "bullets":
+      return (
+        <ul className={section.kind === "checklist" ? "handout-checks" : undefined}>
+          {section.items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      );
+  }
+}
+
+export function HandoutPage() {
+  const [, params] = useRoute("/handouts/:id/");
+  return (
+    <HandoutsGate>
+      {(handouts) => {
+        const handout = handouts.find((item) => item.id === params?.id);
+        if (!handout) return <NotFoundPage />;
+        return (
+          <SiteShell section="guides">
+            <div className="wrap">
+              <div className="print-ctl">
+                <p>
+                  <Link href="/handouts/">Back to handouts</Link>
+                </p>
+                {handout.volunteerNote && (
+                  <div className="alert" data-testid="text-volunteer-note">
+                    <strong>For the volunteer (does not print):</strong> {handout.volunteerNote}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  data-testid="button-print-handout"
+                  className="btn"
+                  onClick={() => window.print()}
+                >
+                  <Printer size={17} aria-hidden="true" /> Print or save as PDF
+                </button>
+              </div>
+              <article className="sheet handout-sheet">
+                <h1>{handout.title}</h1>
+                {handout.intro && <p className="handout-intro">{handout.intro}</p>}
+                {handout.sections.map((section, index) => (
+                  <section key={index}>
+                    {section.heading && <h2>{section.heading}</h2>}
+                    <SectionBody section={section} />
+                  </section>
+                ))}
+                <div className="sh-foot">
+                  <p>
+                    General information from community tax volunteers. Not an official IRS page.
+                    Reviewed {formatDate(handout.reviewedOn)}.
+                  </p>
+                  {handout.audience === "client" && (
+                    <p>
+                      Sources:{" "}
+                      {handout.sources.map((source) => source.label).join("; ")}
+                    </p>
+                  )}
+                </div>
+              </article>
+              <section className="print-ctl">
+                <h2>Sources</h2>
+                <ul>
+                  {handout.sources
+                    .filter((source) => safeHttpsHref(source.url))
+                    .map((source) => (
+                      <li key={source.url}>
+                        <a href={source.url} target="_blank" rel="noopener noreferrer">
+                          {source.label}
+                        </a>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            </div>
+          </SiteShell>
+        );
+      }}
+    </HandoutsGate>
+  );
+}

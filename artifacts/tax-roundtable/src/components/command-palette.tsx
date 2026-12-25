@@ -153,6 +153,17 @@ export function CommandPalette({
       });
     }
 
+    if (q && "handouts print client letter you owe balance due payment plan w-2 benefits refund".includes(q)) {
+      out.push({
+        id: "match-handouts",
+        group: "Actions",
+        title: "Printable Client Handouts",
+        subtitle: "Owing tax, checking a W-2, refunds and benefits, and a contact letter",
+        badge: "Print",
+        href: "/handouts/",
+      });
+    }
+
     if (q && "laptop workstation privacy 13715 site readiness".includes(q)) {
       out.push({
         id: "match-site-ops",
