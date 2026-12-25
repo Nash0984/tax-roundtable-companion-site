@@ -20,7 +20,7 @@
     },
     "plugins": ["expo-router"],
     "extra": {
-      "productionApiUrl": "https://taxroundtable.up.railway.app"
+      "productionApiUrl": "https://tax-roundtable.cloud.run"
     },
     "experiments": {
       "typedRoutes": true,

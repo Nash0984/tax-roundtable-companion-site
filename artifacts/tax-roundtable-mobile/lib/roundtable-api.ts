@@ -75,7 +75,7 @@ export interface AssistantStreamResult {
   evidence: AssistantCitation[];
 }
 
-const DEFAULT_PRODUCTION_API_URL = "https://taxroundtable.up.railway.app";
+const DEFAULT_PRODUCTION_API_URL = "https://tax-roundtable.cloud.run";
 
 function stripTrailingSlashes(value: string): string {
   let end = value.length;
