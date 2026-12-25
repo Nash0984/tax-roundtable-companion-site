@@ -530,8 +530,10 @@ async function loadSitePayloads(
     pool.query(
       `SELECT id, parameter_key, label, jurisdiction, tax_year, effective_from, effective_to,
               value_type, value_numeric, value_text, unit, authority_citation, authority_url,
-              status, verified_on, notes, topic, sort_order
+              status, verified_on, notes,
+              COALESCE(topic, 'Other numbers') AS topic, COALESCE(sort_order, 99999) AS sort_order
        FROM tax_parameters
+       LEFT JOIN tax_number_topics USING (parameter_key)
        WHERE status = 'active'
        ORDER BY tax_year DESC, sort_order ASC, parameter_key ASC`,
     ),
@@ -1231,8 +1233,10 @@ router.get("/parameters", async (req, res) => {
     const result = await pool.query(
       `SELECT id, parameter_key, label, jurisdiction, tax_year, effective_from, effective_to,
               value_type, value_numeric, value_text, unit, authority_citation, authority_url,
-              status, verified_on, notes, topic, sort_order
+              status, verified_on, notes,
+              COALESCE(topic, 'Other numbers') AS topic, COALESCE(sort_order, 99999) AS sort_order
        FROM tax_parameters
+       LEFT JOIN tax_number_topics USING (parameter_key)
        WHERE ${clauses.join(" AND ")}
        ORDER BY tax_year DESC, sort_order ASC, parameter_key ASC`,
       values,
