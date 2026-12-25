@@ -1,0 +1,347 @@
+import type { HandoutRecord, SiteBootstrapData, SiteTrainingData } from "@/lib/site-data";
+import { plain } from "@/lib/site-data";
+import { lookupEntries } from "@/tools/letter-and-reject-lookup";
+
+/** In the order they are listed when results tie. */
+export const SEARCH_GROUPS = [
+  "Tax numbers",
+  "IRS letters and e-file rejects",
+  "Calculators and checks",
+  "Tax prep guides",
+  "Handouts to print",
+  "Training",
+  "Corrections to IRS publications",
+  "Forms and desk aids",
+  "Links",
+] as const;
+export type SearchGroup = (typeof SEARCH_GROUPS)[number];
+
+export interface SearchDocument {
+  id: string;
+  group: SearchGroup;
+  title: string;
+  summary: string;
+  badge?: string;
+  href: string;
+  external?: boolean;
+  taxYear?: number;
+  /** Extra words that should count almost as much as the title. */
+  keywords: string;
+  /** Everything else that can match. */
+  body: string;
+}
+
+export interface Synonym {
+  phrase: string;
+  means: string[];
+}
+
+export interface SearchHit extends SearchDocument {
+  score: number;
+}
+
+const PAGES: Array<Pick<SearchDocument, "id" | "title" | "summary" | "href" | "keywords">> = [
+  {
+    id: "page-credits",
+    title: "Refundable credits check",
+    summary: "Who can claim each credit, by Social Security number and immigration status.",
+    href: "/prwora/",
+    keywords: "prwora schedule 3-a itin ssn immigration status qualified alien child tax credit eitc american opportunity adoption",
+  },
+  {
+    id: "page-scope",
+    title: "Can this site prepare the return?",
+    summary: "Free filing options that fit the person's income and forms.",
+    href: "/tools/?tab=triage",
+    keywords: "out of scope free file vita income limit triage direct file",
+  },
+  {
+    id: "page-schedule-1a",
+    title: "Tips, overtime, car loan and senior deductions",
+    summary: "Works out the Schedule 1-A deductions, with the income limits.",
+    href: "/tools/?tab=obbba",
+    keywords: "schedule 1-a tips overtime car loan interest 65 or older senior deduction calculator",
+  },
+  {
+    id: "page-vin",
+    title: "Where was this car built?",
+    summary: "Checks a VIN for the car loan interest deduction.",
+    href: "/tools/?tab=vin",
+    keywords: "vin vehicle car loan final assembly",
+  },
+  {
+    id: "page-refund-deadline",
+    title: "Is it too late to claim a refund?",
+    summary: "The last day to file for an old refund, by tax year.",
+    href: "/tools/?tab=refund-cutoff",
+    keywords: "prior year old return refund deadline three years statute late",
+  },
+  {
+    id: "page-presence",
+    title: "Substantial presence test",
+    summary: "Counts days in the United States to see if someone files as a resident.",
+    href: "/tools/?tab=spt",
+    keywords: "resident nonresident alien days 1040-nr visa",
+  },
+  {
+    id: "page-530a",
+    title: "530A accounts for children",
+    summary: "Who can get the federal deposit, and Form 4547.",
+    href: "/tools/?tab=530a",
+    keywords: "530a 4547 child account $1,000 deposit",
+  },
+  {
+    id: "page-site-ops",
+    title: "Site opening and laptop privacy checks",
+    summary: "Checklists for opening a tax site and for shared laptops.",
+    href: "/site-ops/",
+    keywords: "coordinator readiness privacy check laptop workstation 13715",
+  },
+  {
+    id: "page-calendar",
+    title: "IRS dates and training events",
+    summary: "Filing deadlines, and events from partner programs.",
+    href: "/calendar/",
+    keywords: "deadline due date april extension calendar event",
+  },
+];
+
+export function buildSearchDocuments(
+  data: SiteBootstrapData,
+  handouts: HandoutRecord[] = [],
+  training?: SiteTrainingData,
+): SearchDocument[] {
+  const steps = new Map(
+    [
+      ...(training?.trainingSteps ?? []).map((step) => ({ step, role: "Every volunteer" })),
+      ...(training?.trainingRoles ?? []).flatMap((role) => role.steps.map((step) => ({ step, role: role.title }))),
+    ].map((item) => [item.step.id, item]),
+  );
+  return [
+    ...data.parameters.map((item) => ({
+      id: `number-${item.id}`,
+      group: "Tax numbers" as const,
+      title: item.label,
+      summary: plain(item.notes) || item.authorityCitation,
+      badge: item.valueText,
+      href: `/figures/?q=${encodeURIComponent(item.label)}`,
+      taxYear: item.taxYear,
+      keywords: `${item.parameterKey.replace(/_/g, " ")} ${item.taxYear}`,
+      body: `${item.valueText} ${item.authorityCitation} ${item.notes}`,
+    })),
+    ...lookupEntries(data.letters, data.rejectCodes ?? []).map((entry) => ({
+      id: `lookup-${entry.key}`,
+      group: "IRS letters and e-file rejects" as const,
+      title: `${entry.codes[0]}: ${entry.title}`,
+      summary: entry.summary,
+      badge: entry.tag,
+      href: `/letters-and-rejects/?q=${encodeURIComponent(entry.codes[0]!)}`,
+      keywords: `${entry.codes.join(" ")} ${entry.keywords.join(" ")}`,
+      body: [entry.summary, entry.deadline, entry.siteNote, entry.where, ...entry.steps, ...entry.papers].join(" "),
+    })),
+    ...PAGES.map((page) => ({ ...page, group: "Calculators and checks" as const, body: page.summary })),
+    ...data.guides.map((guide) => ({
+      id: `guide-${guide.slug}`,
+      group: "Tax prep guides" as const,
+      title: plain(guide.title),
+      summary: plain(guide.summary || guide.shortAnswer),
+      badge: String(guide.taxYear),
+      href: `/guides/${guide.slug}/`,
+      taxYear: guide.taxYear,
+      keywords: `${guide.keywords.join(" ")} ${guide.references.join(" ")}`,
+      body: plain(
+        [
+          guide.shortAnswer,
+          guide.scope,
+          guide.atYourSite,
+          guide.sourceLine,
+          // Section and option text sits in nested lists, so collect every string in them.
+          ...strings(guide.sections),
+          ...strings(guide.options),
+        ].join(" "),
+      ),
+    })),
+    ...handouts.map((handout) => ({
+      id: `handout-${handout.id}`,
+      group: "Handouts to print" as const,
+      title: handout.title,
+      summary: handout.summary,
+      href: `/handouts/${handout.id}/`,
+      keywords: `handout ${handout.audience === "letter" ? "letter" : ""}`,
+      body: [handout.intro, handout.volunteerNote, ...strings(handout.sections)].join(" "),
+    })),
+    ...[...steps.values()].map(({ step, role }) => ({
+      id: `training-${step.id}`,
+      group: "Training" as const,
+      title: plain(step.title),
+      summary: plain(step.description),
+      badge: role,
+      href: "/training/",
+      keywords: `training ${step.topic} ${step.stageLabel} ${role}`,
+      body: step.resources.map((item) => `${item.title} ${item.description}`).join(" "),
+    })),
+    ...data.corrections.map((item) => ({
+      id: `correction-${item.id}`,
+      group: "Corrections to IRS publications" as const,
+      title: `${item.publication}, ${item.page}`,
+      summary: plain(item.whatIsWrong),
+      badge: item.status,
+      href: "/errata/",
+      keywords: item.alsoAffects,
+      body: plain(item.whatToDoInstead),
+    })),
+    ...data.files.map((file) => ({
+      id: `file-${file.id}`,
+      group: "Forms and desk aids" as const,
+      title: file.title,
+      summary: file.note,
+      badge: file.tag,
+      href: file.externalUrl ?? "",
+      external: true,
+      keywords: file.pubCode ?? "",
+      body: "",
+    })),
+    ...data.links.map((link) => ({
+      id: `link-${link.id}`,
+      group: "Links" as const,
+      title: plain(link.title),
+      summary: plain(link.description),
+      href: link.url,
+      external: true,
+      keywords: "",
+      body: "",
+    })),
+  ].filter((doc: SearchDocument) => !doc.external || doc.href.startsWith("https://"));
+}
+
+function strings(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (value && typeof value === "object") return Object.values(value).flatMap(strings);
+  return [];
+}
+
+/** Lowercase words. "1095-A" gives 1095, a and 1095a, so any way of typing it matches. */
+export function searchWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[’']/g, "")
+    // Drops commas inside numbers: turns "$5,300" into "$5300".
+    .replace(/(\d),(?=\d{3})/g, "$1")
+    .split(/\s+/)
+    .flatMap((chunk) => {
+      const parts = chunk.split(/[^a-z0-9]+/).filter(Boolean);
+      return parts.length > 1 ? [...parts, parts.join("")] : parts;
+    });
+}
+
+const SMALL_WORDS = new Set(
+  "a an and are be can do does did for from get got has have how i if in is it me my of on or our she he they that the their this to was what when where which who why will with you your irs tax taxes".split(" "),
+);
+
+/** Lets a plural find the singular: "credits" becomes "credit", "taxes" becomes "tax". */
+function stem(word: string): string {
+  if (word.length < 4 || /\d/.test(word)) return word;
+  return word.replace(/ies$/, "").replace(/(x|ch|sh|ss)es$/, "$1").replace(/([^s])s$/, "$1");
+}
+
+/** Each typed chunk becomes one term. "ind-507" stays together as ind507. */
+function queryTerms(query: string): string[] {
+  const terms = query
+    .toLowerCase()
+    .replace(/[’']/g, "")
+    .replace(/(\d),(?=\d{3})/g, "$1")
+    .split(/\s+/)
+    .map((chunk) => chunk.replace(/[^a-z0-9]+/g, ""))
+    .filter(Boolean);
+  const useful = terms.filter((term) => !SMALL_WORDS.has(term));
+  return [...new Set((useful.length > 0 ? useful : terms).map(stem))];
+}
+
+/** The typed words, then the same words with each everyday phrase swapped for the site's words. */
+export function expandQuery(query: string, synonyms: readonly Synonym[]): string[][] {
+  const text = ` ${query.toLowerCase().replace(/[’]/g, "'").replace(/[?!.]+(?=\s|$)/g, "").split(/\s+/).filter(Boolean).join(" ")} `;
+  const versions = [text];
+  // Longest phrase first, so "education credit" wins over a shorter phrase inside it.
+  const phrases = synonyms
+    .filter((item) => text.includes(` ${item.phrase} `))
+    .sort((a, b) => b.phrase.length - a.phrase.length);
+  for (const { phrase, means } of phrases) {
+    for (const meaning of means) versions.push(text.replace(` ${phrase} `, ` ${meaning} `));
+  }
+  const terms = versions.map(queryTerms);
+  const joined = text.replace(/[^a-z0-9]+/g, "");
+  // "cp 75" is printed CP75. Needs letters and then digits: matches "cp75", rejects "2026" and "tips".
+  if (/^[a-z]{1,4}\d+[a-z]?$/.test(joined)) terms.push([joined]);
+  return terms.filter((list) => list.length > 0);
+}
+
+interface Indexed {
+  doc: SearchDocument;
+  title: Set<string>;
+  keywords: Set<string>;
+  body: Set<string>;
+}
+
+export type SearchIndex = Indexed[];
+
+export function indexDocuments(documents: readonly SearchDocument[]): SearchIndex {
+  const words = (text: string) => new Set(searchWords(text));
+  return documents.map((doc) => ({
+    doc,
+    title: words(doc.title),
+    keywords: words(doc.keywords),
+    body: words(`${doc.summary} ${doc.body} ${doc.badge ?? ""}`),
+  }));
+}
+
+/** 1 for the whole word or its plural, 0.8 for the start of a longer word, 0 for no match. */
+function matches(words: Set<string>, term: string): number {
+  if (words.has(term) || words.has(`${term}s`)) return 1;
+  // One or two letters must match a whole word, or "w2" and "ip" would match too much.
+  if (term.length < 3) return 0;
+  for (const word of words) if (word.startsWith(term)) return 0.8;
+  return 0;
+}
+
+function scoreTerms(item: Indexed, terms: string[]): number {
+  let total = 0;
+  for (const term of terms) {
+    const score = Math.max(
+      10 * matches(item.title, term),
+      7 * matches(item.keywords, term),
+      2 * matches(item.body, term),
+    );
+    if (score === 0) return 0;
+    total += score;
+  }
+  return total / terms.length;
+}
+
+export function searchSite(
+  index: SearchIndex,
+  query: string,
+  { synonyms = [], taxYear }: { synonyms?: readonly Synonym[]; taxYear?: number } = {},
+): SearchHit[] {
+  const versions = expandQuery(query, synonyms);
+  const phrase = searchWords(query).join(" ");
+  // The same words side by side in the title are the best match of all.
+  const phraseBonus = (title: string) =>
+    phrase.includes(" ") && ` ${searchWords(title).join(" ")}`.includes(` ${phrase}`) ? 3 : 0;
+  return index
+    .filter(({ doc }) => taxYear === undefined || doc.taxYear === undefined || doc.taxYear === taxYear)
+    .map((item) => ({
+      ...item.doc,
+      // The words as typed count slightly more than a synonym.
+      score: Math.max(0, ...versions.map((terms, i) => scoreTerms(item, terms) * (i === 0 ? 1.1 : 1))),
+    }))
+    .filter((hit) => hit.score > 0)
+    .map((hit) => ({ ...hit, score: hit.score + phraseBonus(hit.title) }))
+    .sort((a, b) => b.score - a.score || SEARCH_GROUPS.indexOf(a.group) - SEARCH_GROUPS.indexOf(b.group));
+}
+
+/** Groups hits, with the group that holds the best match first. */
+export function groupHits(hits: readonly SearchHit[]): { group: SearchGroup; hits: SearchHit[] }[] {
+  const groups = new Map<SearchGroup, SearchHit[]>();
+  for (const hit of hits) groups.set(hit.group, [...(groups.get(hit.group) ?? []), hit]);
+  return [...groups].map(([group, items]) => ({ group, hits: items }));
+}

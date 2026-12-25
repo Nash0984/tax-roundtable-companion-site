@@ -10,7 +10,6 @@ import {
   PrintGuidePage,
   PrworaPage,
   SiteOpsPage,
-  SiteSearchPage,
 } from "@/pages/public-pages";
 
 const AssistantPage = lazy(() =>
@@ -43,6 +42,9 @@ const FiguresPage = lazy(() =>
 const LettersAndRejectsPage = lazy(() =>
   import("@/pages/letters-and-rejects-page").then((m) => ({ default: m.LettersAndRejectsPage })),
 );
+const SearchPage = lazy(() =>
+  import("@/pages/search-page").then((m) => ({ default: m.SearchPage })),
+);
 const HandoutsPage = lazy(() =>
   import("@/pages/handouts-page").then((m) => ({ default: m.HandoutsPage })),
 );
@@ -73,7 +75,7 @@ export function RouteTable() {
         <Route path="/guides/:slug/print/" component={PrintGuidePage} />
         <Route path="/guides/:slug/" component={GuideDetailPage} />
         <Route path="/site-ops/" component={SiteOpsPage} />
-        <Route path="/search/" component={SiteSearchPage} />
+        <Route path="/search/" component={SearchPage} />
         <Route path="/errata/" component={ErrataPage} />
         <Route path="/files/" component={FilesPage} />
         <Route path="/handouts/" component={HandoutsPage} />

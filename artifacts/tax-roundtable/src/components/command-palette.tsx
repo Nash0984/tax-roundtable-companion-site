@@ -1,36 +1,61 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpen,
   Calculator,
-  CalendarDays,
   FileText,
   GraduationCap,
+  Mail,
+  Printer,
   Search,
   Sparkles,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAssistantChat } from "@/lib/assistant-context";
-import { plain, useSiteData } from "@/lib/site-data";
+import { useSiteData } from "@/lib/site-data";
+import { useSearchIndex } from "@/lib/use-search-index";
 import { containsPersonalDetails } from "@/privacy/find-taxpayer-id-numbers";
+import { groupHits, searchSite, type SearchGroup } from "@/tools/site-search";
 
 interface PaletteItem {
   id: string;
-  group:
-    | "Actions"
-    | "E-file reject guidance"
-    | "Tax figures"
-    | "Volunteer guides"
-    | "Publication corrections"
-    | "IRS publications";
+  group: SearchGroup | "Go to" | "Assistant";
   title: string;
   subtitle: string;
   badge?: string;
   href?: string;
-  externalUrl?: string;
+  external?: boolean;
   assistantQuestion?: string;
 }
+
+const ICONS: Record<PaletteItem["group"], LucideIcon> = {
+  "Tax numbers": Calculator,
+  "IRS letters and e-file rejects": Mail,
+  "Calculators and checks": Calculator,
+  "Tax prep guides": BookOpen,
+  "Handouts to print": Printer,
+  Training: GraduationCap,
+  "Corrections to IRS publications": AlertTriangle,
+  "Forms and desk aids": FileText,
+  Links: FileText,
+  "Go to": ArrowRight,
+  Assistant: Sparkles,
+};
+const SHOWN = 12;
+
+/** What the box offers before anyone types. */
+const START: PaletteItem[] = [
+  { id: "go-figures", title: "Tax numbers", subtitle: "Deductions, credit limits and income limits", href: "/figures/" },
+  { id: "go-lookup", title: "IRS letters and e-file rejects", subtitle: "What a letter or reject code means, and what to do", href: "/letters-and-rejects/" },
+  { id: "go-credits", title: "Refundable credits check", subtitle: "Who can claim each credit, by SSN and immigration status", href: "/prwora/" },
+  { id: "go-tools", title: "Calculators and checks", subtitle: "Tips, overtime, car VIN, old refunds and more", href: "/tools/" },
+  { id: "go-handouts", title: "Handouts to print", subtitle: "One-page sheets for clients and for the tax site", href: "/handouts/" },
+  { id: "go-training", title: "Volunteer training", subtitle: "Steps and certification for your role", href: "/training/" },
+  { id: "go-calendar", title: "Calendar", subtitle: "Filing deadlines and training events", href: "/calendar/" },
+].map((item) => ({ ...item, group: "Go to" as const }));
 
 export function CommandPalette({
   open,
@@ -62,270 +87,37 @@ export function CommandPalette({
   const trimmed = query.trim();
   const hasPrivacyBlock = trimmed.length > 0 && containsPersonalDetails(trimmed);
 
+  const { index } = useSearchIndex(data, open);
   const items = useMemo<PaletteItem[]>(() => {
     if (!data || hasPrivacyBlock) return [];
-    const q = trimmed.toLowerCase();
-    const out: PaletteItem[] = [];
-
-    if (!q) {
-      out.push(
-        {
-          id: "jump-figures",
-          group: "Actions",
-          title: `${data.activeTaxYear} Tax Numbers & Limits`,
-          subtitle: "Standard deduction, credit limits, and income thresholds",
-          badge: "Reference",
-          href: "/figures/",
-        },
-        {
-          id: "jump-assistant",
-          group: "Actions",
-          title: "Open the Tax Law Assistant",
-          subtitle: "Ask a question and check cited IRS sources",
-          badge: "Q&A",
-          href: "/assistant/",
-        },
-        {
-          id: "jump-prwora",
-          group: "Actions",
-          title: "2026 Refundable Credits Check",
-          subtitle: "Who can claim each credit, by SSN and immigration status (T.D. 10064)",
-          badge: "Check",
-          href: "/prwora/",
-        },
-        {
-          id: "jump-tools",
-          group: "Actions",
-          title: "Calculators & Intake Checks",
-          subtitle: "Car VIN check, Substantial Presence, new 2025–2028 deductions, 530A accounts, and scope check",
-          badge: "Tools",
-          href: "/tools/",
-        },
-        {
-          id: "jump-training",
-          group: "Actions",
-          title: "Volunteer Training & Certification",
-          subtitle: "Pick your role and see required IRS Link & Learn steps",
-          href: "/training/",
-        },
-        {
-          id: "jump-calendar",
-          group: "Actions",
-          title: "IRS Dates & Training Events",
-          subtitle: "Filing deadlines and upcoming partner training sessions",
-          href: "/calendar/",
-        },
-      );
-    }
-
-    if (
-      q &&
-      ("prwora td 10064 schedule 3-a 3a qualified alien citizenship itin refundable ctc eitc aotc".includes(q) ||
-        q.includes("prwora") ||
-        q.includes("10064") ||
-        q.includes("3-a"))
-    ) {
-      out.push({
-        id: "match-prwora",
-        group: "Actions",
-        title: "2026 Refundable Credits Check",
-        subtitle: "Who can claim each credit, by SSN and immigration status (T.D. 10064)",
-        badge: "Check",
-        href: "/prwora/",
-      });
-    }
-
-    if (
-      q &&
-      ("vin vehicle car loan substantial presence spt 1040-nr schedule 1-a tips overtime senior 530a 4547 triage scope".includes(q) ||
-        q.includes("vin") ||
-        q.includes("530a") ||
-        q.includes("1-a") ||
-        q.includes("overtime"))
-    ) {
-      out.push({
-        id: "match-tools",
-        group: "Actions",
-        title: "Calculators & Intake Checks",
-        subtitle: "Car VIN check, Substantial Presence, new 2025–2028 deductions, 530A accounts, and scope check",
-        badge: "Tools",
-        href: "/tools/",
-      });
-    }
-
-    if (q && "handouts print client letter you owe balance due payment plan w-2 benefits refund".includes(q)) {
-      out.push({
-        id: "match-handouts",
-        group: "Actions",
-        title: "Printable Client Handouts",
-        subtitle: "Owing tax, checking a W-2, refunds and benefits, and a contact letter",
-        badge: "Print",
-        href: "/handouts/",
-      });
-    }
-
-    if (q && "laptop workstation privacy 13715 site readiness".includes(q)) {
-      out.push({
-        id: "match-site-ops",
-        group: "Actions",
-        title: "Site Readiness & Laptop Privacy Checks",
-        subtitle: "Site-opening checklist and shared laptop privacy check",
-        badge: "Check",
-        href: "/site-ops/",
-      });
-    }
-
-    // E-File Reject Codes
-    const matchedRejects = (data.rejectCodes ?? [])
-      .filter(
-        (rc) =>
-          !q ||
-          rc.code.toLowerCase().includes(q) ||
-          rc.title.toLowerCase().includes(q) ||
-          rc.category.toLowerCase().includes(q) ||
-          rc.taxslayerPath.toLowerCase().includes(q) ||
-          rc.summary.toLowerCase().includes(q),
-      )
-      .slice(0, q ? 5 : 2);
-
-    for (const rc of matchedRejects) {
-      out.push({
-        id: `reject-${rc.code}`,
-        group: "E-file reject guidance",
-        title: `${rc.code} — ${rc.title}`,
-        subtitle: rc.taxslayerPath || rc.summary.slice(0, 100),
-        badge: rc.category,
-        href: `/letters-and-rejects/?q=${encodeURIComponent(rc.code)}`,
-      });
-    }
-
-    // Tax parameters (live dollar/percent figures!)
-    const matchedParams = data.parameters
-      .filter(
-        (p) =>
-          !q ||
-          p.label.toLowerCase().includes(q) ||
-          p.parameterKey.toLowerCase().includes(q) ||
-          p.valueText.toLowerCase().includes(q) ||
-          p.authorityCitation.toLowerCase().includes(q) ||
-          String(p.taxYear).includes(q),
-      )
-      .sort((a, b) => b.taxYear - a.taxYear)
-      .slice(0, q ? 6 : 4);
-
-    for (const p of matchedParams) {
-      out.push({
-        id: `param-${p.id}`,
-        group: "Tax figures",
-        title: p.label,
-        subtitle: `${p.authorityCitation} · TY ${p.taxYear}`,
-        badge: p.valueText,
-        href: `/figures/?q=${encodeURIComponent(p.label)}`,
-      });
-    }
-
-    // Volunteer guides
-    const matchedGuides = data.guides
-      .filter(
-        (g) =>
-          !q ||
-          plain(g.title).toLowerCase().includes(q) ||
-          plain(g.shortAnswer).toLowerCase().includes(q) ||
-          plain(g.summary).toLowerCase().includes(q) ||
-          g.slug.toLowerCase().includes(q) ||
-          (g.keywords ?? []).some((k) => k.toLowerCase().includes(q)),
-      )
-      .slice(0, q ? 6 : 4);
-
-    for (const g of matchedGuides) {
-      out.push({
-        id: `guide-${g.slug}`,
-        group: "Volunteer guides",
-        title: plain(g.title),
-        subtitle: plain(g.shortAnswer || g.summary).slice(0, 110),
-        href: `/guides/${g.slug}/`,
-      });
-    }
-
-    // Pub corrections
-    const matchedCorrections = data.corrections
-      .filter(
-        (c) =>
-          !q ||
-          c.publication.toLowerCase().includes(q) ||
-          c.whatIsWrong.toLowerCase().includes(q) ||
-          c.whatToDoInstead.toLowerCase().includes(q),
-      )
-      .slice(0, 3);
-
-    for (const c of matchedCorrections) {
-      out.push({
-        id: `errata-${c.id}`,
-        group: "Publication corrections",
-        title: `${c.publication} ${c.page}`,
-        subtitle: plain(c.whatToDoInstead).slice(0, 100),
-        badge: "Verified fix",
-        href: "/errata/",
-      });
-    }
-
-    // Official IRS publications & forms
-    const matchedPubs = data.files
-      .filter(
-        (f) =>
-          !q ||
-          f.title.toLowerCase().includes(q) ||
-          (f.pubCode ?? "").toLowerCase().includes(q) ||
-          f.note.toLowerCase().includes(q),
-      )
-      .slice(0, q ? 4 : 2);
-
-    for (const f of matchedPubs) {
-      out.push({
-        id: `pub-${f.id}`,
-        group: "IRS publications",
-        title: f.pubCode ? `${f.pubCode} — ${f.title}` : f.title,
-        subtitle: f.revisionLabel || f.note.slice(0, 90),
-        badge: f.taxYear ? `TY ${f.taxYear}` : undefined,
-        externalUrl: f.externalUrl,
-      });
-    }
-
-    // Official IRS & partner links when searching
-    if (q) {
-      const matchedLinks = data.links
-        .filter(
-          (l) =>
-            l.title.toLowerCase().includes(q) ||
-            l.description.toLowerCase().includes(q),
-        )
-        .slice(0, 3);
-
-      for (const l of matchedLinks) {
-        out.push({
-          id: `link-${l.id}`,
-          group: "IRS publications",
-          title: l.title,
-          subtitle: l.description.slice(0, 95),
-          externalUrl: l.url,
-        });
-      }
-    }
-
-    // Offer Tax Law Assistant after direct instant matches
-    if (trimmed.length >= 3) {
-      out.push({
-        id: "ask-assistant-live",
-        group: "Actions",
-        title: `Ask the Tax Law Assistant: "${trimmed}"`,
-        subtitle: "Get a cited answer from IRS and Roundtable references",
-        badge: "AI",
+    if (!trimmed) return START;
+    const hits = searchSite(index, trimmed, { synonyms: data.searchSynonyms, taxYear: data.activeTaxYear });
+    const found = groupHits(hits.slice(0, SHOWN)).flatMap(({ hits: group }) =>
+      group.map<PaletteItem>((hit) => ({ ...hit, subtitle: hit.summary })),
+    );
+    if (trimmed.length < 3) return found;
+    return [
+      ...found,
+      ...(hits.length > SHOWN
+        ? [
+            {
+              id: "all-results",
+              group: "Go to" as const,
+              title: `See all ${hits.length} results`,
+              subtitle: "Open the search page",
+              href: `/search/?q=${encodeURIComponent(trimmed)}`,
+            },
+          ]
+        : []),
+      {
+        id: "ask-assistant",
+        group: "Assistant",
+        title: `Ask the tax law assistant: “${trimmed}”`,
+        subtitle: "Answers list their IRS sources",
         assistantQuestion: trimmed,
-      });
-    }
-
-    return out;
-  }, [data, hasPrivacyBlock, trimmed]);
+      },
+    ];
+  }, [data, hasPrivacyBlock, index, trimmed]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -358,23 +150,14 @@ export function CommandPalette({
       openWithQuestion(item.assistantQuestion, true);
       return;
     }
-    if (item.href) {
-      setLocation(item.href);
-      return;
-    }
-    if (item.externalUrl) {
-      window.open(item.externalUrl, "_blank", "noopener,noreferrer");
-    }
+    if (!item.href) return;
+    if (item.external) window.open(item.href, "_blank", "noopener,noreferrer");
+    else setLocation(item.href);
   }
 
   function renderIcon(item: PaletteItem) {
-    if (item.assistantQuestion || item.id === "jump-assistant") return <Sparkles size={16} aria-hidden="true" />;
-    if (item.group === "Tax figures" || item.id === "jump-figures") return <Calculator size={16} aria-hidden="true" />;
-    if (item.group === "Publication corrections") return <AlertTriangle size={16} aria-hidden="true" />;
-    if (item.group === "IRS publications") return <FileText size={16} aria-hidden="true" />;
-    if (item.id === "jump-training") return <GraduationCap size={16} aria-hidden="true" />;
-    if (item.id === "jump-calendar") return <CalendarDays size={16} aria-hidden="true" />;
-    return <BookOpen size={16} aria-hidden="true" />;
+    const Icon = ICONS[item.group];
+    return <Icon size={16} aria-hidden="true" />;
   }
 
   if (!open) return null;
@@ -407,10 +190,10 @@ export function CommandPalette({
             aria-autocomplete="list"
             className="cmdk-input"
             data-testid="input-command-palette"
-            placeholder="Find a guide, reject code or figure, or ask a question"
+            placeholder="Letter number, reject code, tax number or a few words"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search guides, reject codes, figures and publications, or ask the Tax law assistant"
+            aria-label="Search the site"
           />
           <button
             type="button"
@@ -428,7 +211,7 @@ export function CommandPalette({
               A taxpayer ID, email or phone pattern was detected. Remove personal details before searching.
             </p>
           ) : items.length === 0 ? (
-            <p className="cmdk-empty">No matching guides, reject codes, figures or publications. Try another search.</p>
+            <p className="cmdk-empty">Nothing matches. Try fewer words or a form number.</p>
           ) : (
             items.map((item, idx) => (
               <button

@@ -503,6 +503,7 @@ async function loadSitePayloads(
     trainingRolesRes,
     rejectCodesRes,
     lettersRes,
+    synonymsRes,
     hotTopicsRes,
   ] = await Promise.all([
     pool.query(
@@ -684,6 +685,7 @@ async function loadSitePayloads(
        WHERE is_active = true
        ORDER BY sort_order ASC, id ASC`,
     ),
+    pool.query(`SELECT phrase, means FROM search_synonyms ORDER BY phrase`),
     pool.query(HOT_TOPICS_SQL).catch(() => ({ rows: [] })),
   ]);
 
@@ -902,6 +904,7 @@ async function loadSitePayloads(
       sources: row.sources,
       verifiedOn: toIsoDate(row.verified_on),
     })),
+    searchSynonyms: synonymsRes.rows.map((row) => ({ phrase: String(row.phrase), means: row.means })),
     hotTopics: hotTopicsRes.rows.map(mapHotTopicRow),
   };
 

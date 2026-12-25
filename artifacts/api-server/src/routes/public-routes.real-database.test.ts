@@ -78,7 +78,7 @@ describe(
     it("serves every part of the page content, and no hidden row", async () => {
       const body = await getJson("/api/site/bootstrap");
       assert.equal(body.activeTaxYear, 2026);
-      for (const part of ["guides", "corrections", "parameters", "files", "links", "prompts", "rejectCodes", "letters", "topics"]) {
+      for (const part of ["guides", "corrections", "parameters", "files", "links", "prompts", "rejectCodes", "letters", "searchSynonyms", "topics"]) {
         assert.ok(body[part].length > 0, `${part} is empty`);
       }
       assert.ok(!body.guides.some((g: Json) => g.slug === "marketplace-form-1095a-and-form-8962"));
