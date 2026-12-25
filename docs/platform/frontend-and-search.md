@@ -15,19 +15,14 @@ Routes are registered in `artifacts/tax-roundtable/src/components/route-table.ts
 | `/search/` | `SiteSearchPage` | Public | Full-site search across guides, publication corrections, and files |
 | `/errata/` | `ErrataPage` | Public | Verified IRS publication corrections and member correction report form |
 | `/files/` | `FilesPage` | Public | IRS publications, forms, desk aids, and starter links |
-| `/assistant/` | `AssistantPage` | Public | "Ask the guides" local BM25 passage search and extractive answer view |
+| `/assistant/` | `AssistantPage` | Public | Tax law assistant: answers from IRS sources and guides, with citations |
 | `/admin/` | `AdminPage` | Moderators | Moderator desk for drafts, review-due guides, errata queue, topic signals, and sync status |
 | `/admin/sign-in/` | `SignInPage` | Moderators | Moderator sign-in view |
 
 ## Data Loading
 
-`SiteDataProvider` (`artifacts/tax-roundtable/src/lib/site-data.tsx`) wraps the application in a TanStack Query client and loads live data from the API server (`GET /api/site/bootstrap` and `GET /api/site/moderator`). Bundled sample content in `artifacts/tax-roundtable/content/sample-site-content.json` provides the fallback reference structure for offline/sample previews.
+`SiteDataProvider` (`artifacts/tax-roundtable/src/lib/site-data.tsx`) wraps the application in a TanStack Query client and loads live data from the API server (`GET /api/site/bootstrap` and `GET /api/site/moderator`). There is no bundled fallback: when the database is unavailable the page says so.
 
-## Local Guide Search ("Ask the guides")
+## Tax Law Assistant
 
-The `/assistant/` page uses a deterministic, in-memory search pipeline in `artifacts/tax-roundtable/src/assistant/` with no external LLM calls or vector database:
-
-1. **Passage builder (`passages.ts`)** — Splits published guides and verified publication corrections into searchable passages with source citations. Linked external IRS PDFs are intentionally not indexed.
-2. **BM25 ranking (`search-passages.ts`)** — Scores passages against the volunteer's query using in-memory BM25 term weighting.
-3. **Extractive composer (`compose-answer.ts`)** — Assembles an answer strictly from matched passages and their cited IRS sources.
-4. **Answer checker (`check-answer.ts`)** — Verifies that composed output stays grounded in the matched passages before rendering.
+The `/assistant/` page sends the question to `POST /api/assistant/ask/stream`. The API server finds matching passages (`artifacts/api-server/src/lib/assistant-retrieval.ts`), asks the configured model for an answer that cites them, and checks every citation, figure and quote before the answer counts as verified (`assistant-verification.ts`). Without a model key, the page shows the matching sources and no written answer.

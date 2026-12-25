@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { closeNeonPool, getNeonPool } from "@workspace/db/neon";
+import { applyDbUpdates } from "@workspace/db/updates";
+import app from "../app";
+
+// The other route tests answer queries with made-up rows, so they pass even when
+// the SQL is wrong. These build the real database and read it through the real app.
+const adminUrl = process.env.DB_UPDATES_TEST_URL;
+if (process.env.CI && !adminUrl) {
+  throw new Error("DB_UPDATES_TEST_URL must be set in CI, or these tests would be skipped unseen.");
+}
+
+const dbDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../lib/db");
+const databaseName = `routes_test_${process.pid}`;
+
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+describe(
+  "public routes on a real database",
+  { skip: !adminUrl && "DB_UPDATES_TEST_URL not set" },
+  () => {
+    let server: Server | undefined;
+    let baseUrl: string;
+    const saved = { ...process.env };
+
+    async function asAdmin(sql: string) {
+      await closeNeonPool();
+      process.env.DATABASE_URL = adminUrl;
+      await getNeonPool().query(sql);
+      await closeNeonPool();
+    }
+
+    async function getText(route: string) {
+      const res = await fetch(`${baseUrl}${route}`);
+      assert.equal(res.status, 200, route);
+      return res.text();
+    }
+    const getJson = async (route: string) => JSON.parse(await getText(route)) as Json;
+
+    before(async () => {
+      await asAdmin(`CREATE DATABASE ${databaseName}`);
+      const url = new URL(adminUrl!);
+      url.pathname = `/${databaseName}`;
+      process.env.DATABASE_URL = url.toString();
+      const client = await getNeonPool().connect();
+      try {
+        await applyDbUpdates(client, { dir: dbDir });
+        // One hidden row in each table, to prove that visitors never see it.
+        await client.query("UPDATE guides SET status = 'draft' WHERE slug = 'marketplace-form-1095a-and-form-8962'");
+        await client.query("UPDATE pub_corrections SET show_on_site = false WHERE id = 'correction-pub-4012-p-b-25'");
+        await client.query("UPDATE efile_reject_codes SET is_active = false WHERE code = 'R0000-500-01'");
+        await client.query("UPDATE handouts SET is_active = false WHERE id = 'check-your-w-2'");
+        await client.query("UPDATE irs_calendar_milestones SET is_active = false WHERE id = 'ty2026-vita-hotline-opens'");
+        await client.query("UPDATE tax_parameters SET status = 'superseded' WHERE parameter_key = 'credit_for_other_dependents_max'");
+      } finally {
+        client.release();
+      }
+      const started = await new Promise<Server>((resolve) => {
+        const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
+      });
+      server = started;
+      baseUrl = `http://127.0.0.1:${(started.address() as AddressInfo).port}`;
+    });
+
+    after(async () => {
+      if (server) await new Promise((resolve) => server!.close(resolve));
+      await asAdmin(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+      process.env = saved;
+    });
+
+    it("serves every part of the page content, and no hidden row", async () => {
+      const body = await getJson("/api/site/bootstrap");
+      assert.equal(body.activeTaxYear, 2026);
+      for (const part of ["guides", "corrections", "parameters", "files", "links", "prompts", "rejectCodes", "topics"]) {
+        assert.ok(body[part].length > 0, `${part} is empty`);
+      }
+      assert.ok(!body.guides.some((g: Json) => g.slug === "marketplace-form-1095a-and-form-8962"));
+      assert.ok(!body.corrections.some((c: Json) => c.id === "correction-pub-4012-p-b-25"));
+      assert.ok(!body.rejectCodes.some((r: Json) => r.code === "R0000-500-01"));
+      assert.ok(!body.parameters.some((p: Json) => p.parameterKey === "credit_for_other_dependents_max"));
+      assert.equal(body.settings.site_title, "Free Tax Prep Roundtable");
+    });
+
+    it("serves training steps, roles and tracks", async () => {
+      const body = await getJson("/api/site/training");
+      assert.equal(body.trainingReady, true);
+      const preparer = body.trainingRoles.find((role: Json) => role.id === "preparer");
+      assert.ok(preparer.steps.length > 0);
+      assert.ok(body.trainingTracks.length > 0);
+    });
+
+    it("lists active reject codes, and narrows them by text and category", async () => {
+      const all = await getJson("/api/reject-codes");
+      const codes = all.rejectCodes.map((r: Json) => r.code);
+      assert.ok(codes.includes("IND-031-04"));
+      assert.ok(!codes.includes("R0000-500-01"));
+      const byText = await getJson("/api/reject-codes?q=1095-A");
+      assert.deepEqual(byText.rejectCodes.map((r: Json) => r.code), ["F8962-070"]);
+      const byCategory = await getJson(`/api/reject-codes?category=${encodeURIComponent("Prior-Year AGI")}`);
+      assert.deepEqual(byCategory.rejectCodes.map((r: Json) => r.code), ["IND-031-04"]);
+    });
+
+    it("lists active handouts and tax figures only", async () => {
+      const handouts = await getJson("/api/handouts");
+      const ids = handouts.handouts.map((h: Json) => h.id);
+      assert.ok(ids.includes("you-owe-now-what"));
+      assert.ok(!ids.includes("check-your-w-2"));
+      const single = await getJson("/api/parameters?tax_year=2026&parameter_key=standard_deduction_single_mfs");
+      assert.deepEqual(single.parameters.map((p: Json) => p.valueText), ["$16,100"]);
+      const retired = await getJson("/api/parameters?parameter_key=credit_for_other_dependents_max");
+      assert.deepEqual(retired.parameters, []);
+    });
+
+    it("serves the calendar with the site locator link", async () => {
+      const body = await getJson("/api/calendar");
+      const season = body.taxSeasons.find((s: Json) => s.taxYear === 2026);
+      const ids = season.milestones.map((m: Json) => m.id);
+      assert.ok(ids.includes("ty2026-federal-filing-deadline"));
+      assert.ok(!ids.includes("ty2026-vita-hotline-opens"));
+      assert.match(body.locatorUrl, /^https:\/\/freetaxassistance\.for\.irs\.gov\//);
+    });
+
+    it("finds each kind of record by search, and no hidden row", async () => {
+      const slugs = async (q: string) =>
+        (await getJson(`/api/search?q=${encodeURIComponent(q)}`)).guides.map((g: Json) => g.slug);
+      assert.ok((await slugs("educator")).includes("educator-expenses-early-childhood-educators"));
+      assert.ok(!(await slugs("SLCSP")).includes("marketplace-form-1095a-and-form-8962"));
+      const rejects = await getJson("/api/search?q=IND-031");
+      assert.deepEqual(rejects.rejectCodes.map((r: Json) => r.code), ["IND-031-04"]);
+      assert.deepEqual((await getJson("/api/search?q=R0000-500")).rejectCodes, []);
+      const figures = await getJson(`/api/search?q=${encodeURIComponent("head of household")}`);
+      assert.ok(figures.parameters.some((p: Json) => p.valueText === "$24,150"));
+      assert.ok((await getJson("/api/search?q=C-3")).corrections.length > 0);
+    });
+
+    it("shows corrections with their figures filled in", async () => {
+      const list = await getJson("/api/errata");
+      const c3 = list.items.find((item: Json) => item.id === "correction-pub-4012-p-c-3");
+      assert.match(c3.whatIsWrong, /\$5,300.*\$5,200/);
+      assert.ok(!list.items.some((item: Json) => item.id === "correction-pub-4012-p-b-25"));
+      assert.match(await getText("/api/errata/feed.xml"), /\$5,300/);
+    });
+
+    it("never sends an unfilled placeholder to a visitor", async () => {
+      const routes = [
+        "/api/site/bootstrap",
+        "/api/site/training",
+        "/api/errata",
+        "/api/errata/feed.xml",
+        "/api/handouts",
+        "/api/calendar",
+        "/api/reject-codes",
+        "/api/search?q=limit",
+        "/api/search?q=2026",
+      ];
+      const bodies = await Promise.all(routes.map(getText));
+      routes.forEach((route, i) => assert.ok(!bodies[i]!.includes("{{"), `${route} has {{`));
+    });
+  },
+);

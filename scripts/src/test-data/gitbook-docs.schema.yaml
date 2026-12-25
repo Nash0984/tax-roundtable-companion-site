@@ -1,0 +1,218 @@
+# A stored copy of https://api.gitbook.com/gitbook-docs.yaml (fetched December 25, 2026),
+# with the descriptions left out, so the tests give the same result with or without the network.
+# `pnpm run validate:gitbook` still checks this repository against the published schema itself.
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://api.gitbook.com/gitbook-docs.yaml
+title: GitBook site gitbook-docs.yaml
+type: object
+properties:
+  $schema:
+    type: string
+    format: uri
+  version:
+    type: integer
+    enum: [1]
+    default: 1
+  site:
+    type: object
+    additionalProperties: false
+    properties:
+      title:
+        type: string
+        minLength: 1
+      structure:
+        $ref: '#/$defs/GitSyncSiteStructure'
+    required: [title, structure]
+required: [site]
+$defs:
+  Expression:
+    type: string
+    minLength: 0
+    maxLength: 1024
+  GitSyncSiteStructure:
+    type: array
+    items:
+      $ref: '#/$defs/GitSyncSiteStructureNode'
+  GitSyncSiteStructureExternalLink:
+    type: object
+    additionalProperties: false
+    properties:
+      type:
+        type: string
+        enum: [external-link]
+      key:
+        type: string
+        minLength: 1
+      title:
+        $ref: '#/$defs/SiteExternalLinkTitle'
+      localizedTitle:
+        $ref: '#/$defs/LocalizedString128'
+      description:
+        $ref: '#/$defs/SiteExternalLinkDescription'
+      localizedDescription:
+        $ref: '#/$defs/LocalizedString256'
+      icon:
+        $ref: '#/$defs/Icon'
+      url:
+        $ref: '#/$defs/URL'
+      draft:
+        type: boolean
+      condition:
+        $ref: '#/$defs/Expression'
+    required: [type, key, title, url]
+  GitSyncSiteStructureNode:
+    oneOf:
+      - $ref: '#/$defs/GitSyncSiteStructureSectionGroup'
+      - $ref: '#/$defs/GitSyncSiteStructureSection'
+      - $ref: '#/$defs/GitSyncSiteStructureSpace'
+      - $ref: '#/$defs/GitSyncSiteStructureExternalLink'
+  GitSyncSiteStructureSection:
+    type: object
+    additionalProperties: false
+    properties:
+      type:
+        type: string
+        enum: [section]
+      key:
+        type: string
+        minLength: 1
+      title:
+        $ref: '#/$defs/SiteSectionTitle'
+      localizedTitle:
+        $ref: '#/$defs/LocalizedString128'
+      description:
+        $ref: '#/$defs/SiteSectionDescription'
+      localizedDescription:
+        $ref: '#/$defs/LocalizedString256'
+      icon:
+        $ref: '#/$defs/Icon'
+      default:
+        type: boolean
+      path:
+        $ref: '#/$defs/SiteSectionPath'
+      condition:
+        $ref: '#/$defs/Expression'
+      children:
+        type: array
+        items:
+          $ref: '#/$defs/GitSyncSiteStructureSpace'
+    required: [type, key, title, path]
+  GitSyncSiteStructureSectionGroup:
+    type: object
+    additionalProperties: false
+    properties:
+      type:
+        type: string
+        enum: [section-group]
+      key:
+        type: string
+        minLength: 1
+      title:
+        $ref: '#/$defs/SiteSectionGroupTitle'
+      localizedTitle:
+        $ref: '#/$defs/LocalizedString128'
+      icon:
+        $ref: '#/$defs/Icon'
+      condition:
+        $ref: '#/$defs/Expression'
+      draft:
+        type: boolean
+      children:
+        type: array
+        items:
+          oneOf:
+            - $ref: '#/$defs/GitSyncSiteStructureSectionGroup'
+            - $ref: '#/$defs/GitSyncSiteStructureSection'
+            - $ref: '#/$defs/GitSyncSiteStructureExternalLink'
+    required: [type, key, title]
+  GitSyncSiteStructureSpace:
+    type: object
+    additionalProperties: false
+    properties:
+      type:
+        type: string
+        enum: [space]
+      key:
+        type: string
+        minLength: 1
+      title:
+        type: string
+        minLength: 1
+      localizedTitle:
+        $ref: '#/$defs/LocalizedString128'
+      path:
+        $ref: '#/$defs/SiteSpacePath'
+      default:
+        type: boolean
+      hidden:
+        type: boolean
+      draft:
+        type: boolean
+      condition:
+        $ref: '#/$defs/Expression'
+      content:
+        type: object
+        additionalProperties: false
+        properties:
+          directory:
+            oneOf:
+              - type: string
+                minLength: 1
+              - type: 'null'
+          language:
+            $ref: '#/$defs/TranslationLanguage'
+        required: [directory]
+    required: [type, key, title, path, content]
+  Icon:
+    type: string
+    maxLength: 50
+    format: icon
+  LocalizedString128:
+    type: object
+    additionalProperties:
+      type: string
+      maxLength: 128
+    propertyNames:
+      $ref: '#/$defs/TranslationLanguage'
+  LocalizedString256:
+    type: object
+    additionalProperties:
+      type: string
+      maxLength: 256
+    propertyNames:
+      $ref: '#/$defs/TranslationLanguage'
+  SiteExternalLinkDescription:
+    type: string
+    minLength: 0
+    maxLength: 256
+  SiteExternalLinkTitle:
+    type: string
+    minLength: 2
+    maxLength: 128
+  SiteSectionDescription:
+    type: string
+    minLength: 0
+    maxLength: 256
+  SiteSectionGroupTitle:
+    type: string
+    minLength: 1
+    maxLength: 100
+  SiteSectionPath:
+    type: string
+    minLength: 1
+    maxLength: 100
+  SiteSectionTitle:
+    type: string
+    minLength: 2
+    maxLength: 128
+  SiteSpacePath:
+    type: string
+    minLength: 1
+    maxLength: 100
+  TranslationLanguage:
+    type: string
+    enum: [en, fr, de, es, it, pt, pt-br, ru, ja, zh, zh-tw, yue, ko, ar, hi, nl, pl, tr, sv, 'no', da, fi, el, cs, hu, ro, th, vi, id, ms, he, uk, sk, bg, hr, lt, lv, et, sl, fr-ca, es-mx, es-419]
+  URL:
+    type: string
+    format: uri
+    maxLength: 2048

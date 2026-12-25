@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
+import { loadFigureFiller } from "../lib/figure-placeholders";
 import { getNeonPool, isNeonConfigured } from "@workspace/db/neon";
 
 export interface ErrataRouterDeps {
@@ -34,6 +35,7 @@ export function createErrataRouter(deps: ErrataRouterDeps = {}): IRouter {
 
     try {
       const pool = getPool();
+      const fillFigures = await loadFigureFiller(pool);
       const conditions = ["show_on_site = true"];
       const params: Array<string | number> = [];
 
@@ -69,7 +71,7 @@ export function createErrataRouter(deps: ErrataRouterDeps = {}): IRouter {
       res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
       res.json({
         count: result.rows.length,
-        items: result.rows,
+        items: result.rows.map(fillFigures),
       });
     } catch (err) {
       req.log?.error({ err }, "GET /api/errata failed");
@@ -88,6 +90,7 @@ export function createErrataRouter(deps: ErrataRouterDeps = {}): IRouter {
 
     try {
       const pool = getPool();
+      const fillFigures = await loadFigureFiller(pool);
       const result = await pool.query(
         `SELECT id,
                 publication_label AS "publication",
@@ -106,6 +109,7 @@ export function createErrataRouter(deps: ErrataRouterDeps = {}): IRouter {
 
       const baseUrl = "https://tax-roundtable.cloud.run";
       const itemsXml = result.rows
+        .map(fillFigures)
         .map((row: Record<string, unknown>) => {
           const title = `${String(row.publication ?? "")} (${String(row.taxYear ?? "")}) — ${String(row.page ?? "")} [${String(row.status ?? "")}]`;
           const description = `Issue: ${String(row.whatIsWrong ?? "")} Action: ${String(row.whatToDoInstead ?? "")}`;
