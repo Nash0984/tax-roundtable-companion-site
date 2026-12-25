@@ -17,6 +17,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    # A throwaway database, so the database and route tests run on every pull request.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -44,7 +58,9 @@ jobs:
       - name: Run workspace typecheck
         run: pnpm run typecheck
 
-      - name: Run workspace unit tests
+      - name: Run workspace tests
+        env:
+          DB_UPDATES_TEST_URL: postgresql://postgres:postgres@localhost:5432/postgres
         run: pnpm run test
 
       - name: Build API server

@@ -58,3 +58,21 @@ test("GET /api/tools/vin-decode returns U.S. assembly flag from NHTSA", async ()
     assert.equal(body.make, "FORD");
   });
 });
+
+test("GET /api/tools/vin-decode says no for a vehicle assembled elsewhere, or with no plant listed", async () => {
+  const countries: Record<string, string> = {
+    "5YJ3E1EA7JF000001": "SOUTH KOREA",
+    "5YJ3E1EA7JF000002": "UNITED KINGDOM (UK)",
+    "5YJ3E1EA7JF000003": "",
+  };
+  const app = buildApp(async (input) => {
+    const vin = Object.keys(countries).find((key) => String(input).includes(key))!;
+    return new Response(JSON.stringify({ Results: [{ Make: "X", PlantCountry: countries[vin] }] }));
+  });
+  await withServer(app, async (baseUrl) => {
+    for (const vin of Object.keys(countries)) {
+      const res = await fetch(`${baseUrl}/api/tools/vin-decode/${vin}`);
+      assert.equal(((await res.json()) as { isUsAssembled: boolean }).isUsAssembled, false, countries[vin]);
+    }
+  });
+});

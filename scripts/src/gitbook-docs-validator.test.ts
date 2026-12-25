@@ -13,13 +13,15 @@ import {
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../..");
+// A stored copy, so these tests give the same result with or without the network.
+const STORED_SCHEMA = path.join(scriptDir, "test-data", "gitbook-docs.schema.yaml");
 
 describe("GitBook docs configuration validator", () => {
   let officialSchema: Record<string, unknown>;
   let tempDir: string;
 
   before(async () => {
-    officialSchema = await loadSchema(OFFICIAL_GITBOOK_SCHEMA_URL);
+    officialSchema = await loadSchema(STORED_SCHEMA);
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "gitbook-validator-test-"));
     fs.mkdirSync(path.join(tempDir, "docs", "alpha"), { recursive: true });
     fs.mkdirSync(path.join(tempDir, "docs", "beta"), { recursive: true });

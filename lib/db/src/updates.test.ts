@@ -69,6 +69,9 @@ describe("database update list", () => {
 // Needs a throwaway PostgreSQL 16 with pgvector. The URL must be a superuser
 // on a disposable server: each test creates and drops its own database.
 const adminUrl = process.env.DB_UPDATES_TEST_URL;
+if (process.env.CI && !adminUrl) {
+  throw new Error("DB_UPDATES_TEST_URL must be set in CI, or these tests would be skipped unseen.");
+}
 
 describe("applying database updates", { skip: !adminUrl && "DB_UPDATES_TEST_URL not set" }, () => {
   let admin: pg.Client;

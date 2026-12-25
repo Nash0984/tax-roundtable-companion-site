@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { getNeonPool, isNeonConfigured } from "@workspace/db/neon";
+import { loadFigureFiller } from "../lib/figure-placeholders";
 import { containsPersonalDetails } from "../lib/privacy";
 
 export interface SearchRouterDeps {
@@ -54,7 +55,7 @@ export function createSearchRouter(deps: SearchRouterDeps = {}): IRouter {
     try {
       const pool = getPool();
       const pattern = `%${rawQuery}%`;
-      const [guidesRes, correctionsRes, rejectsRes, paramsRes] = await Promise.all([
+      const [guidesRes, correctionsRes, rejectsRes, paramsRes, fillFigures] = await Promise.all([
         pool.query(
           `SELECT slug, title, topic_area AS "topicArea", tax_year AS "taxYear", summary
            FROM guides
@@ -110,10 +111,11 @@ export function createSearchRouter(deps: SearchRouterDeps = {}): IRouter {
            LIMIT 10`,
           [pattern],
         ),
+        loadFigureFiller(pool),
       ]);
 
-      const guides = guidesRes.rows;
-      const corrections = correctionsRes.rows;
+      const guides = guidesRes.rows.map(fillFigures);
+      const corrections = correctionsRes.rows.map(fillFigures);
       const rejectCodes = rejectsRes.rows;
       const parameters = paramsRes.rows;
 

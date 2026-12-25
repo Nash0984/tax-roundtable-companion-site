@@ -126,8 +126,11 @@ describe("admin e-file reject code routes", () => {
   });
 
   it("creates, updates, and deactivates reject codes while blocking PII and duplicates", async () => {
+    // The rows below are fixed answers, so what the route sends is checked too.
+    const written: { action: string; values: unknown[] }[] = [];
     await withServer(
-      async (sql) => {
+      async (sql, values = []) => {
+        if (/INSERT INTO|UPDATE efile/.test(sql)) written.push({ action: sql.trim().split(/\s/)[0]!, values });
         if (sql.includes("INSERT INTO efile_reject_codes")) {
           return { rows: [sampleDbRow], rowCount: 1 };
         }
@@ -149,6 +152,26 @@ describe("admin e-file reject code routes", () => {
         assert.equal(createRes.status, 201);
         const created = (await createRes.json()) as { code: string };
         assert.equal(created.code, "IND-031-04");
+        assert.deepEqual(written, [
+          {
+            action: "INSERT",
+            values: [
+              "IND-031-04",
+              validInput.title,
+              validInput.category,
+              validInput.severity,
+              validInput.summary,
+              validInput.fixSteps,
+              validInput.taxslayerPath,
+              validInput.authorityCitation,
+              validInput.authorityUrl,
+              validInput.relatedForms,
+              validInput.taxYear,
+              validInput.verifiedOn,
+              validInput.isActive,
+            ],
+          },
+        ]);
 
         const piiRes = await fetch(`${baseUrl}/api/admin/reject-codes`, {
           method: "POST",
@@ -158,6 +181,7 @@ describe("admin e-file reject code routes", () => {
         assert.equal(piiRes.status, 400);
         const piiBody = (await piiRes.json()) as { code: string };
         assert.equal(piiBody.code, "PII_BLOCKED");
+        assert.equal(written.length, 1, "a blocked report must not be written");
 
         const patchRes = await fetch(`${baseUrl}/api/admin/reject-codes/IND-031-04`, {
           method: "PATCH",
@@ -167,6 +191,7 @@ describe("admin e-file reject code routes", () => {
         assert.equal(patchRes.status, 200);
         const patched = (await patchRes.json()) as { title: string };
         assert.equal(patched.title, "Updated AGI title");
+        assert.ok(written[1]?.values.includes("Updated AGI title"));
 
         const deactRes = await fetch(`${baseUrl}/api/admin/reject-codes/IND-031-04/deactivate`, {
           method: "POST",
@@ -174,6 +199,7 @@ describe("admin e-file reject code routes", () => {
         assert.equal(deactRes.status, 200);
         const deact = (await deactRes.json()) as { isActive: boolean };
         assert.equal(deact.isActive, false);
+        assert.deepEqual(written[2]?.values, ["IND-031-04"]);
       },
     );
 
