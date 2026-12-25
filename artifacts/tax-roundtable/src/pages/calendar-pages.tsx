@@ -439,9 +439,9 @@ export function CalendarSubmitPage() {
               <fieldset className="field role-audience-field" aria-describedby="event-roles-hint">
                 <legend className="label">Who is this event for? (optional)</legend>
                 <p className="hint" id="event-roles-hint">Choose every volunteer role the partner says the event serves. These labels appear with approved events.</p>
-                {siteData?.trainingRoles.length ? (
+                {siteData?.trainingRoleOptions.length ? (
                   <div className="role-audience-options">
-                    {siteData.trainingRoles.map((trainingRole) => (
+                    {siteData.trainingRoleOptions.map((trainingRole) => (
                       <label className="role-audience-option" key={trainingRole.id}>
                         <input
                           type="checkbox"

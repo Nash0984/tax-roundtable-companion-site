@@ -137,7 +137,7 @@ export function CommandPalette({
 
     if (
       q &&
-      ("vin vehicle car loan substantial presence spt 1040-nr schedule 1-a tips overtime senior 530a 4547 triage scope privacy 13715".includes(q) ||
+      ("vin vehicle car loan substantial presence spt 1040-nr schedule 1-a tips overtime senior 530a 4547 triage scope".includes(q) ||
         q.includes("vin") ||
         q.includes("530a") ||
         q.includes("1-a") ||
@@ -150,6 +150,17 @@ export function CommandPalette({
         subtitle: "Car VIN check, Substantial Presence, new 2025–2028 deductions, 530A accounts, and scope check",
         badge: "Tools",
         href: "/tools/",
+      });
+    }
+
+    if (q && "laptop workstation privacy 13715 site readiness".includes(q)) {
+      out.push({
+        id: "match-site-ops",
+        group: "Actions",
+        title: "Site Readiness & Laptop Privacy Checks",
+        subtitle: "Site-opening checklist and shared laptop privacy check",
+        badge: "Check",
+        href: "/site-ops/",
       });
     }
 

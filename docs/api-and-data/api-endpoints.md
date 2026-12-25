@@ -17,9 +17,15 @@ Returns server liveness status (`artifacts/api-server/src/routes/health.ts`).
 ## Public Site Data
 
 ### `GET /api/site/bootstrap`
-Fetches the full public dataset in parallel from Neon PostgreSQL (`artifacts/api-server/src/routes/site-content.ts`): active and historical `taxSeasons`, active `topics`, `starterSets`, active `parameters`, `files` (publications), published `guides` (with computed `reviewDue`), visible `corrections` (`show_on_site = true`), `correctionsSync` metadata, active `links`, active `prompts`, `settings`, `activeTaxYear`, and `contentAsOf`.
+Fetches the full public dataset in parallel from Neon PostgreSQL (`artifacts/api-server/src/routes/site-content.ts`): active and historical `taxSeasons`, active `topics`, `starterSets`, active `parameters`, `files` (publications), published `guides` (with computed `reviewDue`), visible `corrections` (`show_on_site = true`), `correctionsSync` metadata, active `links`, active `prompts`, `trainingRoleOptions` (role `id` and `title` only), `settings`, `activeTaxYear`, and `contentAsOf`.
 
 - **Response `200 OK`**: JSON payload with `source: "neon"` and `isSample: false`.
+- **Errors**: `503` (`DB_NOT_CONFIGURED`), `500` (`DB_ERROR`).
+
+### `GET /api/site/training`
+Returns the training page data: `trainingSteps`, `trainingRoles` (with steps and resources), `trainingTracks`, and `trainingReady`. It is separate from the bootstrap payload because only `/training/` uses it. Both endpoints share one 30-second server cache.
+
+- **Response `200 OK`**: JSON payload with the four training fields.
 - **Errors**: `503` (`DB_NOT_CONFIGURED`), `500` (`DB_ERROR`).
 
 ### `GET /api/parameters`
