@@ -61,7 +61,7 @@ function splitAnswerSentences(answer: string): string[] {
     const candidate = answer.slice(start, boundaryStart + match[0].trimEnd().length).trim();
     const withoutCitations = candidate.replace(CITATION_PATTERN, "").trim();
 
-    if (ABBREVIATION_END_PATTERN.test(withoutCitations)) continue;
+    if (ABBREVIATION_END_PATTERN.test(withoutCitations) || /^\d+\.$/.test(withoutCitations)) continue;
     if (candidate) sentences.push(candidate);
     start = boundaryStart + match[0].length;
   }
