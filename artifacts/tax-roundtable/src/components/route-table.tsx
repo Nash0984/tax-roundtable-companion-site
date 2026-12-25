@@ -46,6 +46,9 @@ const RejectCodesPage = lazy(() =>
 const TrainingPage = lazy(() =>
   import("@/pages/training-page").then((m) => ({ default: m.TrainingPage })),
 );
+const ToolsPage = lazy(() =>
+  import("@/pages/tools-page").then((m) => ({ default: m.ToolsPage })),
+);
 
 function RouteLoadingFallback() {
   return (
@@ -70,6 +73,7 @@ export function RouteTable() {
         <Route path="/figures/" component={FiguresPage} />
         <Route path="/reject-codes/" component={RejectCodesPage} />
         <Route path="/prwora/" component={PrworaPage} />
+        <Route path="/tools/" component={ToolsPage} />
         <Route path="/training/" component={TrainingPage} />
         <Route path="/assistant/" component={AssistantPage} />
         <Route path="/calendar/" component={CalendarPage} />

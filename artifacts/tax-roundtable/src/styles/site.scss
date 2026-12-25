@@ -3263,3 +3263,60 @@ html, body {
   align-items: center;
 }
 
+.tools-tabs {
+  margin: 16px 0;
+}
+.tools-tabs .prwora-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tools-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tools-panel h2 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+}
+.tools-vin-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.tools-input {
+  flex: 1 1 280px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+}
+.tools-num-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.tools-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.tools-field input {
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-sm);
+  font-size: 0.95rem;
+}
+.tools-check {
+  width: fit-content;
+  cursor: pointer;
+}

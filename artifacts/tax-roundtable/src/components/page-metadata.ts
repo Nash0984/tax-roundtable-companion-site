@@ -65,6 +65,12 @@ const pages: Record<string, PageMetadata> = {
       "Zero-PII TY2026 eligibility check under Treasury Final Rule T.D. 10064 (91 FR 85190) for refundable tax credits, SSN vs. ITIN rules, and Schedule 3-A.",
     noIndex: false,
   },
+  "/tools": {
+    title: "Volunteer Calculators & VIN Check | Tax prep reference",
+    description:
+      "Zero-PII VITA and TCE calculators: NHTSA Vehicle VIN assembly check, Substantial Presence Test (1040 vs 1040-NR), and Schedule 1-A OBBBA deduction estimator.",
+    noIndex: false,
+  },
   "/training": {
     title: "Volunteer training",
     description:

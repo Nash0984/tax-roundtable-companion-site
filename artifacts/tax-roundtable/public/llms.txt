@@ -9,6 +9,7 @@
 - [Tax Figures](/figures/): Effective-dated standard deductions, credits, and phaseout thresholds.
 - [E-File Reject Guidance](/reject-codes/): Common IRS e-file reject codes and resolution steps.
 - [PRWORA & Refundable Credits](/prwora/): Zero-PII TY2026 eligibility check under Treasury Final Rule T.D. 10064.
+- [Volunteer Calculators](/tools/): Zero-PII NHTSA VIN assembly check, Substantial Presence Test, and Schedule 1-A estimator.
 - [Forms, Publications & Desk Aids](/files/): Verified HTTPS links to official IRS publications and desk aids.
 - [Publication Corrections](/errata/): Reported and verified corrections to IRS materials.
 - [Site Operations](/site-ops/): Operational checklists and quality review workflows for free tax prep sites.
