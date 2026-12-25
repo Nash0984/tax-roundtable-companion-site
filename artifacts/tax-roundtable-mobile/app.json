@@ -30,7 +30,7 @@
       ]
     ],
     "extra": {
-      "productionApiUrl": "https://tax-roundtable-388959868944.us-east1.run.app",
+      "productionApiUrl": "https://tax-roundtable.cloud.run",
       "router": {
         "asyncRoutes": {
           "web": true
