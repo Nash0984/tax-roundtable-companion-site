@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUp,
+  Check,
   ChevronDown,
+  Copy,
   Maximize2,
   RotateCcw,
   ShieldCheck,
@@ -163,8 +165,20 @@ export function AssistantChat({
 
   const [openSourcesByTurn, setOpenSourcesByTurn] = useState<Record<string, boolean>>({});
   const [highlightedSource, setHighlightedSource] = useState<{ turnId: string; index: number } | null>(null);
+  const [copiedTurnId, setCopiedTurnId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  function copyTurnAnswer(turnId: string, answer: string, evidence: AssistantEvidenceItemData[]) {
+    const cleanText = answer.trim();
+    const sources = evidence
+      .map((item, idx) => `[S${idx + 1}] ${item.title}${item.primarySources[0] ? ` (${item.primarySources[0].url})` : ""}`)
+      .join("\n");
+    const payload = sources ? `${cleanText}\n\nSources:\n${sources}` : cleanText;
+    void navigator.clipboard?.writeText(payload);
+    setCopiedTurnId(turnId);
+    window.setTimeout(() => setCopiedTurnId((prev) => (prev === turnId ? null : prev)), 2000);
+  }
 
   const availableYears = useMemo(() => {
     const years = data.taxSeasons.map((s) => s.taxYear).sort((a, b) => b - a);
@@ -242,6 +256,12 @@ export function AssistantChat({
                     ? turn.response?.answer ?? ""
                     : ""
                   : turn.streamedText;
+              const paragraphs = displayAnswer
+                ? displayAnswer
+                    .split(/\n+/)
+                    .map((line) => line.trim())
+                    .filter(Boolean)
+                : [];
 
               return (
                 <li className="chat-turn" key={turn.id}>
@@ -257,12 +277,12 @@ export function AssistantChat({
                       </div>
                     )}
 
-                    {displayAnswer && (
+                    {paragraphs.length > 0 && (
                       <div
                         className="chat-answer-body"
                         data-testid={`result-assistant-answer-${turnIndex + 1}`}
                       >
-                        {displayAnswer.split(/\n{2,}/).map((paragraph, pIdx) => (
+                        {paragraphs.map((paragraph, pIdx) => (
                           <p key={pIdx}>
                             {renderParagraphWithCitations(
                               paragraph,
@@ -271,7 +291,7 @@ export function AssistantChat({
                               (srcIdx) => selectCitation(turn.id, srcIdx),
                             )}
                             {turn.stage === "generating" &&
-                              pIdx === displayAnswer.split(/\n{2,}/).length - 1 && (
+                              pIdx === paragraphs.length - 1 && (
                                 <span className="chat-cursor" aria-hidden="true" />
                               )}
                           </p>
@@ -280,19 +300,38 @@ export function AssistantChat({
                     )}
 
                     {turn.stage === "done" && isVerified && turn.response && (
-                      <div className="chat-verified-badge" role="status">
-                        <ShieldCheck size={14} aria-hidden="true" />
-                        <span>
-                          Verified · {turn.response.verification.citationCount}{" "}
-                          {turn.response.verification.citationCount === 1 ? "citation" : "citations"}
-                          {turn.response.verification.checkedFigures.length > 0
-                            ? ` · ${turn.response.verification.checkedFigures.length} checked ${
-                                turn.response.verification.checkedFigures.length === 1
-                                  ? "figure"
-                                  : "figures"
-                              }`
-                            : ""}
-                        </span>
+                      <div className="chat-verified-row">
+                        <div className="chat-verified-badge" role="status">
+                          <ShieldCheck size={14} aria-hidden="true" />
+                          <span>
+                            Verified · {turn.response.verification.citationCount}{" "}
+                            {turn.response.verification.citationCount === 1 ? "citation" : "citations"}
+                            {turn.response.verification.checkedFigures.length > 0
+                              ? ` · ${turn.response.verification.checkedFigures.length} checked ${
+                                  turn.response.verification.checkedFigures.length === 1
+                                    ? "figure"
+                                    : "figures"
+                                }`
+                              : ""}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="figures-action-btn"
+                          onClick={() => copyTurnAnswer(turn.id, displayAnswer, turn.evidence)}
+                        >
+                          {copiedTurnId === turn.id ? (
+                            <>
+                              <Check size={14} aria-hidden="true" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={14} aria-hidden="true" />
+                              <span>Copy answer</span>
+                            </>
+                          )}
+                        </button>
                       </div>
                     )}
 

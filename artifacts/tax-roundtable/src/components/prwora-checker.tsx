@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, ChevronDown, FileBadge2, Info } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, ChevronDown, Copy, FileBadge2, Info, RotateCcw } from "lucide-react";
 
 type FilingStatusOption = "single_hoh_qss" | "mfj" | "mfs";
 type TinOption = "work_ssn" | "itin";
@@ -63,6 +63,17 @@ export function PrworaEligibilityChecker({ embedded = false }: { embedded?: bool
   const [spouseStatus, setSpouseStatus] = useState<CitizenshipOption>("other_status");
   const [selectedDocCode, setSelectedDocCode] = useState<string | null>(null);
   const [showDocLookup, setShowDocLookup] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  function resetChecker() {
+    setFilingStatus("single_hoh_qss");
+    setTinStatus("work_ssn");
+    setTaxpayerStatus("citizen_national");
+    setSpouseStatus("other_status");
+    setSelectedDocCode(null);
+    setShowDocLookup(false);
+    setCopied(false);
+  }
 
   const oneQualifyingSpouse =
     filingStatus === "mfj" &&
@@ -357,9 +368,38 @@ export function PrworaEligibilityChecker({ embedded = false }: { embedded?: bool
                   : "Nonrefundable only — restricted by T.D. 10064"}
             </strong>
           </div>
-          <span className={`prwora-pill ${qualifiesForRefundedPortion ? "is-ok" : "is-warn"}`}>
-            {qualifiesForRefundedPortion ? "Self-certify on Schedule 3-A" : "Opt out on Schedule 3-A"}
-          </span>
+          <div className="figures-row-actions">
+            <span className={`prwora-pill ${qualifiesForRefundedPortion ? "is-ok" : "is-warn"}`}>
+              {qualifiesForRefundedPortion ? "Self-certify on Schedule 3-A" : "Opt out on Schedule 3-A"}
+            </span>
+            <button
+              type="button"
+              className="figures-action-btn"
+              onClick={() => {
+                const verdict = !hasWorkSsn
+                  ? "Restricted — no work-valid SSN (P.L. 119-21)"
+                  : qualifiesForRefundedPortion
+                    ? "Eligible for refunded credits (Schedule 3-A)"
+                    : "Nonrefundable only — excess refunded portion restricted (T.D. 10064)";
+                const lines = [
+                  `TY2026 Credits Check (no PII): ${verdict}`,
+                  `Inputs: ${filingStatus.toUpperCase()}, ${tinStatus === "work_ssn" ? "Work SSN" : "ITIN"}, taxpayer=${taxpayerStatus}${filingStatus === "mfj" ? `, spouse=${spouseStatus}` : ""}`,
+                  ...creditRows.map((r) => `- ${r.credit}: Nonrefundable=${r.nonrefundableLabel}; Refunded=${r.refundedLabel}`),
+                  "Source: T.D. 10064 (91 FR 85190) / P.L. 119-21",
+                ];
+                void navigator.clipboard?.writeText(lines.join("\n"));
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 2000);
+              }}
+            >
+              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              <span>{copied ? "Copied note" : "Copy note"}</span>
+            </button>
+            <button type="button" className="figures-action-btn" onClick={resetChecker}>
+              <RotateCcw size={14} aria-hidden="true" />
+              <span>Reset</span>
+            </button>
+          </div>
         </div>
 
         <p className="prwora-verdict-sub">
@@ -411,6 +451,16 @@ export function PrworaEligibilityChecker({ embedded = false }: { embedded?: bool
         </div>
 
         <div className="prwora-disclosures">
+          <details className="prwora-disclosure">
+            <summary>
+              <Info size={14} aria-hidden="true" /> Pre-file checks: Form 8862 &amp; naturalized citizen SSA lag
+            </summary>
+            <p>
+              Before e-filing, ask whether the taxpayer had EITC, CTC, or AOTC disallowed in a prior
+              year (requires Form 8862), and confirm newly naturalized citizens have updated their
+              citizenship record with SSA so e-file citizenship checks do not reject.
+            </p>
+          </details>
           <details className="prwora-disclosure">
             <summary>
               <Info size={14} aria-hidden="true" /> SNAP &amp; Medicaid unchanged (26 U.S.C. § 6409)

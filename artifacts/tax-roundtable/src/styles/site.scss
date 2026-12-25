@@ -1977,6 +1977,13 @@ textarea.input { min-height: 128px; resize: vertical; }
   color: #ffffff;
   border-color: var(--blue);
 }
+.chat-verified-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .chat-verified-badge {
   display: inline-flex;
   align-items: center;

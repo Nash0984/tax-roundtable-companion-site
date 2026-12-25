@@ -4,10 +4,14 @@ import {
   Baby,
   Calculator,
   Car,
+  Check,
   CheckCircle2,
+  Clock,
   Compass,
+  Copy,
   Globe2,
   Lock,
+  RotateCcw,
   ShieldCheck,
 } from "lucide-react";
 import { Link } from "wouter";
@@ -18,7 +22,7 @@ import {
   SiteShell,
 } from "@/components/content-ui";
 
-type ToolTab = "vin" | "spt" | "obbba" | "530a" | "triage" | "privacy";
+type ToolTab = "vin" | "spt" | "obbba" | "530a" | "triage" | "refund-cutoff" | "privacy";
 
 interface VinDecodeApiResponse {
   vin: string;
@@ -299,8 +303,24 @@ function Schedule1AEstimator() {
   const [magi, setMagi] = useState("45000");
   const [tips, setTips] = useState("0");
   const [overtime, setOvertime] = useState("0");
+  const [paystubOtTotal, setPaystubOtTotal] = useState("");
   const [carInterest, setCarInterest] = useState("0");
   const [seniors65, setSeniors65] = useState("0");
+  const [copied, setCopied] = useState(false);
+
+  const paystubPremium = Math.round((Math.max(0, Number(paystubOtTotal) || 0) / 3) * 100) / 100;
+
+  function resetAll() {
+    setMfj(false);
+    setMfs(false);
+    setMagi("45000");
+    setTips("0");
+    setOvertime("0");
+    setPaystubOtTotal("");
+    setCarInterest("0");
+    setSeniors65("0");
+    setCopied(false);
+  }
 
   const calc = useMemo(() => {
     const m = Math.max(0, Number(magi) || 0);
@@ -385,7 +405,7 @@ function Schedule1AEstimator() {
           <input type="number" min={0} value={tips} onChange={(e) => setTips(e.target.value)} />
         </label>
         <label className="tools-field">
-          <span>Qualified overtime ($)</span>
+          <span>Qualified overtime (0.5x premium $)</span>
           <input type="number" min={0} value={overtime} onChange={(e) => setOvertime(e.target.value)} />
         </label>
         <label className="tools-field">
@@ -409,15 +429,66 @@ function Schedule1AEstimator() {
         </label>
       </div>
 
+      <details className="prwora-disclosure" style={{ marginBottom: 14 }}>
+        <summary>
+          <Calculator size={14} aria-hidden="true" /> Paystub overtime helper (convert 1.5x overtime pay to qualified 0.5x premium)
+        </summary>
+        <div className="tools-num-grid" style={{ marginTop: 10 }}>
+          <label className="tools-field">
+            <span>Total 1.5x overtime pay on paystub ($)</span>
+            <input
+              type="number"
+              min={0}
+              placeholder="e.g. 6000"
+              value={paystubOtTotal}
+              onChange={(e) => setPaystubOtTotal(e.target.value)}
+            />
+          </label>
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 10 }}>
+            <button
+              type="button"
+              className="btn btn-outline"
+              disabled={paystubPremium <= 0}
+              onClick={() => setOvertime(String(Math.round(paystubPremium)))}
+            >
+              Use 1/3 premium (${Math.round(paystubPremium).toLocaleString("en-US")})
+            </button>
+          </div>
+        </div>
+      </details>
+
       <div className="prwora-result is-eligible" role="status" aria-live="polite">
         <div className="prwora-verdict-bar">
           <div className="prwora-result-title">
             <Calculator size={20} aria-hidden="true" />
             <strong>Estimated Schedule 1-A total: ${Math.round(calc.total).toLocaleString("en-US")}</strong>
           </div>
-          {mfs && (
-            <span className="prwora-pill is-warn">Tips, Overtime &amp; Senior require MFJ</span>
-          )}
+          <div className="figures-row-actions">
+            {mfs && (
+              <span className="prwora-pill is-warn">Tips, Overtime &amp; Senior require MFJ</span>
+            )}
+            <button
+              type="button"
+              className="figures-action-btn"
+              onClick={() => {
+                const status = mfj ? "MFJ" : mfs ? "MFS" : "Single/HoH/QSS";
+                const text = [
+                  `Schedule 1-A Estimate (no PII): $${Math.round(calc.total).toLocaleString("en-US")} total (${status}, MAGI $${Number(magi || 0).toLocaleString("en-US")})`,
+                  `- Tips: $${Math.round(calc.tipsCap).toLocaleString("en-US")} | Overtime: $${Math.round(calc.otCap).toLocaleString("en-US")} | Car interest: $${Math.round(calc.carCap).toLocaleString("en-US")} | Senior 65+: $${Math.round(calc.seniorCap).toLocaleString("en-US")}`,
+                ].join("\n");
+                void navigator.clipboard?.writeText(text);
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 2000);
+              }}
+            >
+              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              <span>{copied ? "Copied" : "Copy note"}</span>
+            </button>
+            <button type="button" className="figures-action-btn" onClick={resetAll}>
+              <RotateCcw size={14} aria-hidden="true" />
+              <span>Reset</span>
+            </button>
+          </div>
         </div>
         <div className="prwora-table-wrap">
           <table className="prwora-table">
@@ -567,6 +638,15 @@ function ScopeTriageTool() {
   const [stateCode, setStateCode] = useState<"CO" | "NJ" | "OTHER">("OTHER");
   const [noFedRequirement, setNoFedRequirement] = useState(false);
   const [outOfScopeItem, setOutOfScopeItem] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  function resetTriage() {
+    setIncomeBand("under_69");
+    setStateCode("OTHER");
+    setNoFedRequirement(false);
+    setOutOfScopeItem(false);
+    setCopied(false);
+  }
 
   const recommendation = useMemo(() => {
     if (outOfScopeItem) {
@@ -697,9 +777,32 @@ function ScopeTriageTool() {
             <Compass size={20} aria-hidden="true" />
             <strong>{recommendation.title}</strong>
           </div>
-          <span className={`prwora-pill ${recommendation.tone === "is-eligible" ? "is-ok" : "is-warn"}`}>
-            {recommendation.pill}
-          </span>
+          <div className="figures-row-actions">
+            <span className={`prwora-pill ${recommendation.tone === "is-eligible" ? "is-ok" : "is-warn"}`}>
+              {recommendation.pill}
+            </span>
+            <button
+              type="button"
+              className="figures-action-btn"
+              onClick={() => {
+                const text = [
+                  `Intake Triage Slip (no PII): ${recommendation.title} [${recommendation.pill}]`,
+                  `Income: ${incomeBand} | State: ${stateCode}${noFedRequirement ? " | No federal filing req" : ""}${outOfScopeItem ? " | Out-of-scope trigger" : ""}`,
+                  `Guidance: ${recommendation.detail}`,
+                ].join("\n");
+                void navigator.clipboard?.writeText(text);
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 2000);
+              }}
+            >
+              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              <span>{copied ? "Copied" : "Copy note"}</span>
+            </button>
+            <button type="button" className="figures-action-btn" onClick={resetTriage}>
+              <RotateCcw size={14} aria-hidden="true" />
+              <span>Reset</span>
+            </button>
+          </div>
         </div>
         <p className="prwora-verdict-sub" style={{ marginBottom: 0 }}>
           {recommendation.detail}
@@ -776,12 +879,150 @@ function WorkstationPrivacyTool() {
   );
 }
 
+const REFUND_CUTOFF_YEARS: Array<{
+  taxYear: number;
+  standardDeadline: string;
+  extendedDeadline: string;
+  efileNote: string;
+}> = [
+  {
+    taxYear: 2022,
+    standardDeadline: "April 15, 2026",
+    extendedDeadline: "October 15, 2026",
+    efileNote: "IRS MeF e-file closed for TY2022; must paper-file Form 1040 if extension keeps the refund open, or verify if April 15, 2026 cutoff passed.",
+  },
+  {
+    taxYear: 2023,
+    standardDeadline: "April 15, 2027",
+    extendedDeadline: "October 15, 2027",
+    efileNote: "TY2023 prior-year return can still be e-filed during the 2027 filing season if MeF supports it; otherwise paper-file with certified mail.",
+  },
+  {
+    taxYear: 2024,
+    standardDeadline: "April 18, 2028",
+    extendedDeadline: "October 16, 2028",
+    efileNote: "Within the 3-year IRC § 6511 refund window. Pull IRS Wage & Income Transcript if W-2s or 1099s are missing.",
+  },
+  {
+    taxYear: 2025,
+    standardDeadline: "April 15, 2029",
+    extendedDeadline: "October 15, 2029",
+    efileNote: "Open for e-file and refund claims. Check Form 1040 withholding, EITC, and CTC eligibility.",
+  },
+];
+
+function RefundCutoffTool() {
+  const [selectedYear, setSelectedYear] = useState<number>(2023);
+  const [hadExtension, setHadExtension] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const info =
+    REFUND_CUTOFF_YEARS.find((row) => row.taxYear === selectedYear) ?? REFUND_CUTOFF_YEARS[1];
+  const cutoffStr = hadExtension ? info.extendedDeadline : info.standardDeadline;
+  const cutoffDate = new Date(cutoffStr);
+  const now = new Date();
+  const msLeft = cutoffDate.getTime() - now.getTime();
+  const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
+  const isOpen = daysLeft >= 0;
+
+  return (
+    <div className="card tools-panel">
+      <div className="tools-panel-head">
+        <div>
+          <h2>Prior-Year 3-Year Refund Cutoff (IRC § 6511)</h2>
+          <p className="hint">
+            Check the statutory 3-year deadline to claim an unclaimed prior-year refund and what
+            records to pull when W-2s/1099s are missing.
+          </p>
+        </div>
+      </div>
+
+      <div className="tools-num-grid">
+        <div>
+          <p className="tools-sublabel">Prior tax year</p>
+          <div className="prwora-seg">
+            {REFUND_CUTOFF_YEARS.map((row) => (
+              <button
+                key={row.taxYear}
+                type="button"
+                className={`prwora-seg-btn ${selectedYear === row.taxYear ? "is-active" : ""}`}
+                onClick={() => setSelectedYear(row.taxYear)}
+              >
+                TY {row.taxYear}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "flex-end" }}>
+          <label className="prwora-doc-chip tools-check">
+            <input
+              type="checkbox"
+              checked={hadExtension}
+              onChange={(e) => setHadExtension(e.target.checked)}
+            />
+            <span>Filed a timely Form 4868 extension (Oct. 15)</span>
+          </label>
+        </div>
+      </div>
+
+      <div
+        className={`prwora-result ${isOpen ? "is-eligible" : "is-restricted"}`}
+        role="status"
+        aria-live="polite"
+      >
+        <div className="prwora-verdict-bar">
+          <div className="prwora-result-title">
+            <Clock size={20} aria-hidden="true" />
+            <strong>
+              TY {info.taxYear} refund deadline: {cutoffStr}
+            </strong>
+          </div>
+          <div className="figures-row-actions">
+            <span className={`prwora-pill ${isOpen ? "is-ok" : "is-warn"}`}>
+              {isOpen ? `Open (${daysLeft} days left)` : "3-year window expired"}
+            </span>
+            <button
+              type="button"
+              className="figures-action-btn"
+              onClick={() => {
+                const text = [
+                  `TY ${info.taxYear} Refund Cutoff (no PII): ${cutoffStr} — ${isOpen ? `Open (${daysLeft} days left)` : "3-year window expired"}`,
+                  `Extension: ${hadExtension ? "Yes (Form 4868)" : "No"} | Note: ${info.efileNote}`,
+                  "Source: IRC § 6511(a)/(b)",
+                ].join("\n");
+                void navigator.clipboard?.writeText(text);
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 2000);
+              }}
+            >
+              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              <span>{copied ? "Copied" : "Copy note"}</span>
+            </button>
+          </div>
+        </div>
+        <p className="prwora-verdict-sub">{info.efileNote}</p>
+        <ul className="reject-steps" style={{ marginTop: 8 }}>
+          <li>
+            <strong>Missing W-2 or 1099?</strong> Have the taxpayer sign in to their IRS Online
+            Account (or submit Form 4506-T) to get a free <strong>Wage &amp; Income Transcript</strong>.
+          </li>
+          <li>
+            <strong>Paper-filing near deadline:</strong> Send by USPS Certified Mail with Return
+            Receipt before {cutoffStr} to prove timely postmark under IRC § 7502.
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 const TOOL_TABS: Array<{ id: ToolTab; label: string; Icon: typeof Car }> = [
   { id: "vin", label: "Car VIN check", Icon: Car },
   { id: "spt", label: "1040 vs. 1040-NR", Icon: Globe2 },
   { id: "obbba", label: "2025–2028 deductions", Icon: ShieldCheck },
   { id: "530a", label: "530A child accounts", Icon: Baby },
   { id: "triage", label: "In-scope check", Icon: Compass },
+  { id: "refund-cutoff", label: "3-year refund cutoff", Icon: Clock },
   { id: "privacy", label: "Site laptop privacy", Icon: Lock },
 ];
 
@@ -857,6 +1098,7 @@ export function ToolsPage() {
             { id: "obbba", node: <Schedule1AEstimator /> },
             { id: "530a", node: <Childhood530ATool /> },
             { id: "triage", node: <ScopeTriageTool /> },
+            { id: "refund-cutoff", node: <RefundCutoffTool /> },
             { id: "privacy", node: <WorkstationPrivacyTool /> },
           ] as const
         ).map(({ id, node }) => (

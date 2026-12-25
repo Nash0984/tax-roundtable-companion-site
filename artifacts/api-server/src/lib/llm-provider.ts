@@ -9,7 +9,7 @@
  * - The adapter has no tool access, no database access, and never logs prompts or keys.
  */
 
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 
 export const SUPPORTED_LLM_PROVIDERS = [
   "anthropic",
@@ -327,6 +327,7 @@ class HostedLlmProvider implements LlmProvider {
 
     if (this.provider === "gemini" && !this.options.fetchFn) {
       const ai = new GoogleGenAI({ apiKey, httpOptions: { baseUrl: base } });
+      const supportsThinkingLevel = /^(gemini-3|gemini-4)/.test(this.model);
       const res = await ai.models.generateContent({
         model: this.model,
         contents: request.user,
@@ -334,6 +335,9 @@ class HostedLlmProvider implements LlmProvider {
           systemInstruction: request.system,
           temperature: request.temperature ?? 0,
           maxOutputTokens: request.maxOutputTokens ?? 1200,
+          ...(supportsThinkingLevel
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+            : {}),
           abortSignal: AbortSignal.timeout(30_000),
         },
       });
@@ -394,6 +398,7 @@ class HostedLlmProvider implements LlmProvider {
 
     if (this.provider === "gemini" && !this.options.fetchFn) {
       const ai = new GoogleGenAI({ apiKey, httpOptions: { baseUrl: base } });
+      const supportsThinkingLevel = /^(gemini-3|gemini-4)/.test(this.model);
       const stream = await ai.models.generateContentStream({
         model: this.model,
         contents: request.user,
@@ -401,6 +406,9 @@ class HostedLlmProvider implements LlmProvider {
           systemInstruction: request.system,
           temperature: request.temperature ?? 0,
           maxOutputTokens: request.maxOutputTokens ?? 1200,
+          ...(supportsThinkingLevel
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+            : {}),
           abortSignal: combinedSignal,
         },
       });
