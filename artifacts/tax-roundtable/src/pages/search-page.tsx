@@ -27,6 +27,21 @@ function HitList({ hits }: { hits: SearchHit[] }) {
   );
 }
 
+function HitGroups({ hits }: { hits: SearchHit[] }) {
+  return groupHits(hits).map(({ group, hits: items }) => (
+    <section key={group} className="stack-gap">
+      <h2>{group}</h2>
+      <HitList hits={items.slice(0, SHOWN_PER_GROUP)} />
+      {items.length > SHOWN_PER_GROUP && (
+        <details className="credits-all">
+          <summary>Show {items.length - SHOWN_PER_GROUP} more</summary>
+          <HitList hits={items.slice(SHOWN_PER_GROUP)} />
+        </details>
+      )}
+    </section>
+  ));
+}
+
 function SearchContent({ data }: { data: SiteBootstrapData }) {
   const params = new URLSearchParams(useSearch());
   const q = (params.get("q") ?? "").trim();
@@ -36,7 +51,12 @@ function SearchContent({ data }: { data: SiteBootstrapData }) {
   const { index, loading, incomplete } = useSearchIndex(data, Boolean(q));
   const options = { synonyms: data.searchSynonyms, taxYear: allYears ? undefined : taxYear };
   const hits = q ? searchSite(index, q, options) : [];
-  const otherYears = q && !allYears ? searchSite(index, q, { synonyms: data.searchSynonyms }).length - hits.length : 0;
+  const full = hits.filter((hit) => !hit.partial);
+  const close = hits.filter((hit) => hit.partial);
+  const otherYears =
+    q && !allYears
+      ? searchSite(index, q, { synonyms: data.searchSynonyms }).filter((hit) => !hit.partial).length - full.length
+      : 0;
 
   return (
     <SiteShell section="search">
@@ -54,7 +74,7 @@ function SearchContent({ data }: { data: SiteBootstrapData }) {
           <p className="stack-gap" role="status" data-testid="status-search-results">
             {loading
               ? "Searching…"
-              : `${hits.length} ${hits.length === 1 ? "result" : "results"} for “${q}”${allYears ? "" : ` for ${taxYear} returns`}.`}{" "}
+              : `${full.length} ${full.length === 1 ? "result" : "results"} for “${q}”${allYears ? "" : ` for ${taxYear} returns`}.`}{" "}
             {!loading && otherYears > 0 && (
               <Link href={`/search/?q=${encodeURIComponent(q)}&year=all`}>
                 Show {otherYears} more from other tax years
@@ -65,23 +85,24 @@ function SearchContent({ data }: { data: SiteBootstrapData }) {
         {incomplete && (
           <p className="alert alert-warn">Handouts or training could not be loaded, so some results may be missing.</p>
         )}
-        {groupHits(hits).map(({ group, hits: items }) => (
-          <section key={group} className="stack-gap">
-            <h2>{group}</h2>
-            <HitList hits={items.slice(0, SHOWN_PER_GROUP)} />
-            {items.length > SHOWN_PER_GROUP && (
-              <details className="credits-all">
-                <summary>Show {items.length - SHOWN_PER_GROUP} more</summary>
-                <HitList hits={items.slice(SHOWN_PER_GROUP)} />
-              </details>
-            )}
-          </section>
-        ))}
-        {q && !loading && hits.length === 0 && (
-          <>
+        <HitGroups hits={full} />
+        {!loading && close.length > 0 && (
+          <div className="stack-gap" data-testid="close-matches">
             <p className="lead">
-              Try fewer words, a form number, or the number on an IRS letter. You can also ask the tax law assistant.
+              {full.length === 0
+                ? "No page has all of those words. These have some of them, so check that they fit your question."
+                : "These have only some of those words."}
             </p>
+            <HitGroups hits={close} />
+          </div>
+        )}
+        {q && !loading && full.length === 0 && (
+          <>
+            {close.length === 0 && (
+              <p className="lead">
+                Try fewer words, a form number, or the number on an IRS letter. You can also ask the tax law assistant.
+              </p>
+            )}
             <div className="row-actions">
               <Link className="btn" href="/assistant/">
                 Ask the tax law assistant

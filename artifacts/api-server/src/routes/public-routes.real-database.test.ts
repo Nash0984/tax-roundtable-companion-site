@@ -114,7 +114,7 @@ describe(
       assert.ok(codes.includes("IND-031-04"));
       assert.ok(!codes.includes("R0000-500-01"));
       const byText = await getJson("/api/reject-codes?q=1095-A");
-      assert.deepEqual(byText.rejectCodes.map((r: Json) => r.code), ["F8962-070"]);
+      assert.deepEqual(byText.rejectCodes.map((r: Json) => r.code), ["F8962-070", "F8962-001-01"]);
       const byCategory = await getJson(`/api/reject-codes?category=${encodeURIComponent("Prior-Year AGI")}`);
       assert.deepEqual(byCategory.rejectCodes.map((r: Json) => r.code), ["IND-031-04", "IND-032-04"]);
     });

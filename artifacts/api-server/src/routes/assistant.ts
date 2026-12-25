@@ -15,10 +15,7 @@ import {
   getAssistantCorpusSummary,
   retrieveGroundedEvidence,
 } from "../lib/assistant-retrieval";
-import {
-  buildGroundedPrompt,
-  verifyGroundedAnswer,
-} from "../lib/assistant-verification";
+import { generateCheckedAnswer, type CheckedAnswer } from "../lib/assistant-answer";
 import { assistantRateLimit } from "../middlewares/rate-limit";
 
 const router: IRouter = Router();
@@ -32,6 +29,9 @@ const EMPTY_VERIFICATION = {
   uncitedSentenceCount: 0,
   citationCount: 0,
 };
+
+const NOT_COVERED_MESSAGE =
+  "The sources on this site do not answer that question. Check IRS.gov, or ask a site coordinator. The closest sources are below.";
 
 function handleAssistantDbError(res: Response, err: unknown): void {
   if (err instanceof NeonNotConfiguredError) {
@@ -103,7 +103,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
 
   let evidence;
   try {
-    const retrieved = await retrieveGroundedEvidence(question, parsed.data.taxYear, 6);
+    const retrieved = await retrieveGroundedEvidence(question, parsed.data.taxYear);
     evidence = retrieved.evidence;
   } catch (err) {
     req.log.error({ err }, "Failed to retrieve grounded evidence");
@@ -144,14 +144,12 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
     return;
   }
 
-  let rawAnswer: string;
+  let checked: CheckedAnswer;
   try {
-    const prompt = buildGroundedPrompt(question, evidence);
-    rawAnswer = await provider.generate({
-      system: prompt.system,
-      user: prompt.user,
-      maxOutputTokens: 4096,
-      temperature: 0,
+    checked = await generateCheckedAnswer({
+      question,
+      evidence,
+      generate: (request) => provider.generate(request),
     });
   } catch (err) {
     req.log.error({ err, providerId: provider.id }, "LLM provider call failed");
@@ -168,11 +166,25 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
     return;
   }
 
-  const verification = verifyGroundedAnswer(rawAnswer, evidence, question);
+  const { answer: rawAnswer, verification } = checked;
+  if (checked.notCovered) {
+    res.json(
+      AskAssistantResponse.parse({
+        status: "no_matching_evidence",
+        answer: null,
+        providerId: provider.id,
+        message: NOT_COVERED_MESSAGE,
+        verification: EMPTY_VERIFICATION,
+        evidence,
+      }),
+    );
+    return;
+  }
   if (!verification.passed) {
     req.log.warn(
       {
         providerId: provider.id,
+        attempts: checked.attempts,
         unknownCitations: verification.unknownCitations.length,
         unverifiedFigures: verification.unverifiedFigures.length,
         failedQuotes: verification.failedQuotes.length,
@@ -292,7 +304,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
 
   let evidence;
   try {
-    const retrieved = await retrieveGroundedEvidence(retrievalQuery, parsed.data.taxYear, 6);
+    const retrieved = await retrieveGroundedEvidence(retrievalQuery, parsed.data.taxYear);
     evidence = retrieved.evidence;
   } catch (err) {
     req.log.error({ err }, "Failed to retrieve grounded evidence during stream");
@@ -345,19 +357,19 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
 
   sendEvent("stage", { stage: "generating", providerId: provider.id });
 
-  let rawAnswer: string;
+  let checked: CheckedAnswer;
   try {
-    const prompt = buildGroundedPrompt(question, evidence, history);
-    rawAnswer = await provider.generateStream(
-      {
-        system: prompt.system,
-        user: prompt.user,
-        maxOutputTokens: 4096,
-        temperature: 0,
+    checked = await generateCheckedAnswer({
+      question,
+      evidence,
+      history,
+      generate: (request) =>
+        provider.generateStream(request, (chunk) => sendEvent("delta", { text: chunk }), abortController.signal),
+      retry: (request) => {
+        if (closed) throw new Error("The reader left.");
+        return provider.generate(request);
       },
-      (chunk) => sendEvent("delta", { text: chunk }),
-      abortController.signal,
-    );
+    });
   } catch (err) {
     if (closed) return;
     req.log.error({ err, providerId: provider.id }, "LLM provider stream call failed");
@@ -379,11 +391,27 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
 
   if (closed) return;
 
-  const verification = verifyGroundedAnswer(rawAnswer, evidence, question);
+  const { answer: rawAnswer, verification } = checked;
+  if (checked.notCovered) {
+    sendEvent(
+      "done",
+      AskAssistantResponse.parse({
+        status: "no_matching_evidence",
+        answer: null,
+        providerId: provider.id,
+        message: NOT_COVERED_MESSAGE,
+        verification: EMPTY_VERIFICATION,
+        evidence,
+      }),
+    );
+    res.end();
+    return;
+  }
   if (!verification.passed) {
     req.log.warn(
       {
         providerId: provider.id,
+        attempts: checked.attempts,
         unknownCitations: verification.unknownCitations.length,
         unverifiedFigures: verification.unverifiedFigures.length,
         failedQuotes: verification.failedQuotes.length,

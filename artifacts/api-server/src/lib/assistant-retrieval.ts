@@ -11,7 +11,7 @@ import { resolveGuideTemplateTokens, stripMarkdownLinks, trimEdgeMarks } from ".
  * Server-side evidence retrieval across:
  * 1. Live Neon effective-dated tax_parameters
  * 2. Live Neon published guides (with {{param:...}} resolved against tax_parameters)
- * 3. Live Neon verified Pub corrections
+ * 3. Live Neon checked Pub corrections, IRS letters, e-file reject codes, handouts and immigration statuses
  * 4. Live Neon official IRS publication & VITA alert passages (rag_chunks: PostgreSQL FTS + pgvector hybrid RRF)
  * 5. Optional external benefit-and-tax-rules HTTP API (when RULES_API_BASE_URL is configured)
  */
@@ -22,8 +22,12 @@ const SUFFIX = /(ing|ed|es|s)$/;
 const STOP_WORDS = new Set([
   "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for",
   "from", "how", "i", "if", "in", "is", "it", "my", "of", "on", "or", "should",
-  "the", "to", "what", "when", "which", "with", "you", "your",
+  "the", "to", "what", "when", "which", "with", "you", "your", "we", "our", "us", "was", "were", "has", "have",
+  "had", "this", "that", "they", "their", "them", "he", "she", "his", "her", "there", "client", "clients", "mean", "means",
 ]);
+/** A letter or reject code names one record, so it counts for more: matches "cp59" and "ind-181", rejects "2026" and "1040". */
+const CODE_TERM = /^[a-z]+[-a-z]*\d/;
+const CODE_WEIGHT = 3;
 
 const BM25_K1 = 1.5;
 const BM25_B = 0.75;
@@ -101,6 +105,13 @@ function extractBlockText(block: unknown): string {
   if (rec.kind === "steps" && Array.isArray(rec.items)) {
     return rec.items
       .map((item, idx) => `${idx + 1}. ${stripInlineMarkup(String(item ?? ""))}`)
+      .join(" ");
+  }
+  // Bullets and checklists.
+  if (Array.isArray(rec.items)) {
+    return rec.items
+      .filter((item) => typeof item === "string")
+      .map((item) => stripInlineMarkup(item))
       .join(" ");
   }
   if (Array.isArray(rec.rows)) {
@@ -329,7 +340,7 @@ export async function getAssistantCorpusSummary(): Promise<AssistantCorpusSummar
     pool.query(`SELECT tax_year FROM tax_seasons WHERE is_active = true ORDER BY tax_year DESC LIMIT 1`),
     pool.query(`SELECT count(*)::int AS cnt FROM guides WHERE status = 'published'`),
     pool.query(
-      `SELECT count(*)::int AS cnt FROM pub_corrections WHERE status = 'Verified' AND show_on_site = true`,
+      `SELECT count(*)::int AS cnt FROM pub_corrections WHERE status IN ('Verified', 'Source checked') AND show_on_site = true`,
     ),
     pool.query(`SELECT count(*)::int AS cnt FROM tax_parameters WHERE status = 'active'`),
     pool.query(
@@ -356,10 +367,142 @@ export async function getAssistantCorpusSummary(): Promise<AssistantCorpusSummar
   };
 }
 
+const list = (value: unknown): string[] =>
+  Array.isArray(value) ? value.map((item) => stripInlineMarkup(String(item ?? ""))).filter(Boolean) : [];
+
+/** IRS letters, reject codes, handouts and immigration statuses, as evidence. */
+async function lookupCandidates(): Promise<CandidateEvidence[]> {
+  const pool = getNeonPool();
+  const [letters, rejects, handouts, statuses] = await Promise.all([
+    pool.query(
+      `SELECT id, codes, title, summary, deadline, steps, papers, site_note, keywords, sources, verified_on
+       FROM irs_letters WHERE is_active = true ORDER BY sort_order`,
+    ),
+    pool.query(
+      `SELECT code, title, summary, fix_steps, authority_citation, authority_url, tax_year, verified_on
+       FROM efile_reject_codes WHERE is_active = true ORDER BY code`,
+    ),
+    pool.query(
+      `SELECT id, title, summary, intro, volunteer_note, sections, sources, reviewed_on
+       FROM handouts WHERE is_active = true ORDER BY sort_order`,
+    ),
+    pool.query(
+      `SELECT id, name, documents, refunded_part, note, authority_citation, authority_url, verified_on
+       FROM immigration_statuses WHERE is_active = true ORDER BY sort_order`,
+    ),
+  ]);
+  const base = { kind: "guide" as const, effectiveFrom: null, boost: 1.1 };
+  return [
+    ...letters.rows.map((row) => {
+      const codes = list(row.codes);
+      return {
+        ...base,
+        id: `irs_letter:${String(row.id)}`,
+        title: `IRS letter ${codes.join(", ")}`,
+        section: String(row.title),
+        text: [
+          `${codes.join(" or ")}: ${String(row.title)}.`,
+          String(row.summary),
+          `When to answer: ${String(row.deadline)}`,
+          `What to do: ${list(row.steps).join(" ")}`,
+          list(row.papers).length > 0 ? `Papers to have: ${list(row.papers).join("; ")}.` : "",
+          String(row.site_note ?? ""),
+          `Also called: ${list(row.keywords).join(", ")}.`,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        url: `/letters-and-rejects/?q=${encodeURIComponent(codes[0] ?? "")}`,
+        taxYear: null,
+        asOf: toIsoDate(row.verified_on),
+        primarySources: normalizeSources(row.sources),
+      };
+    }),
+    ...rejects.rows.map((row) => {
+      const code = String(row.code);
+      // "IND-181-01" is often typed as "IND-181".
+      const short = code.replace(/-\d{2}$/, "");
+      return {
+        ...base,
+        id: `reject_code:${code}`,
+        title: `E-file reject ${code}`,
+        section: String(row.title),
+        text: `Reject code ${code}${short === code ? "" : ` (${short})`}: ${String(row.title)}. ${String(row.summary)} How to fix it: ${list(row.fix_steps).join(" ")}`,
+        url: `/letters-and-rejects/?q=${encodeURIComponent(code)}`,
+        taxYear: Number(row.tax_year) || null,
+        asOf: toIsoDate(row.verified_on),
+        primarySources: normalizeSources([{ label: row.authority_citation, url: row.authority_url }]),
+      };
+    }),
+    ...handouts.rows.map((row) => ({
+      ...base,
+      id: `handout:${String(row.id)}`,
+      title: `Handout: ${String(row.title)}`,
+      section: String(row.summary),
+      text: [row.intro, ...sectionText(row.sections), row.volunteer_note]
+        .map((part) => stripInlineMarkup(String(part ?? "")))
+        .filter(Boolean)
+        .join(" "),
+      url: `/handouts/${String(row.id)}/`,
+      taxYear: null,
+      asOf: toIsoDate(row.reviewed_on),
+      primarySources: normalizeSources(row.sources),
+      boost: 0.95,
+    })),
+    ...statuses.rows.map((row) => ({
+      ...base,
+      id: `immigration_status:${String(row.id)}`,
+      title: `Immigration status and the refunded part of credits: ${String(row.name)}`,
+      section: "Refundable credits check",
+      text: [
+        `${String(row.name)}: ${REFUNDED_PART[String(row.refunded_part)] ?? ""}`,
+        String(row.note ?? ""),
+        row.documents ? `Documents: ${String(row.documents)}.` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      url: "/prwora/",
+      taxYear: null,
+      asOf: toIsoDate(row.verified_on),
+      primarySources: normalizeSources([{ label: row.authority_citation, url: row.authority_url }]),
+    })),
+  ].filter((candidate) => candidate.text);
+}
+
+const REFUNDED_PART: Record<string, string> = {
+  yes: "This status counts as a qualified alien, so the person can get the refunded part of the credits if they meet the other rules.",
+  no: "This status does not count as a qualified alien for the refunded part of the credits.",
+  conditions: "This status counts as a qualified alien only in some cases.",
+  unsettled: "The rules do not settle whether this status counts as a qualified alien.",
+};
+
+/** Every heading and block of a handout, in order. */
+function sectionText(sections: unknown): string[] {
+  if (!Array.isArray(sections)) return [];
+  return sections.flatMap((section) => {
+    if (!section || typeof section !== "object") return [];
+    const rec = section as Record<string, unknown>;
+    const blocks = Array.isArray(rec.blocks) ? rec.blocks : [];
+    return [typeof rec.heading === "string" ? `${rec.heading}:` : "", ...blocks.map(extractBlockText)].filter(Boolean);
+  });
+}
+
+/** The question, plus the site's words for each everyday phrase in it. */
+export function addSiteWords(question: string, synonyms: readonly { phrase: string; means: readonly string[] }[]): string {
+  const text = ` ${question
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[^a-z0-9.' -]+/g, " ")
+    .replace(/[.]+(?=\s|$)/g, "")
+    .replace(/\s+/g, " ")
+    .trim()} `;
+  const extra = synonyms.filter(({ phrase }) => text.includes(` ${phrase} `)).flatMap(({ means }) => means);
+  return [question, ...extra].join(" ");
+}
+
 export async function retrieveGroundedEvidence(
   question: string,
   requestedTaxYear?: number,
-  limit = 6,
+  limit = 8,
 ): Promise<{ evidence: EvidenceRecord[]; rulesApiConnected: boolean }> {
   const pool = getNeonPool();
   const [seasonRes, paramsRes, guidesRes, correctionsRes, ragStatsRes] = await Promise.all([
@@ -380,7 +523,7 @@ export async function retrieveGroundedEvidence(
     pool.query(
       `SELECT id, publication_label, tax_year, page, what_is_wrong, what_to_do_instead, primary_sources, verified_on
        FROM pub_corrections
-       WHERE status = 'Verified' AND show_on_site = true
+       WHERE status IN ('Verified', 'Source checked') AND show_on_site = true
        ORDER BY verified_on DESC`,
     ),
     pool.query(
@@ -544,7 +687,7 @@ export async function retrieveGroundedEvidence(
     candidates.push({
       id: `correction:${String(row.id)}`,
       kind: "correction",
-      title: "Verified Pub correction",
+      title: "Correction to an IRS publication",
       section: `${pub} ${page}`.trim(),
       text,
       url: "/errata/",
@@ -557,13 +700,16 @@ export async function retrieveGroundedEvidence(
   }
 
   const rulesApiBase = getConfiguredRulesApiBaseUrl();
-  const [ragCandidates, sharedRules] = await Promise.all([
+  const [ragCandidates, sharedRules, lookups, synonymRes] = await Promise.all([
     retrieveRagChunkCandidates(question, requestedTaxYear, activeTaxYear, embeddedChunksCount),
     rulesApiBase ? fetchSharedRulesCandidates(question, rulesApiBase) : Promise.resolve([]),
+    lookupCandidates(),
+    pool.query(`SELECT phrase, means FROM search_synonyms`),
   ]);
-  candidates.push(...ragCandidates, ...sharedRules);
+  candidates.push(...ragCandidates, ...sharedRules, ...lookups);
 
-  const queryTerms = [...new Set(tokenizeForSearch(question))];
+  const synonyms = synonymRes.rows.map((row) => ({ phrase: String(row.phrase), means: list(row.means) }));
+  const queryTerms = [...new Set(tokenizeForSearch(addSiteWords(question, synonyms)))];
   if (queryTerms.length === 0 || candidates.length === 0) {
     return { evidence: [], rulesApiConnected: Boolean(rulesApiBase) };
   }
@@ -586,7 +732,8 @@ export async function retrieveGroundedEvidence(
         const df = docFreq.get(term) ?? 0;
         const idf = Math.log(1 + (docs.length - df + 0.5) / (df + 0.5));
         const lenNorm = BM25_K1 * (1 - BM25_B + (BM25_B * length) / avgLen);
-        return total + (idf * freq * (BM25_K1 + 1)) / (freq + lenNorm);
+        const weight = CODE_TERM.test(term) ? CODE_WEIGHT : 1;
+        return total + (weight * idf * freq * (BM25_K1 + 1)) / (freq + lenNorm);
       }, 0);
       const bm25Score = bm25 * candidate.boost;
       const score = candidate.floorScore ? Math.max(bm25Score, candidate.floorScore) : bm25Score;

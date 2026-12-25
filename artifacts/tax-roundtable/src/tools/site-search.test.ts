@@ -44,11 +44,40 @@ describe("site search", () => {
     assert.ok(find("dependents").includes("ind507"));
   });
 
-  it("needs every word to match, and does not match letters inside words", () => {
-    assert.deepEqual(find("marketplace unicorn"), []);
+  it("puts pages with every word first, and marks the rest as partial", () => {
+    const pages = indexDocuments([
+      doc("both", "Student loan interest"),
+      doc("one", "Student visas"),
+      doc("other", "Mileage"),
+      doc("more", "Loan payoff letters"),
+    ]);
+    const hits = searchSite(pages, "student loan interest");
+    assert.deepEqual([hits[0]!.id, hits[0]!.partial], ["both", undefined]);
+    assert.ok(hits.slice(1).every((hit) => hit.partial));
+    assert.ok(!hits.some((hit) => hit.id === "other"));
+  });
+
+  it("answers a full question when one word is missing from the page", () => {
+    const hits = searchSite(index, "how much can my client get for the american opportunity credit per year", { taxYear: 2026 });
+    assert.equal(hits[0]?.id, "aotc");
+    assert.equal(hits[0]?.partial, true);
+  });
+
+  it("shows nothing when the words that matter are not on the site", () => {
+    assert.deepEqual(find("credit for a unicorn farm"), []);
+    assert.deepEqual(find("unicorn"), []);
+  });
+
+  it("does not match letters inside words", () => {
     assert.deepEqual(find("ket"), []);
     assert.deepEqual(find(""), []);
     assert.deepEqual(find("  ? "), []);
+  });
+
+  it("copes with symbols and very long searches", () => {
+    assert.deepEqual(find("<script>alert(1)</script>"), []);
+    assert.deepEqual(find("%%% *** ((("), []);
+    assert.ok(Array.isArray(find("credit ".repeat(500))));
   });
 
   it("puts a title match above a match in the text", () => {

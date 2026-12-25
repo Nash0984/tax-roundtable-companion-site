@@ -38,8 +38,10 @@ const PERCENT_PATTERN = /\b\d{1,6}(?:\.\d{1,4})?%/g;
 const QUOTED_PATTERN = /["“]([^"”]{12,300})["”]/g;
 const SENTENCE_BOUNDARY_PATTERN =
   /[.!?]{1,3}["'”’)\]]{0,2}(?: \[S\d{1,2}\]){0,4}\s+(?=["“'()]?[A-Z0-9])/g;
+// Short forms that end in a period but not a sentence, such as "Rev.", and runs of single letters
+// such as "U.S.C.": matches "26 U.S.C." and "Pub. L.", rejects "the credit."
 const ABBREVIATION_END_PATTERN =
-  /\b(?:e\.g|i\.e|mr|mrs|ms|dr|prof|rev|proc|pub|sec|subsec|par|reg|ch|art|p|pp|no|vs|u\.s)\.$/i;
+  /(?:\b(?:mr|mrs|ms|dr|prof|rev|proc|pub|sec|subsec|par|para|reg|regs|treas|fed|ann|ch|art|l|p|pp|no|nos|vs|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)|(?:\b[a-z]\.)+[a-z])\.$/i;
 const COMMA = /,/g;
 const ZERO_DECIMALS = /\.0+$/;
 const WHITESPACE = /\s+/g;
@@ -71,6 +73,14 @@ function splitAnswerSentences(answer: string): string[] {
   return sentences;
 }
 
+/** What the model writes, word for word, when the evidence does not answer the question. */
+export const NOT_COVERED_SENTENCE = "The sources on this site do not answer that question.";
+
+/** True when the whole answer is that sentence. An answer that adds anything else still needs citations. */
+export function isNotCovered(answer: string): boolean {
+  return normalizeText(answer.replace(CITATION_PATTERN, "")).replace(/ +\./g, ".") === normalizeText(NOT_COVERED_SENTENCE);
+}
+
 export const GROUNDED_ASSISTANT_SYSTEM_PROMPT = `You are a grounded tax law and VITA/TCE volunteer reference assistant.
 
 Strict rules you must obey:
@@ -80,10 +90,12 @@ Strict rules you must obey:
 4. Put a citation label like [S1] at the end of every factual sentence, using ONLY labels present in the evidence array.
 5. Write a dollar amount or percentage ONLY if that exact figure appears in a record you cite or in the user's question.
 6. If you quote a source in double quotation marks, copy the words verbatim from the cited record.
-7. If the evidence does not answer the question, state clearly in one plain sentence that the retrieved rules and approved guides do not cover it and recommend checking the primary IRS source or a qualified site coordinator.
+7. If the evidence does not answer the question, reply with exactly this sentence and nothing else, with no citation: ${NOT_COVERED_SENTENCE}
 8. Never request, repeat, or generate Social Security numbers, ITINs, EINs, names, addresses, emails, or phone numbers.
 9. Keep answers plain and direct. Do not add greetings, headings, or unsupported framing.
-10. Write one factual sentence per line. Every sentence must end with at least one valid evidence citation. Do not put multiple sentences on one line.`;
+10. Write one factual sentence per line. Every sentence must end with at least one valid evidence citation. Do not put multiple sentences on one line.
+11. If a correction or tax_parameter record disagrees with an irs_publication or guide record, follow the correction or tax_parameter record and leave the other statement out.
+12. If a rule differs by tax year, say which year each statement is for, and answer for the year asked about first.`;
 
 export interface AssistantHistoryTurn {
   question: string;

@@ -51,6 +51,12 @@ describe("letter and reject lookup", () => {
     assert.deepEqual(find("no such thing"), []);
   });
 
+  it("finds a code inside a question, and ignores small words", () => {
+    for (const query of ["what does CP75 mean", "my client got a cp 75 notice today"]) assert.deepEqual(find(query), ["audit"], query);
+    assert.deepEqual(find("why is my refund on hold?"), ["identity"]);
+    assert.deepEqual(find("--"), []);
+  });
+
   it("marks a letter as urgent only when it needs a reply", () => {
     assert.deepEqual(entries.filter((entry) => entry.urgent).map((entry) => entry.key), ["audit", "identity"]);
   });

@@ -26,7 +26,7 @@ const EVIDENCE_KIND_LABEL: Record<AssistantEvidenceItemData["kind"], string> = {
   tax_parameter: "Tax parameter",
   shared_rule: "Shared rule",
   guide: "Volunteer guide",
-  correction: "Verified publication correction",
+  correction: "Publication correction",
   irs_publication: "IRS publication",
 };
 
@@ -107,7 +107,7 @@ function TurnSources({
               <p className="chat-source-excerpt">{item.text}</p>
               <div className="chat-source-links">
                 {item.url && item.url.startsWith("/") && (
-                  <Link href={item.url}>Open guide</Link>
+                  <Link href={item.url}>Open page</Link>
                 )}
                 {item.primarySources.map((src) => (
                   <a
