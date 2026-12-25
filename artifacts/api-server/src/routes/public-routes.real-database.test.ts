@@ -150,6 +150,38 @@ describe(
       assert.deepEqual(retired.parameters, []);
     });
 
+    it("groups every tax number under a topic, with a source and a value for each year", async () => {
+      const { parameters } = await getJson("/api/site/bootstrap");
+      for (const item of parameters) {
+        assert.notEqual(item.topic, "Other numbers", item.parameterKey);
+        assert.match(item.authorityUrl, /^https:\/\//, item.parameterKey);
+        assert.ok(item.valueText, item.parameterKey);
+      }
+    });
+
+    it("keeps each filing threshold equal to the standard deduction plus the age amount", async () => {
+      const { parameters } = await getJson("/api/site/bootstrap");
+      const checks: [threshold: string, deduction: string, ageAmount: string, people: number][] = [
+        ["single_under_65", "single_mfs", "unmarried", 0],
+        ["single_65", "single_mfs", "unmarried", 1],
+        ["hoh_65", "hoh", "unmarried", 1],
+        ["mfj_one_65", "mfj_qss", "married", 1],
+        ["mfj_both_65", "mfj_qss", "married", 2],
+        ["qss_65", "mfj_qss", "married", 1],
+      ];
+      for (const year of [2025, 2026]) {
+        const value = (key: string): number =>
+          parameters.find((p: Json) => p.parameterKey === key && p.taxYear === year)?.valueNumeric;
+        for (const [threshold, deduction, ageAmount, people] of checks) {
+          assert.equal(
+            value(`filing_threshold_${threshold}`),
+            value(`standard_deduction_${deduction}`) + people * value(`additional_standard_deduction_${ageAmount}`),
+            `${threshold} ${year}`,
+          );
+        }
+      }
+    });
+
     it("serves the calendar with the site locator link", async () => {
       const body = await getJson("/api/calendar");
       const season = body.taxSeasons.find((s: Json) => s.taxYear === 2026);

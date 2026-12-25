@@ -296,6 +296,8 @@ function mapParameterRow(row: Record<string, unknown>) {
     status: String(row.status),
     verifiedOn: toIsoDate(row.verified_on),
     notes: String(row.notes ?? ""),
+    topic: String(row.topic ?? ""),
+    sortOrder: Number(row.sort_order ?? 0),
   };
 }
 
@@ -528,10 +530,10 @@ async function loadSitePayloads(
     pool.query(
       `SELECT id, parameter_key, label, jurisdiction, tax_year, effective_from, effective_to,
               value_type, value_numeric, value_text, unit, authority_citation, authority_url,
-              status, verified_on, notes
+              status, verified_on, notes, topic, sort_order
        FROM tax_parameters
        WHERE status = 'active'
-       ORDER BY tax_year DESC, parameter_key ASC`,
+       ORDER BY tax_year DESC, sort_order ASC, parameter_key ASC`,
     ),
     pool.query(
       `SELECT id, pub_code, title, tax_year, revision_label, published_on, tag, is_current, official_url, note
@@ -1207,10 +1209,10 @@ router.get("/parameters", async (req, res) => {
     const result = await pool.query(
       `SELECT id, parameter_key, label, jurisdiction, tax_year, effective_from, effective_to,
               value_type, value_numeric, value_text, unit, authority_citation, authority_url,
-              status, verified_on, notes
+              status, verified_on, notes, topic, sort_order
        FROM tax_parameters
        WHERE ${clauses.join(" AND ")}
-       ORDER BY tax_year DESC, parameter_key ASC`,
+       ORDER BY tax_year DESC, sort_order ASC, parameter_key ASC`,
       values,
     );
 

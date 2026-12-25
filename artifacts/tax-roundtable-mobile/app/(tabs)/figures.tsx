@@ -56,7 +56,7 @@ export default function FiguresScreen() {
           row.deltaLabel =
             diff === 0
               ? "Unchanged"
-              : `${diff > 0 ? "+" : "-"}$${Math.abs(diff).toLocaleString()}`;
+              : `${diff > 0 ? "+" : "-"}${row.current.valueType === "currency" ? "$" : ""}${Math.abs(diff).toLocaleString()}`;
         }
         return row;
       })
@@ -68,7 +68,9 @@ export default function FiguresScreen() {
           (r.current?.authorityCitation ?? "").toLowerCase().includes(q)
         );
       })
-      .sort((a, b) => a.label.localeCompare(b.label));
+      .sort(
+        (a, b) => ((a.current ?? a.prior)?.sortOrder ?? 0) - ((b.current ?? b.prior)?.sortOrder ?? 0),
+      );
   }, [data?.parameters, currentYear, priorYear, query]);
 
   const shareFigure = async (row: FigureRow) => {

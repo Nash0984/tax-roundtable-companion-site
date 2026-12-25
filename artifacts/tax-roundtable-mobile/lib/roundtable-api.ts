@@ -13,6 +13,8 @@ export interface TaxParameterItem {
   authorityUrl: string;
   verifiedOn: string;
   notes: string;
+  valueType: string;
+  sortOrder: number;
 }
 
 export interface RejectCodeItem {
