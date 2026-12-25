@@ -99,7 +99,7 @@ export function neonAuthProxyMiddleware(): RequestHandler {
     },
     on: {
       proxyReq: (proxyReq) => {
-        // Reverse proxies (such as Railway) attach x-forwarded-host for the
+        // Reverse proxies (such as a hosting load balancer) attach x-forwarded-host for the
         // app's public domain, which Neon Auth rejects with INVALID_HOSTNAME.
         stripForwardedHostHeaders(proxyReq);
       },

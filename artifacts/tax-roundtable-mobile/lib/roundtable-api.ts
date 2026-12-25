@@ -106,7 +106,7 @@ export function getApiBaseUrl(): string {
   const productionUrl = getConfiguredProductionUrl();
   const isDev = typeof __DEV__ !== "undefined" ? __DEV__ : process.env.NODE_ENV !== "production";
 
-  // Production native builds (TestFlight / App Store / release) always target Railway production
+  // Production native builds (TestFlight / App Store / release) always target the Cloud Run production service
   // rather than any temporary Replit development domain.
   if (!isDev && Platform.OS !== "web") {
     return productionUrl;

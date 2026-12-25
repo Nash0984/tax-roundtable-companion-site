@@ -535,7 +535,7 @@ export function resolveConfiguredLlmProvider(): LlmProvider | null {
     return provider.configured() ? provider : null;
   }
 
-  // Auto-detect from configured direct vendor API keys (portable across Replit and Railway).
+  // Auto-detect from configured direct vendor API keys (portable across Replit and Cloud Run).
   if (process.env["GEMINI_API_KEY"]?.trim()) {
     return createLlmProvider("gemini", {
       model: explicitModel,

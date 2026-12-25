@@ -3,7 +3,7 @@ import { assertOutboundHostAllowed, normalizeProviderBaseUrl } from "./llm-provi
 /**
  * Vendor-neutral 768-dimension embedding provider for pgvector retrieval and backfill.
  *
- * Uses direct vendor API keys (portable across Replit, Railway, or any Node host):
+ * Uses direct vendor API keys (portable across Replit, Cloud Run, or any Node host):
  * - OPENAI_API_KEY -> OpenAI text-embedding-3-small (dimensions: 768)
  * - GEMINI_API_KEY -> Google Gemini gemini-embedding-001 (outputDimensionality: 768)
  *
