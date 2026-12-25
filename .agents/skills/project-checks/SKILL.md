@@ -4,7 +4,7 @@ description: >-
   Run the full Free Tax Prep Roundtable verification suite (dependency audit,
   GitBook docs validation, workspace typecheck, unit tests, and production
   builds for api-server and tax-roundtable). Use before opening a PR, merging
-  to main, or deploying to Railway.
+  to main, or deploying to Cloud Run.
 ---
 
 # Project Verification Suite
@@ -47,4 +47,4 @@ pnpm install --frozen-lockfile
 
 - All unit tests and builds above run without requiring `NEON_DATABASE_URL`.
 - Never edit `.migration-backup/` or weaken `minimumReleaseAge` in `pnpm-workspace.yaml` to make checks pass.
-- Production deploys automatically to Railway (`taxroundtable.up.railway.app`) from `main`; verify `/api/healthz` after a deploy.
+- Production deploys to Google Cloud Run (`tax-roundtable.cloud.run`) from `main`; verify `/api/healthz` after a deploy.
