@@ -367,4 +367,5 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "seeds/0026-use-plain-headings.sql" },
   { file: "migrations/0018-site-pages.sql" },
   { file: "seeds/0027-seed-privacy-and-accessibility.sql" },
+  { file: "seeds/0028-add-puerto-rico-certification.sql" },
 ];

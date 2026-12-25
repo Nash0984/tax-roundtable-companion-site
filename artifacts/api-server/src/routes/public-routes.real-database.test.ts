@@ -88,6 +88,18 @@ describe(
       assert.equal(body.settings.site_title, "Free Tax Prep Roundtable");
     });
 
+    it("links the Puerto Rico certification guide from training", async () => {
+      const { trainingTracks } = await getJson("/api/site/training");
+      const track = trainingTracks.find((item: Json) => item.id === "puerto-rico");
+      assert.equal(track.guideHref, "/guides/puerto-rico-certification/");
+      const { guides } = await getJson("/api/site/bootstrap");
+      const guide = guides.find((item: Json) => item.slug === "puerto-rico-certification");
+      const [steps] = guide.sections[0].blocks;
+      const at = (text: string) => steps.items.findIndex((item: string) => item.includes(text));
+      assert.ok(at("Basic or Advanced") < at("Level I,"));
+      assert.ok(at("Level I,") < at("Level II,"));
+    });
+
     it("serves training steps, roles and tracks", async () => {
       const body = await getJson("/api/site/training");
       assert.equal(body.trainingReady, true);
