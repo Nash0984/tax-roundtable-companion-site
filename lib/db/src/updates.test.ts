@@ -324,6 +324,27 @@ describe("applying database updates", { skip: !adminUrl && "DB_UPDATES_TEST_URL 
     assert.deepEqual(await snapshot(pool), {});
   });
 
+  // On the live database an administrator made the older tables. The site's own account can
+  // read and write their rows but cannot alter them, so a later file must not try to.
+  it("runs every later file as an account that does not own the older tables", async () => {
+    const pool = await liveLikeDatabase();
+    const role = `updates_site_account_${process.pid}`;
+    await admin.query(`CREATE ROLE ${role}`);
+    await pool.query(`GRANT USAGE, CREATE ON SCHEMA public TO ${role}`);
+    await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${role}`);
+    const client = await pool.connect();
+    try {
+      await client.query(`SET ROLE ${role}`);
+      const { applied } = await applyDbUpdates(client, { dir: dbDir });
+      assert.deepEqual(applied, [TRIM, ...HANDOUTS, ...LATER]);
+    } finally {
+      await client.query("RESET ROLE");
+      client.release();
+      await pool.query(`DROP OWNED BY ${role} CASCADE`);
+      await admin.query(`DROP ROLE ${role}`);
+    }
+  });
+
   it("needs no CREATE right on the schema once the ledger exists", async () => {
     const pool = await freshDatabase();
     await run(pool);

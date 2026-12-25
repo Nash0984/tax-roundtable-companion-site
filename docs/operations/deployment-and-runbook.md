@@ -39,6 +39,7 @@ gcloud run services logs read tax-roundtable --project tax-roundtable-prod --reg
 | `Database update <file>: <error>` | The SQL failed. | Correct the file and deploy again. |
 | `does not show these older files as applied` | A table or row from an older file is absent. | Find out why. If the file never ran, run it once by hand. If the row was removed on purpose, insert the file name into `schema_migrations`. |
 | `permission denied` or `must be owner of` | `roundtable_app` lacks a right on that object. | Grant the right or transfer ownership once, as the database administrator, then deploy again. |
+| `must be owner of table` on a new file | The file alters a table that an administrator made. | Put the new columns in a table of their own, as `0017-tax-number-topics.sql` does. The database tests check this. |
 | `canceling statement due to lock timeout` | Live traffic held a table for over 60 seconds. | Deploy again. |
 
 If the database is unreachable at startup, the server still starts, returns HTTP 503 and retries the updates every minute. Check the logs for `database unreachable` after a deploy.
