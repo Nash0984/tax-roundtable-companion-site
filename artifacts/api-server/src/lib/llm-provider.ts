@@ -336,7 +336,7 @@ class HostedLlmProvider implements LlmProvider {
           temperature: request.temperature ?? 0,
           maxOutputTokens: request.maxOutputTokens ?? 1200,
           ...(supportsThinkingLevel
-            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } }
             : {}),
           abortSignal: AbortSignal.timeout(30_000),
         },
@@ -407,7 +407,7 @@ class HostedLlmProvider implements LlmProvider {
           temperature: request.temperature ?? 0,
           maxOutputTokens: request.maxOutputTokens ?? 1200,
           ...(supportsThinkingLevel
-            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } }
             : {}),
           abortSignal: combinedSignal,
         },

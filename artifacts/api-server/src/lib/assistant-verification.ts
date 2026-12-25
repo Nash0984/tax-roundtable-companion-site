@@ -83,7 +83,7 @@ Strict rules you must obey:
 7. If the evidence does not answer the question, state clearly in one plain sentence that the retrieved rules and approved guides do not cover it and recommend checking the primary IRS source or a qualified site coordinator.
 8. Never request, repeat, or generate Social Security numbers, ITINs, EINs, names, addresses, emails, or phone numbers.
 9. Keep answers plain and direct. Do not add greetings, headings, or unsupported framing.
-10. Write one factual sentence per line. Every sentence must end with at least one valid evidence citation. Do not put multiple sentences on one line.`;
+10. Write one factual sentence per line, and end EVERY line with at least one citation like [S1] before the period or at the end of the sentence (e.g., "Sentence text [S1]."). Never output an uncited sentence or summary line.`;
 
 export interface AssistantHistoryTurn {
   question: string;
