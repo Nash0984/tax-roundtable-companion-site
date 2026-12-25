@@ -124,7 +124,6 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
     .filter((p) => p.placement === "home_task")
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   const primaryTasks = tasks.slice(0, 4);
-  const secondaryTasks = tasks.slice(4);
   const groupsIoUrl = safeHttpsHref(data.settings.groups_io_url || "");
   const groupsIoLabel = data.settings.groups_io_label || groupsIoUrl;
   const locatorLink = data.links.find((item) => item.id === "irs-vita-tce-site-locator");
@@ -142,14 +141,14 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
             </p>
             <h1>A practical reference for community tax sites</h1>
             <p className="lead">
-              Independent, source-cited guidance for VITA/TCE volunteers and site coordinators.
-              Not an IRS service—does not prepare returns or schedule site visits.
+              Source-cited guidance for VITA/TCE volunteers. Does not prepare returns or schedule
+              site visits.
             </p>
             <div className="home-learning-callout">
               <div className="home-learning-copy">
                 <p className="home-learning-title">New or returning volunteer?</p>
                 <p className="home-learning-desc">
-                  Follow learning steps for your volunteer role and find official IRS training links.
+                  Role-based learning steps and official IRS training links.
                 </p>
                 <Link
                   data-testid="link-home-learn-certify"
@@ -191,39 +190,11 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
           </div>
         </div>
       </section>
-      {secondaryTasks.length > 0 && (
-        <section className="wrap home-more-tasks" aria-labelledby="more-tasks-heading">
-          <div className="head-row home-more-tasks-head">
-            <h2 id="more-tasks-heading">More volunteer tasks</h2>
-            <Link href="/guides/">Browse all reference guides</Link>
-          </div>
-          <ul className="tasks">
-            {secondaryTasks.map((task) => {
-              const Icon = ICON_MAP[task.iconName] ?? BookOpen;
-              return (
-                <li key={task.id}>
-                  <Link
-                    data-testid={`link-task-${task.label.toLowerCase().replace(/\W+/g, "-")}`}
-                    className="task"
-                    href={task.href || "/guides/"}
-                  >
-                    <span className="task-ic" aria-hidden="true">
-                      <Icon size={21} />
-                    </span>
-                    <span>{task.label}</span>
-                    <ChevronRight className="home-task-chevron" size={18} aria-hidden="true" />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-      <section className="wrap quick-reference-strip" aria-label="Calendar and free tax preparation">
+      <section className="wrap quick-reference-strip" aria-label="Quick tools and calendar">
         <div className="quick-ref-copy">
           <div>
-            <h2>IRS dates and partner events</h2>
-            <p>Review federal tax dates and approved partner learning events. No local appointments or shifts.</p>
+            <h2>Intake tools &amp; IRS dates</h2>
+            <p>Zero-PII eligibility checks, calculators, and federal filing dates.</p>
           </div>
         </div>
         <div className="quick-ref-links">
