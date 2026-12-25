@@ -301,6 +301,19 @@ export interface HandoutRecord {
   reviewedOn: string;
 }
 
+export interface ImmigrationStatusRecord {
+  id: string;
+  name: string;
+  documents: string;
+  codes: string[];
+  codeFamilies: string[];
+  refundedPart: "yes" | "no" | "conditions" | "unsettled";
+  note: string;
+  authorityCitation: string;
+  authorityUrl: string;
+  verifiedOn: string;
+}
+
 export interface SyncStateRecord {
   sourceKey: string;
   sourceType: string;
@@ -747,6 +760,13 @@ export function useHandouts() {
   return useQuery<{ handouts: HandoutRecord[] }, Error>({
     queryKey: ["handouts"],
     queryFn: () => fetchJson<{ handouts: HandoutRecord[] }>("api/handouts"),
+  });
+}
+
+export function useImmigrationStatuses() {
+  return useQuery<{ statuses: ImmigrationStatusRecord[] }, Error>({
+    queryKey: ["immigration-statuses"],
+    queryFn: () => fetchJson<{ statuses: ImmigrationStatusRecord[] }>("api/immigration-statuses"),
   });
 }
 

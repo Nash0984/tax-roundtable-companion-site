@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
-import { PrworaEligibilityChecker } from "@/components/prwora-checker";
+import { RefundableCreditsCheck } from "@/components/refundable-credits-check";
 import { WorkstationPrivacyCheck } from "@/components/workstation-privacy-check";
 import {
   Badge,
@@ -547,7 +547,7 @@ function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
         </ul>
         <GuideContent guide={currentGuide} />
         {currentGuide.slug === "itin-form-w7-and-prwora-refundable-credit-rules" && (
-          <PrworaEligibilityChecker embedded />
+          <RefundableCreditsCheck embedded />
         )}
         <div className="btn-row actions">
           <Link
@@ -1755,19 +1755,18 @@ export function PrworaPage() {
       <div className="wrap page">
         <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Tax prep reference", href: "/guides/" }, { label: "Refundable credits check" }]} />
         <PrepReferenceSubnav active="prwora" />
-        <h1>2026 Refundable Credits Check</h1>
+        <h1>Refundable credits check</h1>
         <p className="lead">
-          Check who can claim the Child Tax Credit, EITC, AOTC, or Adoption Credit under 2026 SSN
-          and immigration-status rules (PRWORA / T.D. 10064, effective Feb. 22, 2027). Nothing is
-          saved or sent.
+          Some credits pay out money above the tax owed. A federal rule now limits that part to U.S.
+          citizens, U.S. nationals and qualified aliens. See which credits fit the people on a return.
         </p>
-        <PrworaEligibilityChecker />
+        <RefundableCreditsCheck />
         <div className="btn-row actions" style={{ marginTop: "20px" }}>
           <Link className="btn btn-outline" href="/guides/itin-form-w7-and-prwora-refundable-credit-rules/">
-            Read full ITIN &amp; refundable credits guide
+            Read the ITIN and refundable credits guide
           </Link>
           <External href="https://www.federalregister.gov/documents/2026/12/23/2026-26208/application-of-the-personal-responsibility-and-work-opportunity-reconciliation-act-of-1996-to-the">
-            Federal Register 91 FR 85190
+            Read the rule, T.D. 10064 (91 FR 85190)
           </External>
         </div>
       </div>

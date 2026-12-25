@@ -356,4 +356,6 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "seeds/0019-remove-certification-test-answers.sql" },
   { file: "seeds/0020-correct-source-links.sql" },
   { file: "seeds/0021-add-program-income-guidelines.sql" },
+  { file: "migrations/0014-immigration-statuses.sql" },
+  { file: "seeds/0022-seed-immigration-statuses.sql" },
 ];

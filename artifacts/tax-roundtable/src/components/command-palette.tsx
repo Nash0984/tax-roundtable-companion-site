@@ -89,7 +89,7 @@ export function CommandPalette({
           id: "jump-prwora",
           group: "Actions",
           title: "2026 Refundable Credits Check",
-          subtitle: "Check SSN and status rules for CTC, EITC, AOTC, and Adoption Credit (PRWORA / T.D. 10064)",
+          subtitle: "Who can claim each credit, by SSN and immigration status (T.D. 10064)",
           badge: "Check",
           href: "/prwora/",
         },
@@ -129,7 +129,7 @@ export function CommandPalette({
         id: "match-prwora",
         group: "Actions",
         title: "2026 Refundable Credits Check",
-        subtitle: "Check SSN and status rules for CTC, EITC, AOTC, and Adoption Credit (PRWORA / T.D. 10064)",
+        subtitle: "Who can claim each credit, by SSN and immigration status (T.D. 10064)",
         badge: "Check",
         href: "/prwora/",
       });

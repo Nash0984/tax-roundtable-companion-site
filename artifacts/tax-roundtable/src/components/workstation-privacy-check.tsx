@@ -33,7 +33,7 @@ export function WorkstationPrivacyCheck() {
 
       <div className="tools-checklist">
         {PRIVACY_ITEMS.map((item) => (
-          <label key={item.id} className="prwora-doc-chip tools-check-full">
+          <label key={item.id} className="check-chip tools-check-full">
             <input
               type="checkbox"
               checked={Boolean(checked[item.id])}
@@ -47,12 +47,12 @@ export function WorkstationPrivacyCheck() {
       </div>
 
       <div
-        className={`prwora-result ${allDone ? "is-eligible" : "is-restricted"}`}
+        className={`check-result ${allDone ? "is-eligible" : "is-restricted"}`}
         role="status"
         aria-live="polite"
       >
-        <div className="prwora-verdict-bar">
-          <div className="prwora-result-title">
+        <div className="check-result-bar">
+          <div className="check-result-title">
             {allDone ? (
               <CheckCircle2 size={20} aria-hidden="true" />
             ) : (
@@ -64,7 +64,7 @@ export function WorkstationPrivacyCheck() {
                 : `${doneCount} of ${PRIVACY_ITEMS.length} privacy checks verified`}
             </strong>
           </div>
-          <span className={`prwora-pill ${allDone ? "is-ok" : "is-warn"}`}>
+          <span className={`check-pill ${allDone ? "is-ok" : "is-warn"}`}>
             {allDone ? "Privacy checks done" : "Action needed"}
           </span>
         </div>

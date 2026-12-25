@@ -991,6 +991,34 @@ router.get("/handouts", async (_req, res) => {
   }
 });
 
+router.get("/immigration-statuses", async (_req, res) => {
+  try {
+    const result = await resolvePool().query(
+      `SELECT id, name, documents, codes, code_families, refunded_part, note,
+              authority_citation, authority_url, verified_on
+       FROM immigration_statuses
+       WHERE is_active = true
+       ORDER BY sort_order ASC, id ASC`,
+    );
+    res.json({
+      statuses: result.rows.map((row) => ({
+        id: String(row.id),
+        name: String(row.name),
+        documents: String(row.documents),
+        codes: row.codes,
+        codeFamilies: row.code_families,
+        refundedPart: String(row.refunded_part),
+        note: String(row.note),
+        authorityCitation: String(row.authority_citation),
+        authorityUrl: String(row.authority_url),
+        verifiedOn: toIsoDate(row.verified_on),
+      })),
+    });
+  } catch (err) {
+    handleDbError(res, err, "GET /api/immigration-statuses");
+  }
+});
+
 router.get("/hot-topics", async (_req, res) => {
   try {
     const pool = resolvePool();
