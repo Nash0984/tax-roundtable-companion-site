@@ -127,7 +127,7 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
             trail={[
               { label: "Home", href: "/" },
               { label: "Tax prep reference", href: "/guides/" },
-              { label: `${currentYear} Figures` },
+              { label: `${currentYear} Tax numbers` },
             ]}
           />
           <PrepReferenceSubnav active="figures" />
@@ -135,13 +135,13 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
             <div>
               <h1>
                 {hasBroadPriorComparison
-                  ? `${currentYear} and ${priorYear} tax-year figures`
-                  : `${currentYear} tax-year figures`}
+                  ? `${currentYear} and ${priorYear} tax numbers`
+                  : `${currentYear} tax numbers`}
               </h1>
               <p className="lead">
                 {hasBroadPriorComparison
-                  ? "Compare published thresholds and deductions across tax years. Each figure includes its authority citation and any available verification details."
-                  : `Published thresholds and deductions for Tax Year ${currentYear}, with ${priorYear} comparisons shown where available. Each figure includes its authority citation and verification details.`}
+                  ? "Compare IRS thresholds, deductions, and credit limits across tax years. Each number links to its IRS source."
+                  : `Published IRS thresholds, deductions, and credit limits for ${currentYear} (with ${priorYear} shown where available). Each number links to its IRS source.`}
               </p>
               <SourceInfoTooltip variant="compact" />
             </div>

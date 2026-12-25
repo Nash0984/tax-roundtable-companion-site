@@ -79,14 +79,13 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
             trail={[
               { label: "Home", href: "/" },
               { label: "Tax prep reference", href: "/guides/" },
-              { label: "E-file reject guidance" },
+              { label: "E-file rejects" },
             ]}
           />
           <PrepReferenceSubnav active="rejects" />
-          <h1>E-file reject guidance</h1>
+          <h1>E-file rejects</h1>
           <p className="lead">
-            Find a reject code, review suggested steps and TaxSlayer navigation, and open the cited
-            IRS reference. Confirm the return details with your site process.
+            Look up a reject code, see step-by-step fixes in TaxSlayer, and check the IRS source.
           </p>
           <SourceInfoTooltip variant="compact" />
         </div>

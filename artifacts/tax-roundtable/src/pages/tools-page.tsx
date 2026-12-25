@@ -777,12 +777,12 @@ function WorkstationPrivacyTool() {
 }
 
 const TOOL_TABS: Array<{ id: ToolTab; label: string; Icon: typeof Car }> = [
-  { id: "vin", label: "Vehicle VIN Check", Icon: Car },
-  { id: "spt", label: "Substantial Presence", Icon: Globe2 },
-  { id: "obbba", label: "Schedule 1-A Estimator", Icon: ShieldCheck },
-  { id: "530a", label: "530A & § 6409", Icon: Baby },
-  { id: "triage", label: "Scope Triage", Icon: Compass },
-  { id: "privacy", label: "Workstation Privacy", Icon: Lock },
+  { id: "vin", label: "Car VIN check", Icon: Car },
+  { id: "spt", label: "1040 vs. 1040-NR", Icon: Globe2 },
+  { id: "obbba", label: "2025–2028 deductions", Icon: ShieldCheck },
+  { id: "530a", label: "530A child accounts", Icon: Baby },
+  { id: "triage", label: "In-scope check", Icon: Compass },
+  { id: "privacy", label: "Site laptop privacy", Icon: Lock },
 ];
 
 export function ToolsPage() {
@@ -815,21 +815,20 @@ export function ToolsPage() {
           trail={[
             { label: "Home", href: "/" },
             { label: "Tax prep reference", href: "/guides/" },
-            { label: "Volunteer calculators" },
+            { label: "Calculators & checks" },
           ]}
         />
         <PrepReferenceSubnav active="tools" />
-        <h1>Volunteer calculators &amp; intake tools</h1>
+        <h1>Calculators &amp; intake checks</h1>
         <p className="lead">
-          Interactive, zero-PII intake and quality-review tools. Nothing entered here is stored or
-          logged. Also see the{" "}
-          <Link href="/prwora/">PRWORA / T.D. 10064 refundable credit check</Link>.
+          Quick checks for intake and quality review. Nothing entered here is saved or sent. Also
+          see the <Link href="/prwora/">Refundable credits check</Link>.
         </p>
 
         <div
           className="prwora-seg tools-tabs"
           role="tablist"
-          aria-label="Volunteer calculators"
+          aria-label="Volunteer calculators and checks"
           onKeyDown={handleTabKeyDown}
         >
           {TOOL_TABS.map(({ id, label, Icon }) => {

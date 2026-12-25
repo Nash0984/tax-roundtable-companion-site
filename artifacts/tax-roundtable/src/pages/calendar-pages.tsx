@@ -214,8 +214,8 @@ export function CalendarPage() {
       <div className="calendar-intro">
         <div className="wrap">
           <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Calendar" }]} />
-          <h1>IRS dates and partner events</h1>
-          <p className="lead">Reference dates from IRS sources and learning events approved by partner moderators. This is not a calendar for local appointments or volunteer shifts.</p>
+          <h1>IRS dates and training events</h1>
+          <p className="lead">Key IRS filing dates and partner training sessions. Does not list local site appointments or volunteer shifts.</p>
         </div>
       </div>
       <div className="wrap page calendar-page">

@@ -11,11 +11,10 @@ export function AssistantPage() {
               <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Tax law assistant" }]} />
               <h1>Tax law assistant</h1>
               <p className="lead">
-                Ask a tax-preparation question and review the volunteer references and official IRS
-                sources cited in the response. This tool is not an IRS service and does not replace
-                IRS guidance or site procedures.
+                Ask a tax-prep question and check the IRS sources and volunteer guides it cites.
+                Not an official IRS service.
               </p>
-              <p className="hint">Do not enter taxpayer or client details. Questions are checked for common taxpayer-ID, email and phone patterns.</p>
+              <p className="hint">Never enter taxpayer names, SSNs, emails, or phone numbers.</p>
             </div>
           </section>
           <div className="wrap page assistant-page-body">

@@ -271,8 +271,8 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
             </p>
             <h1>Volunteer training</h1>
             <p className="lead">
-              Follow role-based learning steps, review certification guidance and find current IRS
-              training resources.
+              Pick your volunteer role, see the steps to complete, and open official IRS training
+              links.
             </p>
           </div>
         </div>
@@ -285,8 +285,8 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
               <p className="eyebrow">Training reference</p>
               <h2 id="training-unavailable-heading">This section is being updated.</h2>
               <p>
-                Current role-based learning data has not been published yet. Check the IRS and your
-                site coordinator for current requirements.
+                Role training steps are not published yet. Check the IRS and your site coordinator
+                for current requirements.
               </p>
               {referenceLinks.length > 0 && (
                 <ul className="training-quick-links">
@@ -316,17 +316,17 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
             <nav className="training-jump-nav" aria-label="On this page">
               <span>On this page</span>
               <a href="#universal-heading">Start here</a>
-              <a href="#roles-heading">Choose roles</a>
-              <a href="#paths-heading">Learning paths</a>
-              <a href="#sources-heading">Sources</a>
-              {data.trainingTracks.length > 0 && <a href="#tracks-heading">Certification</a>}
+              <a href="#roles-heading">Pick roles</a>
+              <a href="#paths-heading">Your steps</a>
+              <a href="#sources-heading">IRS links</a>
+              {data.trainingTracks.length > 0 && <a href="#tracks-heading">Certifications</a>}
             </nav>
 
             <section className="training-section" aria-labelledby="universal-heading">
               <div className="training-section-heading">
                 <div>
                   <p className="eyebrow">Start here · Every volunteer</p>
-                  <h2 id="universal-heading">Universal requirements</h2>
+                  <h2 id="universal-heading">Required for every volunteer</h2>
                   <p>
                     Every volunteer must pass the annual Volunteer Standards of Conduct test, sign
                     Form 13615, and confirm assigned duties with their site coordinator.

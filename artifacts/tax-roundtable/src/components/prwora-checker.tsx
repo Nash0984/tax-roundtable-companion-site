@@ -160,13 +160,13 @@ export function PrworaEligibilityChecker({ embedded = false }: { embedded?: bool
     <section
       className="card prwora-checker"
       aria-labelledby={embedded ? "prwora-checker-heading" : undefined}
-      aria-label={embedded ? undefined : "TY2026 Refundable Credit Eligibility Check"}
+      aria-label={embedded ? undefined : "2026 Refundable Credits Check"}
       data-testid="section-prwora-checker"
     >
       {embedded && (
         <div className="prwora-checker-head">
-          <h2 id="prwora-checker-heading">TY2026 Refundable Credit Check (T.D. 10064)</h2>
-          <p className="hint">Zero-PII intake check — nothing is saved or transmitted.</p>
+          <h2 id="prwora-checker-heading">2026 Refundable Credits Check (T.D. 10064)</h2>
+          <p className="hint">Nothing entered here is saved or sent.</p>
         </div>
       )}
 

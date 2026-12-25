@@ -38,61 +38,61 @@ const pages: Record<string, PageMetadata> = {
   "/errata": {
     title: "Publication corrections | Tax prep reference",
     description:
-      "Verified corrections to IRS volunteer publications, with source citations and tax-year context for VITA/TCE volunteers.",
+      "Checked corrections to IRS volunteer publications, with source links and tax-year notes.",
     noIndex: false,
   },
   "/files": {
-    title: "Forms and desk aids | Tax prep reference",
+    title: "Forms and checklists | Tax prep reference",
     description:
-      "Official IRS forms, publications, and desk aids linked directly to their primary sources.",
+      "Official IRS forms, publications, and volunteer checklists linked to their primary sources.",
     noIndex: false,
   },
   "/figures": {
-    title: "Tax-year figures | Tax prep reference",
+    title: "Tax numbers | Tax prep reference",
     description:
-      "Compare published tax-year figures and review their source citations for VITA and TCE volunteer work.",
+      "Compare IRS tax-year numbers, credit limits, and deduction amounts with source links.",
     noIndex: false,
   },
   "/reject-codes": {
-    title: "E-file reject guidance | Tax prep reference",
+    title: "E-file rejects | Tax prep reference",
     description:
-      "Step-by-step fixes, TaxSlayer navigation paths, and IRS references for the most common VITA and TCE e-file reject codes.",
+      "Step-by-step fixes, TaxSlayer steps, and IRS references for common VITA and TCE e-file rejects.",
     noIndex: false,
   },
   "/prwora": {
-    title: "PRWORA & Refundable Credits | Tax prep reference",
+    title: "Refundable credits check | Tax prep reference",
     description:
-      "Zero-PII TY2026 eligibility check under Treasury Final Rule T.D. 10064 (91 FR 85190) for refundable tax credits, SSN vs. ITIN rules, and Schedule 3-A.",
+      "Check 2026 refundable credit rules (PRWORA / T.D. 10064) for Child Tax Credit, EITC, AOTC, and Adoption Credit without entering taxpayer details.",
     noIndex: false,
   },
   "/tools": {
-    title: "Volunteer Calculators & VIN Check | Tax prep reference",
+    title: "Calculators and checks | Tax prep reference",
     description:
-      "Zero-PII VITA and TCE calculators: NHTSA Vehicle VIN assembly check, Substantial Presence Test (1040 vs 1040-NR), and Schedule 1-A OBBBA deduction estimator.",
+      "No-PII volunteer tools: car VIN assembly check, Substantial Presence Test, new 2025–2028 deductions, 530A accounts, scope triage, and laptop privacy check.",
     noIndex: false,
   },
   "/training": {
     title: "Volunteer training",
     description:
-      "Role-based VITA and TCE volunteer learning paths, universal requirements, and official IRS certification links.",
+      "Step-by-step VITA and TCE training by volunteer role, required certifications, and IRS Link & Learn links.",
     noIndex: false,
   },
   "/assistant": {
     title: "Tax law assistant",
     description:
-      "Ask a tax-preparation question and review the cited volunteer references and official IRS sources. Do not enter taxpayer details.",
+      "Ask a tax-prep question and get answers backed by IRS sources and volunteer guides. Never enter taxpayer details.",
     noIndex: true,
   },
   "/calendar": {
-    title: "IRS dates and partner events",
+    title: "IRS dates and training events",
     description:
-      "Federal IRS tax-season dates and approved partner learning events. This calendar does not list site appointments or volunteer shifts.",
+      "National IRS filing dates and partner training sessions. Does not list local site appointments or volunteer shifts.",
     noIndex: false,
   },
   "/calendar/submit": {
-    title: "Submit a partner learning event",
+    title: "Submit a training event",
     description:
-      "Verified partners can submit learning events for review. Approved events appear on the public Roundtable calendar.",
+      "Verified partners can submit training sessions for moderator review.",
     noIndex: true,
   },
   "/admin": {

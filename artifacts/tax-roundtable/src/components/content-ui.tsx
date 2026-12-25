@@ -152,13 +152,13 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
             {contentAsOf && <SourceInfoTooltip variant="compact" />}
           </div>
           <nav className="footer-links" aria-label="More site pages">
-            <Link href="/figures/">Tax figures</Link>
-            <Link href="/reject-codes/">E-file reject guidance</Link>
-            <Link href="/prwora/">PRWORA / T.D. 10064 check</Link>
-            <Link href="/tools/">Calculators &amp; VIN check</Link>
-            <Link href="/files/">Forms, publications &amp; desk aids</Link>
-            <Link href="/errata/">Publication corrections</Link>
-            <Link href="/calendar/submit/">Submit a partner learning event</Link>
+            <Link href="/figures/">Tax numbers</Link>
+            <Link href="/reject-codes/">E-file rejects</Link>
+            <Link href="/prwora/">Refundable credits check</Link>
+            <Link href="/tools/">Calculators &amp; checks</Link>
+            <Link href="/files/">Forms &amp; checklists</Link>
+            <Link href="/errata/">Pub corrections</Link>
+            <Link href="/calendar/submit/">Submit a training event</Link>
             <Link href="/admin/sign-in/">Moderator sign-in</Link>
           </nav>
           {groupsIoUrl && (
@@ -182,12 +182,12 @@ export function PrepReferenceSubnav({
 }) {
   const items = [
     { id: "guides" as const, label: "Prep guides", href: "/guides/" },
-    { id: "figures" as const, label: "Tax figures", href: "/figures/" },
-    { id: "rejects" as const, label: "Reject codes", href: "/reject-codes/" },
-    { id: "prwora" as const, label: "PRWORA / T.D. 10064", href: "/prwora/" },
-    { id: "tools" as const, label: "Calculators", href: "/tools/" },
-    { id: "files" as const, label: "Forms and desk aids", href: "/files/" },
-    { id: "errata" as const, label: "Publication corrections", href: "/errata/" },
+    { id: "figures" as const, label: "Tax numbers", href: "/figures/" },
+    { id: "rejects" as const, label: "E-file rejects", href: "/reject-codes/" },
+    { id: "prwora" as const, label: "Refundable credits check", href: "/prwora/" },
+    { id: "tools" as const, label: "Calculators & checks", href: "/tools/" },
+    { id: "files" as const, label: "Forms & checklists", href: "/files/" },
+    { id: "errata" as const, label: "Pub corrections", href: "/errata/" },
   ];
   return (
     <nav className="subnav-tabs" aria-label="Tax prep reference sections">

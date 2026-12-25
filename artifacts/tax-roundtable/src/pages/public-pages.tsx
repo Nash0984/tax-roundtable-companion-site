@@ -194,12 +194,12 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
         <div className="quick-ref-copy">
           <div>
             <h2>Intake tools &amp; IRS dates</h2>
-            <p>Zero-PII eligibility checks, calculators, and federal filing dates.</p>
+            <p>Eligibility checks, calculators, and key filing dates. Never enter taxpayer details.</p>
           </div>
         </div>
         <div className="quick-ref-links">
-          <Link className="btn btn-outline" href="/prwora/">PRWORA / T.D. 10064 check</Link>
-          <Link className="btn btn-outline" href="/tools/">Calculators &amp; VIN check</Link>
+          <Link className="btn btn-outline" href="/prwora/">Refundable credits check</Link>
+          <Link className="btn btn-outline" href="/tools/">Calculators &amp; checks</Link>
           <Link className="btn btn-outline" href="/calendar/">Dates &amp; events <ChevronRight size={17} aria-hidden="true" /></Link>
           {locatorHref && <External href={locatorHref}>{locatorLink?.title || "IRS VITA/TCE site locator"}</External>}
         </div>
@@ -328,9 +328,9 @@ function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
           <p className="eyebrow">Return preparation &amp; IRS sources</p>
           <h1>Tax prep reference</h1>
           <p className="lead">
-            Return-preparation guides, e-file reject fixes, IRS forms, and publication corrections
-            for answering questions at the desk. Looking for Quality Site Requirements (QSR),
-            grants, or site setup? Visit <Link href="/site-ops/">Site operations</Link>.
+            Guides, e-file reject fixes, IRS forms, and publication corrections for answering
+            questions at the desk. Need coordinator rules, grants, or site setup? Visit{" "}
+            <Link href="/site-ops/">Site operations</Link>.
           </p>
           <PrepReferenceSubnav active="guides" />
         </div>
@@ -1120,8 +1120,7 @@ function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
           <p className="eyebrow">Tax prep reference</p>
           <h1>Publication corrections</h1>
           <p className="lead">
-            Check verified corrections to IRS volunteer publications before using a page during
-            return preparation or review.
+            Check known fixes to IRS volunteer publications before using a page on a return.
           </p>
           <PrepReferenceSubnav active="errata" />
         </div>
@@ -1347,14 +1346,14 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
             trail={[
               { label: "Home", href: "/" },
               { label: "Tax prep reference", href: "/guides/" },
-              { label: "Forms and desk aids" },
+              { label: "Forms & checklists" },
             ]}
           />
           <p className="eyebrow">Tax prep reference</p>
-          <h1>Forms and desk aids</h1>
+          <h1>Forms &amp; checklists</h1>
           <p className="lead">
-            Official IRS forms, publications, and return-prep desk aids linked directly to their
-            primary sources. Looking for grant and coordinator links? Visit{" "}
+            Official IRS forms, publications, and volunteer checklists linked to their primary
+            sources. Need coordinator or grant links? Visit{" "}
             <Link href="/site-ops/">Site operations</Link>.
           </p>
           <PrepReferenceSubnav active="files" />
@@ -1390,7 +1389,7 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
           </section>
         )}
         <section className="card files-card">
-          <h2>Desk aids and checklists</h2>
+          <h2>Checklists and worksheets</h2>
           <fieldset className="seg">
             <legend className="label">Show</legend>
             <div className="seg-opts">
@@ -1483,9 +1482,8 @@ function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
           <p className="eyebrow">Coordinators, QSR &amp; program operations</p>
           <h1>Site operations</h1>
           <p className="lead">
-            Quality Site Requirements (QSR), SPEC (Stakeholder Partnerships, Education and
-            Communication) grants, intake procedures, virtual site models, and coordinator
-            references—separated from day-to-day return preparation.
+            Quality Site Requirements (QSR), SPEC grants, intake rules, virtual sites, and
+            coordinator links—separate from return prep guides.
           </p>
         </div>
       </section>
@@ -1569,17 +1567,18 @@ export function PrworaPage() {
   return (
     <SiteShell section="guides">
       <div className="wrap page">
-        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Tax prep reference", href: "/guides/" }, { label: "PRWORA / T.D. 10064" }]} />
+        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Tax prep reference", href: "/guides/" }, { label: "Refundable credits check" }]} />
         <PrepReferenceSubnav active="prwora" />
-        <h1>PRWORA &amp; TY2026 Refundable Credits</h1>
+        <h1>2026 Refundable Credits Check</h1>
         <p className="lead">
-          Zero-PII intake check for Treasury Final Rule T.D. 10064 (91 FR 85190, effective Feb. 22,
-          2027) and P.L. 119-21 SSN rules. Nothing is saved or transmitted.
+          Check who can claim the Child Tax Credit, EITC, AOTC, or Adoption Credit under 2026 SSN
+          and immigration-status rules (PRWORA / T.D. 10064, effective Feb. 22, 2027). Nothing is
+          saved or sent.
         </p>
         <PrworaEligibilityChecker />
         <div className="btn-row actions" style={{ marginTop: "20px" }}>
           <Link className="btn btn-outline" href="/guides/itin-form-w7-and-prwora-refundable-credit-rules/">
-            Read full ITIN &amp; PRWORA guide
+            Read full ITIN &amp; refundable credits guide
           </Link>
           <External href="https://www.federalregister.gov/documents/2026/12/23/2026-26208/application-of-the-personal-responsibility-and-work-opportunity-reconciliation-act-of-1996-to-the">
             Federal Register 91 FR 85190
