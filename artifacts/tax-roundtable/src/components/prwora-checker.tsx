@@ -431,13 +431,14 @@ export function PrworaEligibilityChecker({ embedded = false }: { embedded?: bool
           </details>
           <details className="prwora-disclosure">
             <summary>
-              <Info size={14} aria-hidden="true" /> Volunteer boundary &amp; litigation (1:26-cv-04508)
+              <Info size={14} aria-hidden="true" /> Volunteer boundary &amp; pending litigation
             </summary>
             <p>
               VITA/TCE volunteers do not adjudicate immigration status or give legal advice—refer
-              complex status questions to qualified legal aid or an LITC. Federal litigation
-              challenging T.D. 10064 (<em>1:26-cv-04508</em>, D.D.C., filed Dec. 22, 2026) is
-              pending with no stay or injunction entered as of Dec. 24, 2026.
+              complex status questions to qualified legal aid or an LITC. Two federal lawsuits
+              challenging T.D. 10064 (<em>1:26-cv-04508</em>, D.D.C., filed Dec. 22, 2026; and D.
+              Mass., filed Dec. 23, 2026, requesting a stay/preliminary injunction by Jan. 15, 2027)
+              are pending with no stay or injunction entered as of Dec. 24, 2026.
             </p>
           </details>
         </div>
