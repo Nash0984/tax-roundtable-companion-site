@@ -5,13 +5,18 @@
   "type": "module",
   "exports": {
     ".": "./src/neon.ts",
-    "./neon": "./src/neon.ts"
+    "./neon": "./src/neon.ts",
+    "./updates": "./src/updates.ts"
   },
   "dependencies": {
     "pg": "^8.16.3"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "@types/pg": "^8.15.6"
+    "@types/pg": "^8.15.6",
+    "tsx": "catalog:"
+  },
+  "scripts": {
+    "test": "tsx --test 'src/**/*.test.ts'"
   }
 }
