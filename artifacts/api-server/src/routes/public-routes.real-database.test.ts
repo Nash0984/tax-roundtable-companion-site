@@ -54,6 +54,7 @@ describe(
         await client.query("UPDATE guides SET status = 'draft' WHERE slug = 'marketplace-form-1095a-and-form-8962'");
         await client.query("UPDATE pub_corrections SET show_on_site = false WHERE id = 'correction-pub-4012-p-b-25'");
         await client.query("UPDATE efile_reject_codes SET is_active = false WHERE code = 'R0000-500-01'");
+        await client.query("UPDATE immigration_statuses SET is_active = false WHERE id = 'amerasian'");
         await client.query("UPDATE handouts SET is_active = false WHERE id = 'check-your-w-2'");
         await client.query("UPDATE irs_calendar_milestones SET is_active = false WHERE id = 'ty2026-vita-hotline-opens'");
         await client.query("UPDATE tax_parameters SET status = 'superseded' WHERE parameter_key = 'credit_for_other_dependents_max'");
@@ -103,6 +104,23 @@ describe(
       assert.deepEqual(byText.rejectCodes.map((r: Json) => r.code), ["F8962-070"]);
       const byCategory = await getJson(`/api/reject-codes?category=${encodeURIComponent("Prior-Year AGI")}`);
       assert.deepEqual(byCategory.rejectCodes.map((r: Json) => r.code), ["IND-031-04", "IND-032-04"]);
+    });
+
+    it("lists each immigration status with one answer and its law", async () => {
+      const { statuses } = await getJson("/api/immigration-statuses");
+      assert.equal(statuses[0].id, "citizen-or-national");
+      assert.equal(statuses.length, 23);
+      assert.ok(!statuses.some((s: Json) => s.id === "amerasian"));
+      const answers = Object.fromEntries(statuses.map((s: Json) => [s.id, s.refundedPart]));
+      assert.equal(answers["refugee"], "yes");
+      assert.equal(answers["parole-one-year-or-more"], "yes");
+      assert.equal(answers["abuse-survivor-self-petitioner"], "conditions");
+      assert.equal(answers["convention-against-torture"], "unsettled");
+      for (const id of ["daca", "asylum-pending", "temporary-protected-status", "u-visa", "temporary-visa"]) {
+        assert.equal(answers[id], "no", id);
+      }
+      const settings = (await getJson("/api/site/bootstrap")).settings;
+      assert.match(settings.credits_check_rule_status, /^As of /);
     });
 
     it("lists active handouts and tax figures only", async () => {
@@ -171,6 +189,7 @@ describe(
         "/api/errata",
         "/api/errata/feed.xml",
         "/api/handouts",
+        "/api/immigration-statuses",
         "/api/calendar",
         "/api/reject-codes",
         "/api/search?q=limit",

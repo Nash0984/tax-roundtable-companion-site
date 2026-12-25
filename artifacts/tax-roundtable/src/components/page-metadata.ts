@@ -68,7 +68,7 @@ const pages: Record<string, PageMetadata> = {
   "/prwora": {
     title: "Refundable credits check | Tax prep reference",
     description:
-      "Check 2026 refundable credit rules (PRWORA / T.D. 10064) for Child Tax Credit, EITC, AOTC, and Adoption Credit without entering taxpayer details.",
+      "See who can claim the Child Tax Credit, EITC, education credits and Adoption Credit, and who can be paid the refunded part, by SSN and immigration status.",
     noIndex: false,
   },
   "/tools": {

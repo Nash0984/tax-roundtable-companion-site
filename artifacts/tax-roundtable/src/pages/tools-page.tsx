@@ -151,8 +151,8 @@ function VinDecoderTool() {
       </p>
 
       {error && (
-        <div className="prwora-result is-restricted" role="alert">
-          <div className="prwora-result-title">
+        <div className="check-result is-restricted" role="alert">
+          <div className="check-result-title">
             <AlertCircle size={18} aria-hidden="true" />
             <strong>{error}</strong>
           </div>
@@ -161,12 +161,12 @@ function VinDecoderTool() {
 
       {result && (
         <div
-          className={`prwora-result ${result.isUsAssembled ? "is-eligible" : "is-restricted"}`}
+          className={`check-result ${result.isUsAssembled ? "is-eligible" : "is-restricted"}`}
           role="status"
           aria-live="polite"
         >
-          <div className="prwora-verdict-bar">
-            <div className="prwora-result-title">
+          <div className="check-result-bar">
+            <div className="check-result-title">
               {result.isUsAssembled ? (
                 <CheckCircle2 size={20} aria-hidden="true" />
               ) : (
@@ -176,11 +176,11 @@ function VinDecoderTool() {
                 {result.modelYear || "Vehicle"} {result.make || ""} {result.model || ""}
               </strong>
             </div>
-            <span className={`prwora-pill ${result.isUsAssembled ? "is-ok" : "is-no"}`}>
+            <span className={`check-pill ${result.isUsAssembled ? "is-ok" : "is-no"}`}>
               {result.isUsAssembled ? "Assembled in the U.S." : result.plantCountry ? "Assembled elsewhere" : "Not reported"}
             </span>
           </div>
-          <p className="prwora-verdict-sub">
+          <p className="check-result-text">
             Plant location:{" "}
             <strong>
               {[result.plantCity, result.plantState, result.plantCountry]
@@ -251,12 +251,12 @@ function SubstantialPresenceTool({ taxYear }: { taxYear: number }) {
 
       <div role="status" aria-live="polite">
         {ready && (
-          <div className="prwora-result is-eligible">
-            <div className="prwora-result-title">
+          <div className="check-result is-eligible">
+            <div className="check-result-title">
               <CheckCircle2 size={20} aria-hidden="true" />
               <strong>{resident ? "Resident: Form 1040" : "Nonresident: Form 1040-NR"}</strong>
             </div>
-            <p className="prwora-verdict-sub">
+            <p className="check-result-text">
               {exempt === "yes"
                 ? "Exempt days do not count. The client also files Form 8843. Only a volunteer with the Foreign Student certification can prepare this return."
                 : counted.under31Days
@@ -352,7 +352,7 @@ function Schedule1AEstimator({ taxYear }: { taxYear: number }) {
         onChange={setPeopleAge65}
       />
 
-      <details className="prwora-disclosure">
+      <details className="check-disclosure">
         <summary>
           <Calculator size={14} aria-hidden="true" /> Work out the overtime premium from a pay stub
         </summary>
@@ -378,9 +378,9 @@ function Schedule1AEstimator({ taxYear }: { taxYear: number }) {
 
       <div role="status" aria-live="polite">
         {ready && (
-          <div className="prwora-result is-eligible">
-            <div className="prwora-verdict-bar">
-              <div className="prwora-result-title">
+          <div className="check-result is-eligible">
+            <div className="check-result-bar">
+              <div className="check-result-title">
                 <Calculator size={20} aria-hidden="true" />
                 <strong>Estimated deductions: {dollars(result.total)}</strong>
               </div>
@@ -409,7 +409,7 @@ function Schedule1AEstimator({ taxYear }: { taxYear: number }) {
                 </div>
               ))}
             </dl>
-            <p className="prwora-verdict-sub">
+            <p className="check-result-text">
               {filingStatus === "separate"
                 ? "A married client must file jointly to deduct tips or overtime, or to take the age 65 deduction."
                 : "Each person who had the tips or overtime, or who is 65 or older, needs a valid Social Security number."}
@@ -466,8 +466,8 @@ function ChildAccountTool() {
 
       <div role="status" aria-live="polite">
         {ready && (
-          <div className={`prwora-result ${canOpen ? "is-eligible" : "is-restricted"}`}>
-            <div className="prwora-result-title">
+          <div className={`check-result ${canOpen ? "is-eligible" : "is-restricted"}`}>
+            <div className="check-result-title">
               {canOpen ? <CheckCircle2 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
               <strong>
                 {getsDeposit
@@ -477,7 +477,7 @@ function ChildAccountTool() {
                     : "Not eligible for an account"}
               </strong>
             </div>
-            <p className="prwora-verdict-sub">
+            <p className="check-result-text">
               {getsDeposit
                 ? "File Form 4547 and complete Part III to ask for the deposit."
                 : canOpen
@@ -577,9 +577,9 @@ function FreeFilingTool({ data }: { data: SiteBootstrapData }) {
 
       <div role="status" aria-live="polite">
         {options.length > 0 && (
-          <div className="prwora-result is-eligible">
-            <div className="prwora-verdict-bar">
-              <div className="prwora-result-title">
+          <div className="check-result is-eligible">
+            <div className="check-result-bar">
+              <div className="check-result-title">
                 <Compass size={20} aria-hidden="true" />
                 <strong>{scope === "yes" ? "We cannot prepare this return" : "Free ways to file"}</strong>
               </div>
@@ -657,9 +657,9 @@ function RefundDeadlineTool({ activeTaxYear }: { activeTaxYear: number }) {
 
       <div role="status" aria-live="polite">
         {result && (
-          <div className={`prwora-result ${result.isOpen ? "is-eligible" : "is-restricted"}`}>
-            <div className="prwora-verdict-bar">
-              <div className="prwora-result-title">
+          <div className={`check-result ${result.isOpen ? "is-eligible" : "is-restricted"}`}>
+            <div className="check-result-bar">
+              <div className="check-result-title">
                 <Clock size={20} aria-hidden="true" />
                 <strong>
                   {result.isOpen
@@ -756,7 +756,7 @@ function ToolsPageContent({ data }: { data: SiteBootstrapData }) {
         </p>
 
         <div
-          className="prwora-seg tools-tabs"
+          className="tools-tab-list tools-tabs"
           role="tablist"
           aria-label="Volunteer calculators and checks"
           onKeyDown={handleTabKeyDown}
@@ -771,7 +771,7 @@ function ToolsPageContent({ data }: { data: SiteBootstrapData }) {
                 role="tab"
                 aria-selected={selected}
                 tabIndex={selected ? 0 : -1}
-                className={`prwora-seg-btn ${selected ? "is-active" : ""}`}
+                className={`tools-tab ${selected ? "is-active" : ""}`}
                 onClick={() => setActiveTab(id)}
               >
                 <Icon size={15} aria-hidden="true" /> {label}
