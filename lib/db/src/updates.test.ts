@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
@@ -21,6 +22,9 @@ const TRIM = "0016-trim-home-tasks-and-community-link.sql";
 const FIRST_LIST = DB_UPDATES.slice(0, DB_UPDATES.findIndex((u) => nameOf(u) === HANDOUTS[1]) + 1);
 const LATER = DB_UPDATES.slice(FIRST_LIST.length).map(nameOf);
 const POOL_SIZE = 4;
+// Up to ten seconds for the server to close the connections of one database.
+const CLOSE_WAIT_MS = 50;
+const CLOSE_TRIES = 200;
 // Error text naming the failed file and cause: matches "seeds/9002-bad.sql: division by zero", rejects "9002-bad.sql".
 const FAILED_SEED = /9002-bad\.sql.*division by zero/;
 // File name in an error: matches "9001-bad.sql failed", rejects "9001-bad-sql".
@@ -89,10 +93,23 @@ describe("applying database updates", { skip: !adminUrl && "DB_UPDATES_TEST_URL 
 
   after(async () => {
     await Promise.all(pools.map((pool) => pool.end()));
-    await inOrder(databases, (name) => admin.query(`DROP DATABASE ${name} WITH (FORCE)`));
+    // end() resolves before the server has closed each connection. Forcing the drop at that
+    // moment made this file fail by chance, so wait for the connections to go first.
+    await inOrder(databases, async (name) => {
+      await allConnectionsClosed(name);
+      await admin.query(`DROP DATABASE ${name}`);
+    });
     await Promise.all(folders.map((folder) => rm(folder, { recursive: true, force: true })));
     await admin.end();
   });
+
+  async function allConnectionsClosed(name: string, triesLeft = CLOSE_TRIES): Promise<void> {
+    const { rows } = await admin.query("SELECT count(*)::int AS open FROM pg_stat_activity WHERE datname = $1", [name]);
+    if (rows[0].open === 0) return;
+    assert.ok(triesLeft > 0, `${name} still has ${rows[0].open} open connections`);
+    await setTimeout(CLOSE_WAIT_MS);
+    await allConnectionsClosed(name, triesLeft - 1);
+  }
 
   async function freshDatabase(): Promise<pg.Pool> {
     const name = `updates_test_${process.pid}_${databases.length}`;
