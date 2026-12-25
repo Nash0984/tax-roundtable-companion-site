@@ -23,8 +23,9 @@ export function createToolsRouter(deps: ToolsRouterDeps = {}): IRouter {
   const router: IRouter = Router();
   const fetchFn = deps.fetchImpl ?? fetch;
 
-  router.get("/tools/vin-decode/:vin", async (req: Request, res: Response) => {
-    const vin = String(req.params["vin"] ?? "")
+  // POST, so that the VIN is never part of a web address that a server log keeps.
+  router.post("/tools/vin-decode", async (req: Request, res: Response) => {
+    const vin = String((req.body as { vin?: unknown } | undefined)?.vin ?? "")
       .trim()
       .toUpperCase();
 

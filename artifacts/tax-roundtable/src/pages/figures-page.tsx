@@ -195,7 +195,7 @@ function TaxNumbers({ data }: { data: SiteBootstrapData }) {
         itemCountLabel={countLabel}
         onConfirm={async () => {
           const sheetRows: string[][] = [
-            ["Topic", "Number", String(year), String(year - 1), "Change", "Source", "Notes"],
+            ["Topic", "Number", String(year), String(year - 1), "Source", "Notes"],
             ...rows.map((row) => {
               const shown = row.current ?? row.prior;
               return [
@@ -203,7 +203,6 @@ function TaxNumbers({ data }: { data: SiteBootstrapData }) {
                 row.label,
                 row.current?.valueText ?? "",
                 row.prior?.valueText ?? "",
-                row.change,
                 shown?.authorityCitation ?? "",
                 shown?.notes ?? "",
               ];

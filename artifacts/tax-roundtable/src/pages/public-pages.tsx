@@ -60,7 +60,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
 };
 
 export function SearchForm({
-  label = "Search volunteer references",
+  label = "Search the site",
   defaultValue = "",
   large = false,
 }: {
@@ -101,7 +101,7 @@ export function SearchForm({
             }}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? `${id}-error` : undefined}
-            placeholder="Form, topic or IRS publication"
+            placeholder="CP75, IND-507, mileage or a topic"
             maxLength={120}
           />
         </div>
@@ -143,14 +143,14 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
             </p>
             <h1>A practical reference for community tax sites</h1>
             <p className="lead">
-              Source-cited guidance for VITA/TCE volunteers. Does not prepare returns or schedule
-              site visits.
+              Tax answers for VITA and TCE volunteers, each with its IRS source. This site does not
+              prepare returns or make appointments.
             </p>
             <div className="home-learning-callout">
               <div className="home-learning-copy">
                 <p className="home-learning-title">New or returning volunteer?</p>
                 <p className="home-learning-desc">
-                  Role-based learning steps and official IRS training links.
+                  See the training and certification steps for your role.
                 </p>
                 <Link
                   data-testid="link-home-learn-certify"
@@ -195,14 +195,15 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
       <section className="wrap quick-reference-strip" aria-label="Quick tools and calendar">
         <div className="quick-ref-copy">
           <div>
-            <h2>Intake tools &amp; IRS dates</h2>
-            <p>Eligibility checks, calculators, and key filing dates. Never enter taxpayer details.</p>
+            <h2>Checks, handouts and dates</h2>
+            <p>For the front desk and quality review. Never enter a client’s name or Social Security number.</p>
           </div>
         </div>
         <div className="quick-ref-links">
           <Link className="btn btn-outline" href="/prwora/">Refundable credits check</Link>
-          <Link className="btn btn-outline" href="/tools/">Calculators &amp; checks</Link>
-          <Link className="btn btn-outline" href="/calendar/">Dates &amp; events <ChevronRight size={17} aria-hidden="true" /></Link>
+          <Link className="btn btn-outline" href="/tools/">Calculators and checks</Link>
+          <Link className="btn btn-outline" href="/handouts/">Handouts to print</Link>
+          <Link className="btn btn-outline" href="/calendar/">Dates and events</Link>
           {locatorHref && <External href={locatorHref}>{locatorLink?.title || "IRS VITA/TCE site locator"}</External>}
         </div>
       </section>
@@ -1095,11 +1096,11 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
             trail={[
               { label: "Home", href: "/" },
               { label: "Tax prep reference", href: "/guides/" },
-              { label: "Forms & checklists" },
+              { label: "Forms and checklists" },
             ]}
           />
           <p className="eyebrow">Tax prep reference</p>
-          <h1>Forms &amp; checklists</h1>
+          <h1>Forms and checklists</h1>
           <p className="lead">
             Official IRS forms, publications, and volunteer checklists linked to their primary
             sources. Pin the items you use most to keep them at the top. Need coordinator or grant
@@ -1252,9 +1253,9 @@ export function FilesPage() {
 const SITE_READINESS_ITEMS = [
   { id: "qsr-certs", label: "Confirm every volunteer's Form 13615 and certification level before their first shift" },
   { id: "qsr-intake", label: "Set up Form 13614-C intake packets and a separate quality-review step for every return" },
-  { id: "qsr-privacy", label: "Run the Site laptop privacy check (passwords, autofill, and local PDFs turned off)" },
-  { id: "qsr-ids", label: "Verify SIDN / EFIN / PTIN and TaxSlayer site settings before transmitting live returns" },
-  { id: "qsr-signage", label: "Post Form 14446 (virtual consent if used), Publication 4053, and taxpayer rights signage" },
+  { id: "qsr-privacy", label: "Do the laptop privacy check below" },
+  { id: "qsr-ids", label: "Check the site ID number (SIDN), EFIN and TaxSlayer settings before you e-file a real return" },
+  { id: "qsr-signage", label: "Put up Publication 4053 and the taxpayer rights sign. Have Form 14446 ready if you offer virtual or drop-off help" },
 ] as const;
 
 function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
@@ -1308,11 +1309,10 @@ function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
       <section className="section-intro">
         <div className="wrap">
           <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Site operations" }]} />
-          <p className="eyebrow">Coordinators, QSR &amp; program operations</p>
-          <h1>Site operations</h1>
+                    <h1>Site operations</h1>
           <p className="lead">
-            Interactive site-opening checklist, Quality Site Requirements (QSR), SPEC grants, and
-            coordinator guides.
+            For site coordinators: checklists to open a site, IRS quality requirements, grants and
+            guides.
           </p>
         </div>
       </section>
@@ -1320,7 +1320,7 @@ function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
         <section className="card stack" aria-labelledby="site-readiness-heading">
           <div className="head-row">
             <div>
-              <h2 id="site-readiness-heading">Site-opening readiness checklist</h2>
+              <h2 id="site-readiness-heading">Before you open the site</h2>
               <p className="small muted" style={{ margin: "4px 0 0" }}>
                 {readyCount} of {SITE_READINESS_ITEMS.length} checked · Saved in this browser only
               </p>

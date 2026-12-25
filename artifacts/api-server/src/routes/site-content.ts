@@ -1046,6 +1046,28 @@ router.get("/immigration-statuses", async (_req, res) => {
   }
 });
 
+router.get("/pages", async (_req, res) => {
+  try {
+    const result = await resolvePool().query(
+      `SELECT id, title, intro, sections, updated_on
+       FROM site_pages
+       WHERE is_active = true
+       ORDER BY sort_order ASC, id ASC`,
+    );
+    res.json({
+      pages: result.rows.map((row) => ({
+        id: String(row.id),
+        title: String(row.title),
+        intro: String(row.intro),
+        sections: row.sections,
+        updatedOn: toIsoDate(row.updated_on),
+      })),
+    });
+  } catch (err) {
+    handleDbError(res, err, "GET /api/pages");
+  }
+});
+
 router.get("/hot-topics", async (_req, res) => {
   try {
     const pool = resolvePool();

@@ -97,7 +97,11 @@ function VinDecoderTool() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/tools/vin-decode/${encodeURIComponent(cleaned)}`);
+      const res = await fetch("/api/tools/vin-decode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vin: cleaned }),
+      });
       const data = (await res.json()) as VinDecodeApiResponse;
       if (!res.ok) {
         setError(data.error ?? "Unable to decode VIN.");

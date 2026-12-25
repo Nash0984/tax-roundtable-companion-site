@@ -14,6 +14,7 @@ import type {
   Correction,
   CorrectionsSyncStatus,
   Guide,
+  GuideSection,
   GuideSuggestion,
   SharedFile,
   SiteLink,
@@ -332,6 +333,14 @@ export interface ImmigrationStatusRecord {
   authorityCitation: string;
   authorityUrl: string;
   verifiedOn: string;
+}
+
+export interface SitePageRecord {
+  id: string;
+  title: string;
+  intro: string;
+  sections: GuideSection[];
+  updatedOn: string;
 }
 
 export interface SyncStateRecord {
@@ -789,6 +798,13 @@ export function useImmigrationStatuses() {
   return useQuery<{ statuses: ImmigrationStatusRecord[] }, Error>({
     queryKey: ["immigration-statuses"],
     queryFn: () => fetchJson<{ statuses: ImmigrationStatusRecord[] }>("api/immigration-statuses"),
+  });
+}
+
+export function useSitePages() {
+  return useQuery<{ pages: SitePageRecord[] }, Error>({
+    queryKey: ["site-pages"],
+    queryFn: () => fetchJson<{ pages: SitePageRecord[] }>("api/pages"),
   });
 }
 

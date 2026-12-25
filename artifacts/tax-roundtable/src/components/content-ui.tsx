@@ -5,6 +5,7 @@ import { Link, useLocation } from "wouter";
 import { FloatingAssistant } from "@/components/assistant-chat";
 import { CommandPalette } from "@/components/command-palette";
 import { SourceInfoTooltip } from "@/components/source-info-tooltip";
+import type { GuideSection } from "@/site-content/site-content-types";
 import { updatePageMetadata } from "@/components/page-metadata";
 import {
   formatApiError,
@@ -155,11 +156,13 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
             <Link href="/figures/">Tax numbers</Link>
             <Link href="/letters-and-rejects/">IRS letters and rejects</Link>
             <Link href="/prwora/">Refundable credits check</Link>
-            <Link href="/tools/">Calculators &amp; checks</Link>
+            <Link href="/tools/">Calculators and checks</Link>
             <Link href="/handouts/">Handouts</Link>
-            <Link href="/files/">Forms &amp; checklists</Link>
-            <Link href="/errata/">Pub corrections</Link>
+            <Link href="/files/">Forms and checklists</Link>
+            <Link href="/errata/">Publication corrections</Link>
             <Link href="/calendar/submit/">Submit a training event</Link>
+            <Link href="/privacy/">Privacy</Link>
+            <Link href="/accessibility/">Accessibility</Link>
             <Link href="/admin/sign-in/">Moderator sign-in</Link>
           </nav>
           {groupsIoUrl && (
@@ -176,25 +179,35 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
   );
 }
 
+const PREP_REFERENCE_SECTIONS = [
+  { id: "guides", label: "Guides", href: "/guides/" },
+  { id: "figures", label: "Tax numbers", href: "/figures/" },
+  { id: "rejects", label: "IRS letters and rejects", href: "/letters-and-rejects/" },
+  { id: "prwora", label: "Credits check", href: "/prwora/" },
+  { id: "tools", label: "Calculators", href: "/tools/" },
+  { id: "handouts", label: "Handouts", href: "/handouts/" },
+  { id: "files", label: "Forms", href: "/files/" },
+  { id: "errata", label: "Corrections", href: "/errata/" },
+] as const;
+
 export function PrepReferenceSubnav({
   active,
 }: {
-  active: "guides" | "figures" | "rejects" | "prwora" | "tools" | "handouts" | "files" | "errata";
+  active: (typeof PREP_REFERENCE_SECTIONS)[number]["id"];
 }) {
-  const items = [
-    { id: "guides" as const, label: "Prep guides", href: "/guides/" },
-    { id: "figures" as const, label: "Tax numbers", href: "/figures/" },
-    { id: "rejects" as const, label: "IRS letters and rejects", href: "/letters-and-rejects/" },
-    { id: "prwora" as const, label: "Refundable credits check", href: "/prwora/" },
-    { id: "tools" as const, label: "Calculators & checks", href: "/tools/" },
-    { id: "handouts" as const, label: "Handouts", href: "/handouts/" },
-    { id: "files" as const, label: "Forms & checklists", href: "/files/" },
-    { id: "errata" as const, label: "Pub corrections", href: "/errata/" },
-  ];
+  const [open, setOpen] = useState(false);
+  const current = PREP_REFERENCE_SECTIONS.find((item) => item.id === active);
   return (
-    <nav className="subnav-tabs" aria-label="Tax prep reference sections">
+    <nav className={`subnav-tabs${open ? " is-open" : ""}`} aria-label="Tax prep reference sections">
+      {/* Phones only: one button in place of eight. */}
+      <button type="button" className="subnav-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>
+          In this section: <strong>{current?.label}</strong>
+        </span>
+        <ChevronDown size={18} aria-hidden="true" />
+      </button>
       <ul>
-        {items.map((item) => (
+        {PREP_REFERENCE_SECTIONS.map((item) => (
           <li key={item.id}>
             <Link
               href={item.href}
@@ -394,6 +407,12 @@ export function InlineText({ text }: { text: string }) {
                 {token.label}
               </a>
             );
+          if (target.startsWith("mailto:"))
+            return (
+              <a key={`${index}-${target}`} href={target}>
+                {token.label}
+              </a>
+            );
           if (target.startsWith("/") && !target.startsWith("//"))
             return (
               <Link key={`${index}-${target}`} href={target}>
@@ -467,12 +486,70 @@ export function GuideCard({ guide }: { guide: LiveGuide }) {
   );
 }
 
-export function GuideContent({ guide }: { guide: LiveGuide }) {
-  type Block =
-    | { kind: "paragraph"; text: string }
-    | { kind: "steps"; items: string[] }
-    | { kind: "table"; caption: string; columns: string[]; rows: string[][] };
+/** Headings, paragraphs, lists and tables, for guides and for pages about the site. */
+export function ContentSections({ sections }: { sections: GuideSection[] }) {
+  return (
+    <>
+      {sections.map((section, index) => (
+        <section key={section.heading} aria-labelledby={`guide-section-${index}`}>
+          <h2 id={`guide-section-${index}`}>{section.heading}</h2>
+          {section.blocks.map((block, i) =>
+            block.kind === "paragraph" ? (
+              <p key={`${section.heading}-p-${i}`}>
+                <InlineText text={block.text} />
+              </p>
+            ) : block.kind === "steps" ? (
+              <ol className="steps" key={`${section.heading}-s-${i}`}>
+                {block.items.map((item, itemIdx) => (
+                  <li key={`${section.heading}-s-${i}-${itemIdx}`}>
+                    <InlineText text={item} />
+                  </li>
+                ))}
+              </ol>
+            ) : block.kind === "bullets" ? (
+              <ul className="content-bullets" key={`${section.heading}-b-${i}`}>
+                {block.items.map((item) => (
+                  <li key={item}>
+                    <InlineText text={item} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <table className="limits stack" key={`${section.heading}-t-${i}`}>
+                <caption className="sr-only">{block.caption}</caption>
+                <thead>
+                  <tr>
+                    {block.columns.map((column) => (
+                      <th scope="col" key={column}>
+                        {column}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, rowIndex) => (
+                    <tr key={`${section.heading}-t-${i}-r-${rowIndex}`}>
+                      {row.map((cell, cellIndex) => (
+                        <td
+                          key={`${rowIndex}-${cellIndex}`}
+                          data-label={cellIndex > 0 ? block.columns[cellIndex] : undefined}
+                        >
+                          <InlineText text={cell} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ),
+          )}
+        </section>
+      ))}
+    </>
+  );
+}
 
+export function GuideContent({ guide }: { guide: LiveGuide }) {
   return (
     <>
       <div className="summary">
@@ -525,50 +602,7 @@ export function GuideContent({ guide }: { guide: LiveGuide }) {
           </>
         ) : null}
       </div>
-      {guide.sections.map((section, index) => (
-        <section key={section.heading} aria-labelledby={`guide-section-${index}`}>
-          <h2 id={`guide-section-${index}`}>{section.heading}</h2>
-          {(section.blocks as Block[]).map((block, i) =>
-            block.kind === "paragraph" ? (
-              <p key={`${section.heading}-p-${i}`}>
-                <InlineText text={block.text} />
-              </p>
-            ) : block.kind === "steps" ? (
-              <ol className="steps" key={`${section.heading}-s-${i}`}>
-                {block.items.map((item, itemIdx) => (
-                  <li key={`${section.heading}-s-${i}-${itemIdx}`}>
-                    <InlineText text={item} />
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <table className="limits" key={`${section.heading}-t-${i}`}>
-                <caption className="sr-only">{block.caption}</caption>
-                <thead>
-                  <tr>
-                    {block.columns.map((column) => (
-                      <th scope="col" key={column}>
-                        {column}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {block.rows.map((row, rowIndex) => (
-                    <tr key={`${section.heading}-t-${i}-r-${rowIndex}`}>
-                      {row.map((cell, cellIndex) => (
-                        <td key={`${rowIndex}-${cellIndex}`}>
-                          <InlineText text={cell} />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ),
-          )}
-        </section>
-      ))}
+      <ContentSections sections={guide.sections} />
       <h2>Primary sources</h2>
       <ul className="sources">
         {guide.sources.map((source) => (

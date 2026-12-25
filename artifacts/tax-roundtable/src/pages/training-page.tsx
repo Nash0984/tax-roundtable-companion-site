@@ -395,7 +395,7 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData & SiteTrainingD
               <div className="training-section-heading">
                 <div>
                   <p className="eyebrow">Your selected duties</p>
-                  <h2 id="paths-heading">Role learning paths</h2>
+                  <h2 id="paths-heading">Steps for your roles</h2>
                 </div>
               </div>
               {selectedRoles.length ? (
@@ -422,7 +422,7 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData & SiteTrainingD
               <div className="training-section-heading">
                 <div>
                   <p className="eyebrow">Primary links</p>
-                  <h2 id="sources-heading">IRS, partner &amp; software references</h2>
+                  <h2 id="sources-heading">IRS, partner and software links</h2>
                 </div>
               </div>
               <CollapsibleNotice
