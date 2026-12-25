@@ -47,6 +47,12 @@ const pages: Record<string, PageMetadata> = {
       "Official IRS forms, publications, and volunteer checklists linked to their primary sources.",
     noIndex: false,
   },
+  "/handouts": {
+    title: "Printable handouts | Tax prep reference",
+    description:
+      "One-page handouts for VITA and TCE clients: owing tax, checking a W-2, benefits and refunds, and a contact letter.",
+    noIndex: false,
+  },
   "/figures": {
     title: "Tax numbers | Tax prep reference",
     description:
@@ -156,6 +162,11 @@ export function resolvePageMetadata(
         : "Practical VITA/TCE volunteer guidance with current IRS sources and scope notes.",
       noIndex: false,
     };
+  }
+
+  const handoutMatch = pathname.match(/^\/handouts\/([^/]+)$/);
+  if (handoutMatch) {
+    return { ...pages["/handouts"], title: `Handout: ${handoutMatch[1].replaceAll("-", " ")}` };
   }
 
   const page = pages[pathname];

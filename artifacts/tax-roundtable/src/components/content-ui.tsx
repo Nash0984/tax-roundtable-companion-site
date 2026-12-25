@@ -156,6 +156,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
             <Link href="/reject-codes/">E-file rejects</Link>
             <Link href="/prwora/">Refundable credits check</Link>
             <Link href="/tools/">Calculators &amp; checks</Link>
+            <Link href="/handouts/">Handouts</Link>
             <Link href="/files/">Forms &amp; checklists</Link>
             <Link href="/errata/">Pub corrections</Link>
             <Link href="/calendar/submit/">Submit a training event</Link>
@@ -178,7 +179,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
 export function PrepReferenceSubnav({
   active,
 }: {
-  active: "guides" | "figures" | "rejects" | "prwora" | "tools" | "files" | "errata";
+  active: "guides" | "figures" | "rejects" | "prwora" | "tools" | "handouts" | "files" | "errata";
 }) {
   const items = [
     { id: "guides" as const, label: "Prep guides", href: "/guides/" },
@@ -186,6 +187,7 @@ export function PrepReferenceSubnav({
     { id: "rejects" as const, label: "E-file rejects", href: "/reject-codes/" },
     { id: "prwora" as const, label: "Refundable credits check", href: "/prwora/" },
     { id: "tools" as const, label: "Calculators & checks", href: "/tools/" },
+    { id: "handouts" as const, label: "Handouts", href: "/handouts/" },
     { id: "files" as const, label: "Forms & checklists", href: "/files/" },
     { id: "errata" as const, label: "Pub corrections", href: "/errata/" },
   ];
