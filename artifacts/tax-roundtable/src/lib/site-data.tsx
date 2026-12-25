@@ -9,6 +9,7 @@ import {
   type ApiErrorContext,
   type UserFacingApiError,
 } from "@/lib/api-errors";
+import { getAuthIdToken } from "@/lib/auth";
 import type {
   Correction,
   CorrectionsSyncStatus,
@@ -312,12 +313,14 @@ export function apiUrl(path: string): string {
 }
 
 async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const idToken = await getAuthIdToken();
   const res = await fetch(apiUrl(path), {
     credentials: "include",
     ...init,
     headers: {
       Accept: "application/json",
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
       ...init?.headers,
     },
   });

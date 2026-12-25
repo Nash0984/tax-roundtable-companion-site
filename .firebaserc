@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "tax-roundtable-prod",
+    "production": "tax-roundtable-prod"
+  }
+}

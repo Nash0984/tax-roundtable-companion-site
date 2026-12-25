@@ -42,7 +42,7 @@ describe("page metadata", () => {
     assert.equal(resolvePageMetadata("/calendar", [], "").noIndex, false);
     assert.equal(
       formatPageTitle(resolvePageMetadata("/calendar", [], "").title, "Roundtable"),
-      "IRS dates and partner events | Roundtable",
+      "IRS dates and training events | Roundtable",
     );
   });
 

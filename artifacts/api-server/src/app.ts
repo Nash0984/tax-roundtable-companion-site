@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import express, { type Express } from "express";
+import compression from "compression";
+import helmet from "helmet";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import { getNeonPool } from "@workspace/db/neon";
@@ -13,6 +15,7 @@ import router from "./routes";
 import healthRouter from "./routes/health";
 import { logger } from "./lib/logger";
 import { apiNotFoundHandler, errorHandler } from "./middlewares/error-handler";
+import { readCachedSiteTitle, writeCachedSiteTitle } from "./lib/site-title-cache";
 import { plainText, stripTrailingSlashes } from "./lib/text-utils";
 
 function escapeHtml(value: string): string {
@@ -88,14 +91,131 @@ async function guideMetadata(slug: string, isPrintPage: boolean): Promise<{ titl
 }
 
 async function currentSiteTitle(): Promise<string> {
+  const cached = readCachedSiteTitle();
+  if (cached !== null) return cached;
   const result = await getNeonPool().query(
     "SELECT value_text FROM site_settings WHERE setting_key = $1 LIMIT 1",
     ["site_title"],
   );
-  return String(result.rows[0]?.value_text ?? "");
+  const title = String(result.rows[0]?.value_text ?? "");
+  writeCachedSiteTitle(title);
+  return title;
+}
+
+function toBareHost(value: string): string {
+  let host = value.trim().toLowerCase();
+  for (const scheme of ["https://", "http://"]) {
+    if (host.startsWith(scheme)) {
+      host = host.slice(scheme.length);
+      break;
+    }
+  }
+  const slash = host.indexOf("/");
+  return slash === -1 ? host : host.slice(0, slash);
+}
+
+export function isAllowedCorsOrigin(origin: string | undefined): boolean {
+  if (!origin) return true;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+
+  const normalized = parsed.origin.toLowerCase();
+  const allowed = new Set<string>(["https://taxroundtable.up.railway.app"]);
+
+  const explicit = process.env["CORS_ALLOWED_ORIGINS"] ?? "";
+  for (const item of explicit.split(",")) {
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    try {
+      allowed.add(new URL(trimmed).origin.toLowerCase());
+    } catch {
+      // Ignore malformed entries
+    }
+  }
+
+  const hostCandidates = [
+    process.env["RAILWAY_PUBLIC_DOMAIN"] ?? "",
+    process.env["REPLIT_DEV_DOMAIN"] ?? "",
+    ...(process.env["REPLIT_DOMAINS"] ?? "").split(","),
+  ];
+  for (const candidate of hostCandidates) {
+    const host = toBareHost(candidate);
+    if (host) {
+      allowed.add(`https://${host}`);
+    }
+  }
+
+  if (allowed.has(normalized)) return true;
+
+  if (process.env["NODE_ENV"] !== "production") {
+    const hostname = parsed.hostname.toLowerCase();
+    if (hostname === "localhost" || hostname === "127.0.0.1") {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 const app: Express = express();
+
+app.set("trust proxy", 1);
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: [
+          "'self'",
+          "https://accounts.google.com/gsi/client",
+          "https://apis.google.com",
+        ],
+        styleSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          "https://fonts.googleapis.com",
+          "https://accounts.google.com/gsi/style",
+        ],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        imgSrc: ["'self'", "data:", "https:"],
+        connectSrc: [
+          "'self'",
+          "https://accounts.google.com/gsi/",
+          "https://*.googleapis.com",
+          "https://identitytoolkit.googleapis.com",
+          "https://securetoken.googleapis.com",
+          "https://www.googleapis.com",
+        ],
+        frameSrc: [
+          "'self'",
+          "https://accounts.google.com/gsi/",
+          "https://*.firebaseapp.com",
+        ],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'self'"],
+      },
+    },
+  }),
+);
+
+app.use(
+  compression({
+    filter(req, res) {
+      if (req.headers.accept?.includes("text/event-stream")) {
+        return false;
+      }
+      return compression.filter(req, res);
+    },
+  }),
+);
 
 app.disable("x-powered-by");
 
@@ -136,9 +256,49 @@ app.use(
   }),
 );
 
+app.get("/api/auth/config", (_req, res) => {
+  const apiKey = process.env["FIREBASE_WEB_API_KEY"]?.trim();
+  const projectId =
+    process.env["FIREBASE_PROJECT_ID"]?.trim() ||
+    process.env["GOOGLE_CLOUD_PROJECT"]?.trim();
+  const authDomain =
+    process.env["FIREBASE_AUTH_DOMAIN"]?.trim() ||
+    (projectId ? `${projectId}.firebaseapp.com` : "");
+  const appId = process.env["FIREBASE_APP_ID"]?.trim() || "";
+  const storageBucket =
+    process.env["FIREBASE_STORAGE_BUCKET"]?.trim() ||
+    (projectId ? `${projectId}.firebasestorage.app` : "");
+  const messagingSenderId = process.env["FIREBASE_MESSAGING_SENDER_ID"]?.trim() || "";
+
+  if (!apiKey || !projectId || !appId) {
+    res.status(503).json({
+      error: "Firebase authentication is not configured on this server.",
+      code: "AUTH_NOT_CONFIGURED",
+    });
+    return;
+  }
+
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.json({
+    apiKey,
+    authDomain,
+    projectId,
+    storageBucket,
+    messagingSenderId,
+    appId,
+  });
+});
+
 app.use(NEON_AUTH_PROXY_PATH, neonAuthProxyMiddleware());
 
-app.use(cors({ credentials: true, origin: true }));
+app.use(
+  cors({
+    credentials: true,
+    origin(origin, callback) {
+      callback(null, isAllowedCorsOrigin(origin));
+    },
+  }),
+);
 app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: true, limit: "64kb" }));
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Copy, Flag, Printer, Search, Sparkles } from "lucide-react";
+import { Check, Copy, Flag, Printer, Search, Sparkles, Table2 } from "lucide-react";
 import { Link, useSearch } from "wouter";
 import {
   Badge,
@@ -11,6 +11,10 @@ import {
   SiteShell,
 } from "@/components/content-ui";
 import { SourceInfoTooltip } from "@/components/source-info-tooltip";
+import {
+  exportFiguresToGoogleSheet,
+  WorkspaceConfirmDialog,
+} from "@/components/workspace-export";
 import { useAssistantChat } from "@/lib/assistant-context";
 import {
   buildReportCorrectionHref,
@@ -52,6 +56,7 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
   const initialQuery = new URLSearchParams(searchStr).get("q") ?? "";
   const [filter, setFilter] = useState(initialQuery);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const { openWithQuestion } = useAssistantChat();
 
   const years = useMemo(() => {
@@ -61,6 +66,12 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
 
   const currentYear = years[0] ?? data.activeTaxYear;
   const priorYear = years[1] ?? currentYear - 1;
+
+  const priorComparisonCount = useMemo(
+    () => data.parameters.filter((p) => p.taxYear === priorYear).length,
+    [data.parameters, priorYear],
+  );
+  const hasBroadPriorComparison = priorComparisonCount > 1;
 
   const rows = useMemo<ParameterComparisonRow[]>(() => {
     const grouped = new Map<string, ParameterComparisonRow>();
@@ -115,28 +126,44 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
           <Breadcrumbs
             trail={[
               { label: "Home", href: "/" },
-              { label: "Tax Prep Reference", href: "/guides/" },
-              { label: `${currentYear} Figures` },
+              { label: "Tax prep reference", href: "/guides/" },
+              { label: `${currentYear} Tax numbers` },
             ]}
           />
           <PrepReferenceSubnav active="figures" />
           <div className="figures-header-row">
             <div>
-              <h1>{currentYear} &amp; {priorYear} Tax Figures Desk Sheet</h1>
+              <h1>
+                {hasBroadPriorComparison
+                  ? `${currentYear} and ${priorYear} tax numbers`
+                  : `${currentYear} tax numbers`}
+              </h1>
               <p className="lead">
-                Verified IRS thresholds and deductions for free community tax preparation
-                volunteers, with side-by-side year-over-year changes and primary legal citations.
+                {hasBroadPriorComparison
+                  ? "Compare IRS thresholds, deductions, and credit limits across tax years. Each number links to its IRS source."
+                  : `Published IRS thresholds, deductions, and credit limits for ${currentYear} (with ${priorYear} shown where available). Each number links to its IRS source.`}
               </p>
               <SourceInfoTooltip variant="compact" />
             </div>
-            <button
-              type="button"
-              className="btn-outline figures-print-btn"
-              onClick={() => window.print()}
-            >
-              <Printer size={16} aria-hidden="true" />
-              <span>Print desk sheet</span>
-            </button>
+            <div className="figures-header-actions">
+              <button
+                type="button"
+                className="btn-outline figures-print-btn"
+                onClick={() => window.print()}
+              >
+                <Printer size={16} aria-hidden="true" />
+                <span>Print desk sheet</span>
+              </button>
+              <button
+                type="button"
+                className="btn-outline figures-print-btn"
+                disabled={rows.length === 0}
+                onClick={() => setExportOpen(true)}
+              >
+                <Table2 size={16} aria-hidden="true" />
+                <span>Export to Google Sheets</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -149,19 +176,23 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
               type="search"
               className="input"
               data-testid="input-figures-filter"
-              placeholder="Filter figures, forms, or Rev. Proc. citations…"
+              placeholder="Figure, form or IRS source"
               aria-label="Filter tax figures"
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
             />
           </div>
           <p className="figures-count" role="status">
-            Showing {rows.length} verified {rows.length === 1 ? "figure" : "figures"}
+            {rows.length} {rows.length === 1 ? "figure" : "figures"} shown
           </p>
         </div>
 
         {rows.length === 0 ? (
-          <p className="hint">No tax figures matched "{filter}".</p>
+          <div className="empty-panel" role="status">
+            <h2>No figures match “{filter}”</h2>
+            <p>Try a broader keyword (like a form number or credit name), or clear your search to view all figures.</p>
+            <button type="button" className="btn btn-outline" onClick={() => setFilter("")}>Clear search</button>
+          </div>
         ) : (
           <div className="figures-table-wrap">
             <table className="figures-table">
@@ -255,11 +286,11 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
                             className="figures-action-btn is-ai"
                             onClick={() =>
                               openWithQuestion(
-                                `Explain the ${currentYear} ${row.label} rule and any VITA/TCE scope limits or Pub 4012 notes.`,
+                                `Explain the ${currentYear} ${row.label} rule and any VITA/TCE scope limits or Publication 4012 notes.`,
                                 true,
                               )
                             }
-                            title="Ask Tax Law Assistant about this figure"
+                            title="Ask the Tax law assistant about this figure"
                           >
                             <Sparkles size={14} aria-hidden="true" />
                             <span>Ask</span>
@@ -274,6 +305,39 @@ function FiguresPageContent({ data }: { data: SiteBootstrapData }) {
           </div>
         )}
       </div>
+      <WorkspaceConfirmDialog
+        open={exportOpen}
+        title="Export tax figures to Google Sheets"
+        actionLabel="Create a new Google Sheet in your Drive with the filtered tax-year figures"
+        targetName={`Free Tax Prep Roundtable — ${currentYear} Tax Figures`}
+        itemCountLabel={`${rows.length} figure${rows.length === 1 ? "" : "s"}`}
+        onConfirm={async () => {
+          const sheetRows: string[][] = [
+            ["Figure", "Tax Year", "Value", "Prior Year Value", "Authority Citation", "Notes"],
+            ...rows.map((row) => {
+              const primary = row.current ?? row.prior;
+              return [
+                row.label,
+                String(primary?.taxYear ?? currentYear),
+                row.current?.valueText ?? "",
+                row.prior?.valueText ?? "",
+                primary?.authorityCitation ?? "",
+                primary?.notes ?? "",
+              ];
+            }),
+          ];
+          const res = await exportFiguresToGoogleSheet(
+            `Free Tax Prep Roundtable — ${currentYear} Tax Figures`,
+            sheetRows,
+          );
+          return {
+            url: res.spreadsheetUrl,
+            linkLabel: "Open in Google Sheets",
+            message: `Exported ${rows.length} tax figure${rows.length === 1 ? "" : "s"} to Google Sheets.`,
+          };
+        }}
+        onClose={() => setExportOpen(false)}
+      />
     </SiteShell>
   );
 }

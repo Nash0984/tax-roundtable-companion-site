@@ -66,6 +66,9 @@ catalog:
 
 autoInstallPeers: false
 
+# Needed for Aikido backports, which are installed from tarball URLs that pnpm 11 refuses for transitive dependencies.
+blockExoticSubdeps: false
+
 onlyBuiltDependencies:
   - '@swc/core'
   - esbuild
@@ -81,6 +84,8 @@ overrides:
   "qs@^6": "^6.16.1"
   "zod@^4": "^4.6.6"
   "brace-expansion@^5": "^5.0.12"
+  "@grpc/grpc-js@^1": "^1.13.6"
+  "domutils@<4.1.0": "^4.1.0"
   # replit uses linux-x64 only, we can exclude all other platforms
   "esbuild>@esbuild/darwin-arm64": "-"
   "esbuild>@esbuild/darwin-x64": "-"
@@ -163,6 +168,11 @@ overrides:
   "@expo/ngrok-bin>@expo/ngrok-bin-win32-x64": "-"
   esbuild: "0.28.2"
   # orval pins js-yaml to an exact version older than the CVE fix (>=4.3.2)
-  js-yaml: '4.3.2'
+  "js-yaml@<4.3.3": "^4.3.3"
   # @tailwindcss/typography pins postcss-selector-parser to 6.0.10, older than GHSA-rj75-hqrm-r3gf fix (>=6.1.5)
   "postcss-selector-parser@<6.1.5": "^6.1.5"
+  "minimatch@<10.2.6": "^10.2.6"
+  # Patch GHSA-rwwr-mcmf-whxp (high) in Expo's simple-plist -> plist chain
+  "plist@<5.0.1": "^5.0.1"
+  # Patch moderate selector parsing advisories in react-native-svg -> css-select -> css-what
+  "css-what@<8.1.0": "^8.1.0"

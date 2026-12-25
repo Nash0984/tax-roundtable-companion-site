@@ -19,6 +19,7 @@ import {
   buildGroundedPrompt,
   verifyGroundedAnswer,
 } from "../lib/assistant-verification";
+import { assistantRateLimit } from "../middlewares/rate-limit";
 
 const router: IRouter = Router();
 
@@ -71,7 +72,7 @@ router.get("/assistant/status", async (req, res): Promise<void> => {
   }
 });
 
-router.post("/assistant/ask", async (req, res): Promise<void> => {
+router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void> => {
   const parsed = AskAssistantBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -226,7 +227,7 @@ const StreamAssistantBody = z.object({
   history: z.array(StreamHistoryTurn).max(3).optional(),
 });
 
-router.post("/assistant/ask/stream", async (req, res): Promise<void> => {
+router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promise<void> => {
   const parsed = StreamAssistantBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({

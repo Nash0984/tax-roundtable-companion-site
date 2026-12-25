@@ -18,7 +18,7 @@ ON CONFLICT (tax_year) DO UPDATE SET
 INSERT INTO topic_areas (id, name, description, section, sort_order, is_active)
 VALUES
   ('tax-law-and-forms', 'Rules, credits and forms', 'Filing status, dependents, credits and the forms that report them.', 'tax_prep_reference', 1, true),
-  ('training-cert-and-errata', 'Training and certification', 'Link & Learn, certification tests and errors in IRS training pubs.', 'tax_prep_reference', 2, true),
+  ('training-cert-and-errata', 'Training and certification', 'Link & Learn, certification tests and errors in IRS training publications.', 'tax_prep_reference', 2, true),
   ('software-and-efile', 'Software and e-file rejects', 'TaxSlayer screens, e-file acknowledgments and reject codes.', 'tax_prep_reference', 3, true),
   ('notices-transcripts-and-litc', 'IRS letters, transcripts and LITC referrals', 'IRS letters, account transcripts and referrals to a Low Income Taxpayer Clinic.', 'tax_prep_reference', 4, true),
   ('itin-caa-and-immigrant-support', 'ITINs and immigrant clients', 'Form W-7 for an ITIN, CAA work and credits by immigration status.', 'tax_prep_reference', 5, true),
@@ -279,7 +279,7 @@ VALUES
   ),
   (
     'missing-w-2-or-1099-g',
-    'Missing W-2 or 1099-G: what volunteers can do',
+    'Missing Form W-2 or 1099-R: using Form 4852',
     'tax-law-and-forms',
     2026,
     'draft',
@@ -393,7 +393,7 @@ VALUES
   ('task-scope', 'home_task', 'Check if we can prepare this return', '/guides/?topic=virtual-diy-and-scope&year=all', 'Check', 1, true),
   ('task-current-numbers', 'home_task', 'Look up a {{active_tax_year}} number', '/guides/?topic=tax-law-and-forms', 'Search', 2, true),
   ('task-efile-reject', 'home_task', 'Fix an e-file reject', '/guides/?topic=software-and-efile&year=all', 'FileText', 3, true),
-  ('task-pub-errata', 'home_task', 'Check if a Pub page is wrong', '/errata/', 'BookOpen', 4, true),
+  ('task-pub-errata', 'home_task', 'Check for publication page errors', '/errata/', 'BookOpen', 4, true),
   ('task-irs-letters', 'home_task', 'Handle an IRS letter or transcript', '/guides/?topic=notices-transcripts-and-litc&year=all', 'FileText', 5, true),
   ('task-itin', 'home_task', 'Help a client get an ITIN', '/guides/?topic=itin-caa-and-immigrant-support&year=all', 'ShieldCheck', 6, true),
   ('task-cert-exam', 'home_task', 'Study for the cert exam', '/guides/?starter=Cert+exam+and+guide+updates&year=all', 'BookOpen', 7, true),

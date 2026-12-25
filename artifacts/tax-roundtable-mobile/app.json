@@ -7,24 +7,43 @@
     "icon": "./assets/images/icon.png",
     "scheme": "tax-roundtable-mobile",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "backgroundColor": "#f4f6f9"
-    },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.taxroundtable.mobile"
     },
-    "android": {},
+    "android": {
+      "package": "com.taxroundtable.mobile"
+    },
     "web": {
       "favicon": "./assets/images/icon.png",
       "output": "static"
     },
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#f4f6f9",
+          "image": "./assets/images/icon.png",
+          "imageWidth": 200
+        }
+      ]
+    ],
     "extra": {
-      "productionApiUrl": "https://tax-roundtable.cloud.run"
+      "productionApiUrl": "https://tax-roundtable.cloud.run",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "432d9237-9714-4fd7-a91b-edf65a20f5e1"
+      }
     },
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "owner": "aps-llc"
   }
 }

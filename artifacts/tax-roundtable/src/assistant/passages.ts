@@ -65,7 +65,7 @@ const guidePassages = (guide: Guide): Passage[] => {
 const correctionPassage = (correction: Correction): Passage => ({
   id: `correction:${correction.id}`,
   kind: "correction",
-  path: ["Pub corrections", `${correction.publication} ${correction.page}`.trim()],
+  path: ["Publication corrections", `${correction.publication} ${correction.page}`.trim()],
   text: [`${correction.publication} ${correction.page}: ${plainText(correction.whatIsWrong)}`, correction.whatToDoInstead && `Do this instead: ${plainText(correction.whatToDoInstead)}`]
     .filter(Boolean)
     .join(" "),

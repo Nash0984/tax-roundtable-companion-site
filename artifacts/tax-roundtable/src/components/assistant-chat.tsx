@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUp,
+  Check,
   ChevronDown,
+  Copy,
   Maximize2,
   RotateCcw,
   ShieldCheck,
@@ -24,7 +26,7 @@ const EVIDENCE_KIND_LABEL: Record<AssistantEvidenceItemData["kind"], string> = {
   tax_parameter: "Tax parameter",
   shared_rule: "Shared rule",
   guide: "Volunteer guide",
-  correction: "Verified Pub correction",
+  correction: "Verified publication correction",
   irs_publication: "IRS publication",
 };
 
@@ -77,7 +79,7 @@ function TurnSources({
         onClick={onToggle}
       >
         <span>
-          {evidence.length} {evidence.length === 1 ? "IRS source" : "IRS sources"}
+          {evidence.length} {evidence.length === 1 ? "cited reference" : "cited references"}
         </span>
         <ChevronDown
           size={15}
@@ -163,8 +165,20 @@ export function AssistantChat({
 
   const [openSourcesByTurn, setOpenSourcesByTurn] = useState<Record<string, boolean>>({});
   const [highlightedSource, setHighlightedSource] = useState<{ turnId: string; index: number } | null>(null);
+  const [copiedTurnId, setCopiedTurnId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  function copyTurnAnswer(turnId: string, answer: string, evidence: AssistantEvidenceItemData[]) {
+    const cleanText = answer.trim();
+    const sources = evidence
+      .map((item, idx) => `[S${idx + 1}] ${item.title}${item.primarySources[0] ? ` (${item.primarySources[0].url})` : ""}`)
+      .join("\n");
+    const payload = sources ? `${cleanText}\n\nSources:\n${sources}` : cleanText;
+    void navigator.clipboard?.writeText(payload);
+    setCopiedTurnId(turnId);
+    window.setTimeout(() => setCopiedTurnId((prev) => (prev === turnId ? null : prev)), 2000);
+  }
 
   const availableYears = useMemo(() => {
     const years = data.taxSeasons.map((s) => s.taxYear).sort((a, b) => b - a);
@@ -214,8 +228,8 @@ export function AssistantChat({
           <div className="chat-empty">
             <p className="chat-empty-lead">
               {variant === "drawer"
-                ? "Ask about IRS rules, tax-year figures, or VITA/TCE procedures. Follow-ups stay in context and every answer streams with verified IRS citations."
-                : "Ask about VITA/TCE volunteer rules, Form 1040 instructions, or Pub 17 guidance. Follow-ups carry over from the floating drawer and every answer is verified against IRS citations."}
+                ? "Ask about IRS rules, tax-year figures, or VITA/TCE procedures. Follow-ups stay in context, with cited sources on every answer."
+                : "Ask about VITA/TCE procedures, forms, or IRS guidance. Your conversation carries over from the floating drawer, with cited sources on every answer."}
             </p>
             <div className="chat-starters">
               {visibleStarters.map((starter, index) => (
@@ -242,6 +256,12 @@ export function AssistantChat({
                     ? turn.response?.answer ?? ""
                     : ""
                   : turn.streamedText;
+              const paragraphs = displayAnswer
+                ? displayAnswer
+                    .split(/\n+/)
+                    .map((line) => line.trim())
+                    .filter(Boolean)
+                : [];
 
               return (
                 <li className="chat-turn" key={turn.id}>
@@ -252,17 +272,17 @@ export function AssistantChat({
                       <div className="chat-stage" role="status">
                         <span className="chat-pulse" aria-hidden="true" />
                         {turn.stage === "retrieving"
-                          ? "Searching IRS publications & tax rules…"
-                          : "Writing cited answer…"}
+                          ? "Finding relevant reference passages…"
+                          : "Preparing an answer with citations…"}
                       </div>
                     )}
 
-                    {displayAnswer && (
+                    {paragraphs.length > 0 && (
                       <div
                         className="chat-answer-body"
                         data-testid={`result-assistant-answer-${turnIndex + 1}`}
                       >
-                        {displayAnswer.split(/\n{2,}/).map((paragraph, pIdx) => (
+                        {paragraphs.map((paragraph, pIdx) => (
                           <p key={pIdx}>
                             {renderParagraphWithCitations(
                               paragraph,
@@ -271,7 +291,7 @@ export function AssistantChat({
                               (srcIdx) => selectCitation(turn.id, srcIdx),
                             )}
                             {turn.stage === "generating" &&
-                              pIdx === displayAnswer.split(/\n{2,}/).length - 1 && (
+                              pIdx === paragraphs.length - 1 && (
                                 <span className="chat-cursor" aria-hidden="true" />
                               )}
                           </p>
@@ -280,19 +300,38 @@ export function AssistantChat({
                     )}
 
                     {turn.stage === "done" && isVerified && turn.response && (
-                      <div className="chat-verified-badge" role="status">
-                        <ShieldCheck size={14} aria-hidden="true" />
-                        <span>
-                          Verified · {turn.response.verification.citationCount}{" "}
-                          {turn.response.verification.citationCount === 1 ? "citation" : "citations"}
-                          {turn.response.verification.checkedFigures.length > 0
-                            ? ` · ${turn.response.verification.checkedFigures.length} checked ${
-                                turn.response.verification.checkedFigures.length === 1
-                                  ? "figure"
-                                  : "figures"
-                              }`
-                            : ""}
-                        </span>
+                      <div className="chat-verified-row">
+                        <div className="chat-verified-badge" role="status">
+                          <ShieldCheck size={14} aria-hidden="true" />
+                          <span>
+                            Verified · {turn.response.verification.citationCount}{" "}
+                            {turn.response.verification.citationCount === 1 ? "citation" : "citations"}
+                            {turn.response.verification.checkedFigures.length > 0
+                              ? ` · ${turn.response.verification.checkedFigures.length} checked ${
+                                  turn.response.verification.checkedFigures.length === 1
+                                    ? "figure"
+                                    : "figures"
+                                }`
+                              : ""}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="figures-action-btn"
+                          onClick={() => copyTurnAnswer(turn.id, displayAnswer, turn.evidence)}
+                        >
+                          {copiedTurnId === turn.id ? (
+                            <>
+                              <Check size={14} aria-hidden="true" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={14} aria-hidden="true" />
+                              <span>Copy answer</span>
+                            </>
+                          )}
+                        </button>
                       </div>
                     )}
 
@@ -341,9 +380,14 @@ export function AssistantChat({
             {warning}
           </p>
         )}
+        {statusQuery.error && (
+          <p className="chat-warning" role="status">
+            Live assistant status is unavailable. You can still ask a question—if a cited answer isn&apos;t available, we&apos;ll let you know.
+          </p>
+        )}
         <div className="chat-input-box">
           <label className="sr-only" htmlFor={`chat-input-${variant}`}>
-            Ask Tax Law Assistant
+            Ask the Tax law assistant
           </label>
           <textarea
             ref={inputRef}
@@ -355,7 +399,7 @@ export function AssistantChat({
             placeholder={
               turns.length > 0
                 ? "Ask a follow-up question…"
-                : "Ask a tax rule, threshold, or VITA/TCE question…"
+                : "Ask about an IRS rule, threshold, or VITA/TCE procedure…"
             }
             value={draftQuestion}
             disabled={isStreaming}
@@ -389,12 +433,12 @@ export function AssistantChat({
                 </button>
               </div>
               {status && (
-                <span className="chat-corpus-pill" title="Official IRS publications and volunteer guides indexed for citation checks">
+                <span className="chat-corpus-pill" title="Reference passages available for citation checks">
                   <span
                     className={`chat-dot${status.providerConfigured ? " is-ok" : " is-warn"}`}
                     aria-hidden="true"
                   />
-                  {status.ragChunksCount.toLocaleString()} IRS passages
+                  {status.ragChunksCount.toLocaleString()} reference passages
                 </span>
               )}
             </div>
@@ -467,20 +511,20 @@ export function FloatingAssistant() {
         <section
           className="floating-assistant-panel"
           role="dialog"
-          aria-label="Tax Law Assistant"
+          aria-label="Tax law assistant"
           data-testid="panel-floating-assistant"
         >
           <header className="floating-assistant-header">
             <div className="floating-assistant-title">
               <Sparkles size={16} aria-hidden="true" />
-              <strong>Tax Law Assistant</strong>
+              <strong>Tax law assistant</strong>
             </div>
             <div className="floating-assistant-controls">
               <Link
                 href="/assistant/"
                 className="chat-icon-btn"
-                aria-label="Open full-page Tax Law Assistant"
-                title="Open full page (keeps conversation)"
+                aria-label="Open the full-page Tax law assistant"
+                title="Open full page; keep this conversation"
                 onClick={() => setDrawerOpen(false)}
               >
                 <Maximize2 size={15} aria-hidden="true" />
@@ -488,7 +532,7 @@ export function FloatingAssistant() {
               <button
                 type="button"
                 className="chat-icon-btn"
-                aria-label="Close Tax Law Assistant"
+                aria-label="Close the Tax law assistant"
                 onClick={() => {
                   setDrawerOpen(false);
                   launcherRef.current?.focus();
@@ -507,11 +551,12 @@ export function FloatingAssistant() {
         className={`floating-assistant-launcher${drawerOpen ? " is-open" : ""}`}
         data-testid="button-floating-assistant"
         aria-expanded={drawerOpen}
-        aria-label={drawerOpen ? "Close Tax Law Assistant" : "Open Tax Law Assistant"}
+        aria-label={drawerOpen ? "Close the Tax law assistant" : "Open the Tax law assistant"}
         onClick={() => setDrawerOpen(!drawerOpen)}
       >
         {drawerOpen ? <X size={18} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
-        <span>Tax Law Assistant</span>
+        <span className="floating-assistant-full-label">Tax law assistant</span>
+        <span className="floating-assistant-short-label" aria-hidden="true">Ask</span>
         {!drawerOpen && turns.length > 0 && (
           <span className="floating-assistant-badge" aria-label={`${turns.length} messages in thread`}>
             {turns.length}

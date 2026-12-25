@@ -3,7 +3,6 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
-import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 import {
   DEFAULT_SITE_TITLE,
   getFormattedPageMetadata,
@@ -158,20 +157,6 @@ export default defineConfig(async ({ command }) => {
       pageMetadataPlugin(),
       react(),
       tailwindcss({ optimize: false }),
-      runtimeErrorOverlay(),
-      ...(process.env.NODE_ENV !== 'production' &&
-      process.env.REPL_ID !== undefined
-        ? [
-            await import('@replit/vite-plugin-cartographer').then((m) =>
-              m.cartographer({
-                root: path.resolve(import.meta.dirname, '..'),
-              }),
-            ),
-            await import('@replit/vite-plugin-dev-banner').then((m) =>
-              m.devBanner(),
-            ),
-          ]
-        : []),
     ],
     resolve: {
       alias: {
@@ -207,6 +192,45 @@ export default defineConfig(async ({ command }) => {
     build: {
       outDir: path.resolve(import.meta.dirname, 'dist/public'),
       emptyOutDir: true,
+      rollupOptions: {
+        onwarn(warning, warn) {
+          if (
+            warning.code === 'INVALID_ANNOTATION' &&
+            warning.id?.includes('node_modules') &&
+            warning.id.includes('zod')
+          ) {
+            return;
+          }
+          warn(warning);
+        },
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (
+              id.includes('/node_modules/firebase/') ||
+              id.includes('/node_modules/@firebase/') ||
+              id.includes('/node_modules/zod/')
+            ) {
+              return 'auth-vendor';
+            }
+            if (
+              id.includes('/node_modules/react-dom/') ||
+              id.includes('/node_modules/react/') ||
+              id.includes('/node_modules/scheduler/') ||
+              id.includes('/node_modules/wouter/')
+            ) {
+              return 'react-vendor';
+            }
+            if (id.includes('@tanstack/react-query')) {
+              return 'query-vendor';
+            }
+            if (id.includes('lucide-react')) {
+              return 'ui-vendor';
+            }
+            return undefined;
+          },
+        },
+      },
     },
     ...serverConfig,
   };

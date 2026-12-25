@@ -22,6 +22,10 @@ import {
   SiteShell,
 } from "@/components/content-ui";
 import {
+  addEventToGoogleCalendar,
+  WorkspaceConfirmDialog,
+} from "@/components/workspace-export";
+import {
   formatApiError,
   formatDate,
   useCalendarData,
@@ -39,7 +43,7 @@ type PartnerEvent = PartnerCalendarEvent;
 
 function formatDateTime(iso: string, timeZone: string) {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Date to be confirmed";
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
   const options: Intl.DateTimeFormatOptions = {
     weekday: "long",
     month: "long",
@@ -135,6 +139,8 @@ function formatLabel(format: PartnerEvent["format"]) {
 
 function EventCard({ event }: { event: PartnerEvent }) {
   const eventHref = safeHttpsHref(event.eventUrl);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
   return (
     <article className="calendar-event" data-testid={`card-calendar-event-${event.id}`}>
       <div className="calendar-event-date" aria-hidden="true">
@@ -157,8 +163,41 @@ function EventCard({ event }: { event: PartnerEvent }) {
         <div className="calendar-event-foot">
           {event.location && <span><MapPin size={15} aria-hidden="true" />{event.location}</span>}
           {eventHref && <External href={eventHref}>Event details</External>}
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => setConfirmOpen(true)}
+          >
+            <CalendarDays size={15} aria-hidden="true" />
+            <span>Add to Google Calendar</span>
+          </button>
         </div>
       </div>
+      <WorkspaceConfirmDialog
+        open={confirmOpen}
+        title="Add event to Google Calendar"
+        actionLabel="Create calendar event in your primary Google Calendar"
+        targetName={event.title}
+        itemCountLabel="1 calendar event"
+        onConfirm={async () => {
+          const created = await addEventToGoogleCalendar({
+            summary: event.title,
+            description: [event.organizationName, event.description, eventHref || ""]
+              .filter(Boolean)
+              .join("\n\n"),
+            location: event.location || undefined,
+            startsAt: event.startsAt,
+            endsAt: event.endsAt,
+            timeZone: event.timeZone,
+          });
+          return {
+            url: created.htmlLink,
+            linkLabel: "Open in Google Calendar",
+            message: "Added event to your primary Google Calendar.",
+          };
+        }}
+        onClose={() => setConfirmOpen(false)}
+      />
     </article>
   );
 }
@@ -175,15 +214,15 @@ export function CalendarPage() {
       <div className="calendar-intro">
         <div className="wrap">
           <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Calendar" }]} />
-          <h1>Tax-season calendar</h1>
-          <p className="lead">Federal IRS filing dates and approved partner learning events.</p>
+          <h1>IRS dates and training events</h1>
+          <p className="lead">Key IRS filing dates and partner training sessions. Does not list local site appointments or volunteer shifts.</p>
         </div>
       </div>
       <div className="wrap page calendar-page">
         <div className="calendar-controls">
           <div>
             <h2>IRS tax-season dates</h2>
-            <p className="muted">Key dates for planning a return. Confirm filing requirements and deadlines with the IRS source.</p>
+            <p className="muted">Use these dates for reference. Confirm filing requirements and deadlines with the linked IRS source.</p>
           </div>
           {data?.locatorUrl && safeHttpsHref(data.locatorUrl) && (
             <External href={safeHttpsHref(data.locatorUrl)}>
@@ -197,8 +236,8 @@ export function CalendarPage() {
           </div>
         ) : error || !data ? (
           <div className="alert alert-warn" role="alert">
-            <strong>Calendar dates are unavailable.</strong> We could not load the current calendar.
-            <button className="btn btn-outline btn-sm calendar-retry" type="button" onClick={() => void refetch()}><RefreshCw size={15} aria-hidden="true" /> Try again</button>
+            <strong>Calendar information could not be loaded.</strong> Try again to reload current IRS dates and partner events.
+            <button className="btn btn-outline btn-sm calendar-retry" type="button" onClick={() => void refetch()}><RefreshCw size={15} aria-hidden="true" /> Reload calendar</button>
           </div>
         ) : (
           <div className="season-grid">
@@ -213,7 +252,7 @@ export function CalendarPage() {
                   <ol className="season-milestones">
                     {season.milestones.map((milestone) => {
                       const sourceHref = safeHttpsHref(milestone.sourceUrl);
-                      const dateText = milestone.dateDisplay || formatDate(milestone.milestoneDate) || "Date TBA";
+                      const dateText = milestone.dateDisplay || formatDate(milestone.milestoneDate) || "Date unavailable";
                       return (
                         <li className="season-milestone" key={milestone.id}>
                           <div className="season-milestone-head">
@@ -246,13 +285,14 @@ export function CalendarPage() {
         )}
         <CollapsibleNotice
           tone="info"
-          title="Calendar scope & IRS reference note"
-          summary="Reference dates only; no local tax-site schedules, shifts, or appointments"
+          title="About these calendar listings"
+          summary="IRS reference dates and approved partner events only"
           role="note"
         >
           <p>
             IRS dates are reference points and can vary by circumstance; confirm deadlines with
-            current IRS instructions.{" "}
+            current IRS instructions. The Roundtable is independent and is not operated by the IRS.
+            This calendar does not list local site schedules, appointments, or volunteer shifts.{" "}
             {data?.locatorUrl && safeHttpsHref(data.locatorUrl) && (
               <External href={safeHttpsHref(data.locatorUrl)}>IRS Free Tax Prep locator</External>
             )}
@@ -263,8 +303,8 @@ export function CalendarPage() {
           <div className="calendar-controls">
             <div>
               <p className="eyebrow">From the partner network</p>
-              <h2>Approved partner events</h2>
-              <p className="muted">Training, briefings, and learning sessions shared by nonprofit partners.</p>
+              <h2>Approved partner learning events</h2>
+              <p className="muted">Training, briefings and learning sessions submitted by partner organizations and reviewed by a moderator.</p>
             </div>
             <Link className="btn" href="/calendar/submit/"><UsersRound size={17} aria-hidden="true" /> Submit an event</Link>
           </div>
@@ -272,7 +312,7 @@ export function CalendarPage() {
             : error ? null
             : events.length ? <div className="calendar-event-list">{events.map((event: PartnerEvent) => <EventCard event={event} key={event.id} />)}</div>
             : <div className="empty-panel empty-events" data-testid="empty-approved-events">
-              <div><h3>No partner events are listed right now</h3><p>Approved partner training sessions appear here.</p></div>
+              <div><h3>No approved partner events are listed</h3><p>Check again later for partner learning sessions.</p></div>
             </div>}
         </section>
       </div>
@@ -362,7 +402,7 @@ export function CalendarSubmitPage() {
       <div className="wrap page calendar-submit-page">
         <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Calendar", href: "/calendar/" }, { label: "Submit an event" }]} />
         <div className="submission-heading">
-          <div><p className="eyebrow">Partner calendar</p><h1>Share a learning event</h1><p className="lead">Partner training and briefings are reviewed before publishing (no local site shifts or appointments).</p></div>
+          <div><p className="eyebrow">Partner calendar</p><h1>Submit a partner learning event</h1><p className="lead">Moderators review partner training and briefings before publication. Do not submit local site shifts or appointments.</p></div>
         </div>
         {access.isLoading ? (
           <div className="form-skeleton" role="status" aria-label="Checking partner membership"><span /><span /><span /></div>
@@ -372,7 +412,7 @@ export function CalendarSubmitPage() {
           <section className="access-panel" aria-labelledby="access-title">
             <div>
               <p className="eyebrow">Member verification required</p>
-              <h2 id="access-title">Sign in with your partner account</h2>
+              <h2 id="access-title">Verify your partner account</h2>
               <p>{access.data?.message || "Sign in so we can verify your Groups.io partner membership before opening the form."}</p>
               <div className="btn-row">
                 {!isSignedIn ? (
@@ -392,7 +432,7 @@ export function CalendarSubmitPage() {
         ) : (
           <div className="submission-layout">
             <form className="event-form" onSubmit={(event) => void submit(event)}>
-              <div className="form-intro"><span className="form-step">01</span><div><h2>Event details</h2><p>Keep the listing clear enough for a volunteer to decide if it is relevant.</p></div></div>
+              <div className="form-intro"><span className="form-step" aria-hidden="true">01</span><div><h2>Event details</h2><p>Give volunteers enough information to decide whether the session is relevant.</p></div></div>
               <div className="field"><label className="label" htmlFor="event-title">Event title</label><input className="input" id="event-title" required maxLength={140} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
               <div className="field"><label className="label" htmlFor="event-org">Partner organization</label><input className="input" id="event-org" required maxLength={120} value={form.organizationName} onChange={(e) => setForm({ ...form, organizationName: e.target.value })} /><p className="hint">Verified domain: <span className="mono">{access.data?.organizationDomain}</span></p></div>
               <div className="field"><label className="label" htmlFor="event-description">What will participants learn?</label><textarea className="input" id="event-description" required maxLength={1200} rows={4} aria-describedby="event-description-hint" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /><p className="hint" id="event-description-hint">This text becomes public if approved. Do not include taxpayer or client details, or private attendee information. Automatic checks flag common taxpayer ID, email, and phone patterns; they do not reliably recognize names or addresses.</p></div>
@@ -432,15 +472,15 @@ export function CalendarSubmitPage() {
               <div className="field"><label className="label" htmlFor="event-start">Starts</label><input className="input" id="event-start" type="datetime-local" required value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} /></div>
               <div className="field"><label className="label" htmlFor="event-end">Ends</label><input className="input" id="event-end" type="datetime-local" required value={form.endsAt} onChange={(e) => setForm({ ...form, endsAt: e.target.value })} /></div>
               <div className="field"><label className="label" htmlFor="event-timezone">Time zone</label><input className="input" id="event-timezone" required maxLength={64} value={form.timeZone} onChange={(e) => setForm({ ...form, timeZone: e.target.value })} /><p className="hint">Use an IANA time zone, such as America/Chicago.</p></div>
-              <div className="field"><label className="label" htmlFor="event-url">Event information URL</label><input className="input" id="event-url" type="url" required inputMode="url" placeholder="https://" value={form.eventUrl} onChange={(e) => setForm({ ...form, eventUrl: e.target.value })} /></div>
+              <div className="field"><label className="label" htmlFor="event-url">Event information link</label><input className="input" id="event-url" type="url" required inputMode="url" placeholder="https://" value={form.eventUrl} onChange={(e) => setForm({ ...form, eventUrl: e.target.value })} /><p className="hint">Use an HTTPS link with details about registration or the session.</p></div>
               {status && <div className={`alert ${status.kind === "success" ? "alert-ok" : "alert-warn"}`} role={status.kind === "error" ? "alert" : "status"}>{status.kind === "success" && <Check size={17} aria-hidden="true" />} {status.text}</div>}
               <div className="form-submit-row"><p>By submitting, you confirm these details are accurate and suitable for a public listing.</p><button className="btn" type="submit" disabled={busy}>{busy ? "Submitting…" : "Send for review"}</button></div>
             </form>
             <aside className="submission-aside">
               <div className="review-note">
                 <ShieldCheck size={20} aria-hidden="true" />
-                <h3>Review before publishing</h3>
-                <p>A moderator checks every submission. Pending and rejected listings are never shown on the public calendar.</p>
+                <h3>Moderator review comes first</h3>
+                <p>Every submission is reviewed. Pending and rejected listings do not appear on the public calendar.</p>
                 <button
                   className="linkbtn small"
                   type="button"
@@ -450,7 +490,7 @@ export function CalendarSubmitPage() {
                 </button>
               </div>
               <div className="my-events"><div className="head-row"><h2>Your submissions</h2><span className="small muted">{role ? `Access: ${role}` : ""}</span></div>
-                {mine.isLoading ? <p className="muted">Loading your submissions…</p> : mine.error ? <div className="inline-error" role="alert">Your submission history could not load. <button className="linkbtn" type="button" onClick={() => void mine.refetch()}>Retry</button></div> : mine.data?.length ? <ul className="submission-list">{mine.data.map((item: PartnerEvent) => <li key={item.id}><strong>{item.title}</strong><span className={`submission-status status-${item.status}`}>{item.status}</span><span className="small muted">{formatDate(item.createdAt)}</span>{item.intendedRoles.length > 0 && <span className="small muted">Intended for: {item.intendedRoles.join(", ")}</span>}{item.status === "rejected" && <p className="small muted">{item.reviewReason ? `Moderator note: ${item.reviewReason}` : "This listing was not approved. Review the submission details before submitting an updated event."}</p>}</li>)}</ul> : <div className="mini-empty">You have not submitted an event yet.</div>}
+                {mine.isLoading ? <p className="muted" role="status">Loading your event submissions…</p> : mine.error ? <div className="inline-error" role="alert">Your submission history could not be loaded. <button className="linkbtn" type="button" onClick={() => void mine.refetch()}>Try again</button></div> : mine.data?.length ? <ul className="submission-list">{mine.data.map((item: PartnerEvent) => <li key={item.id}><strong>{item.title}</strong><span className={`submission-status status-${item.status}`}>{item.status === "approved" ? "Approved" : item.status === "rejected" ? "Not approved" : "Pending review"}</span><span className="small muted">Submitted {formatDate(item.createdAt)}</span>{item.intendedRoles.length > 0 && <span className="small muted">For: {item.intendedRoles.join(", ")}</span>}{item.status === "rejected" && <p className="small muted">{item.reviewReason ? `Moderator note: ${item.reviewReason}` : "This event was not approved. Review the details before submitting an updated event."}</p>}</li>)}</ul> : <div className="mini-empty">You have not submitted an event yet.</div>}
               </div>
             </aside>
           </div>
@@ -536,7 +576,7 @@ export function AdminEventsPage() {
             )}
           </div>
         </div>
-        <p className="lead">Check relevance and completeness before a partner event is published. Only approved partner events appear publicly.</p>
+        <p className="lead">Review event details before publication. Only approved partner events appear on the public calendar.</p>
         {access.isLoading ? <div className="form-skeleton" role="status" aria-label="Checking moderator access"><span /><span /></div>
           : access.error ? <div className="alert alert-warn" role="alert"><strong>Moderator access could not be checked.</strong> <button className="linkbtn" type="button" onClick={() => void access.refetch()}>Retry</button></div>
           : !canReview ? (
@@ -557,7 +597,7 @@ export function AdminEventsPage() {
           : queue.error ? <div className="alert alert-warn" role="alert"><strong>Submissions could not be loaded.</strong> <button className="linkbtn" type="button" onClick={() => void queue.refetch()}>Retry</button></div>
           : <>
             {notice && <div className="alert alert-info" role="status" aria-live="polite">{notice}</div>}
-            <div className="queue-count"><span className="queue-count-num">{pendingEvents.length}</span><span>awaiting review</span></div>
+            <div className="queue-count" role="status"><span className="queue-count-num">{pendingEvents.length}</span><span>{pendingEvents.length === 1 ? "event awaiting review" : "events awaiting review"}</span></div>
             {pendingEvents.length ? <div className="review-queue">
               {pendingEvents.map((event: PartnerEvent) => (
                 <article className="review-card" key={event.id}>

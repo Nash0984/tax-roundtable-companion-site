@@ -18,69 +18,81 @@ export const DEFAULT_SITE_TITLE = "Free Tax Prep Roundtable";
 
 const pages: Record<string, PageMetadata> = {
   "/": {
-    title: "Home",
+    title: "Volunteer reference and learning",
     description:
       "Independent learning and reference resources for VITA and TCE volunteers. The Roundtable supports volunteers; it does not prepare taxpayer returns.",
     noIndex: false,
   },
   "/guides": {
-    title: "Tax Prep Reference",
+    title: "Tax prep reference",
     description:
       "Return-preparation guides, tax-law rules, e-file troubleshooting, and IRS sources for VITA and TCE volunteers.",
     noIndex: false,
   },
   "/site-ops": {
-    title: "Site Operations",
+    title: "Site operations",
     description:
       "Quality Site Requirements (QSR), SPEC grants, intake procedures, virtual site models, and coordinator references for VITA and TCE programs.",
     noIndex: false,
   },
   "/errata": {
-    title: "Pub corrections | Tax Prep Reference",
+    title: "Publication corrections | Tax prep reference",
     description:
-      "Verified corrections to IRS volunteer publications, with source citations and tax-year context for VITA/TCE volunteers.",
+      "Checked corrections to IRS volunteer publications, with source links and tax-year notes.",
     noIndex: false,
   },
   "/files": {
-    title: "Forms & IRS pubs | Tax Prep Reference",
+    title: "Forms and checklists | Tax prep reference",
     description:
-      "Official IRS forms, publications, and desk aids linked directly to their primary sources.",
+      "Official IRS forms, publications, and volunteer checklists linked to their primary sources.",
     noIndex: false,
   },
   "/figures": {
-    title: "Tax figures desk sheet | Tax Prep Reference",
+    title: "Tax numbers | Tax prep reference",
     description:
-      "Side-by-side 2026 and 2025 federal tax thresholds, deductions, and IRS authority citations for VITA and TCE volunteers.",
+      "Compare IRS tax-year numbers, credit limits, and deduction amounts with source links.",
     noIndex: false,
   },
   "/reject-codes": {
-    title: "E-file reject code lookup | Tax Prep Reference",
+    title: "E-file rejects | Tax prep reference",
     description:
-      "Step-by-step fixes, TaxSlayer navigation paths, and IRS references for the most common VITA and TCE e-file reject codes.",
+      "Step-by-step fixes, TaxSlayer steps, and IRS references for common VITA and TCE e-file rejects.",
+    noIndex: false,
+  },
+  "/prwora": {
+    title: "Refundable credits check | Tax prep reference",
+    description:
+      "Check 2026 refundable credit rules (PRWORA / T.D. 10064) for Child Tax Credit, EITC, AOTC, and Adoption Credit without entering taxpayer details.",
+    noIndex: false,
+  },
+  "/tools": {
+    title: "Calculators and checks | Tax prep reference",
+    description:
+      "No-PII volunteer tools: car VIN assembly check, Substantial Presence Test, new 2025–2028 deductions, 530A accounts, scope triage, and laptop privacy check.",
     noIndex: false,
   },
   "/training": {
-    title: "Learn & Certify",
+    title: "Volunteer training",
     description:
-      "Role-based VITA and TCE volunteer learning paths, universal requirements, and official IRS certification links.",
+      "Step-by-step VITA and TCE training by volunteer role, required certifications, and IRS Link & Learn links.",
     noIndex: false,
   },
   "/assistant": {
-    title: "Tax Law Assistant",
+    title: "Tax law assistant",
     description:
-      "Streaming grounded tax-law assistant backed by VITA/TCE volunteer references and official IRS publications. Do not enter taxpayer details.",
+      "Ask a tax-prep question and get answers backed by IRS sources and volunteer guides. Never enter taxpayer details.",
     noIndex: true,
   },
   "/calendar": {
-    title: "IRS dates and partner events",
+    title: "IRS dates and training events",
     description:
-      "Federal IRS tax-season dates and approved partner learning events. This calendar does not list site appointments or volunteer shifts.",
+      "National IRS filing dates and partner training sessions. Does not list local site appointments or volunteer shifts.",
     noIndex: false,
   },
   "/calendar/submit": {
-    title: "Submit a partner learning event",
+    title: "Submit a training event",
     description:
-      "Verified partners can submit learning events for review. Approved events appear on the public Roundtable calendar.",
+      "Verified partners can submit training sessions for moderator review.",
     noIndex: true,
   },
   "/admin": {
@@ -94,22 +106,22 @@ const pages: Record<string, PageMetadata> = {
     noIndex: true,
   },
   "/admin/sign-in": {
-    title: "Moderator sign-in information",
+    title: "Moderator sign-in",
     description: "Information for verified partner moderators and administrators.",
     noIndex: true,
   },
   "/sign-in": {
-    title: "Partner sign-in",
+    title: "Sign in to your partner account",
     description: "Sign in to submit partner events or access moderator tools.",
     noIndex: true,
   },
   "/sign-up": {
-    title: "Partner account setup",
+    title: "Create a partner account",
     description: "Set up a partner account to submit learning events for review.",
     noIndex: true,
   },
   "/search": {
-    title: "Search volunteer resources",
+    title: "Search volunteer references",
     description: "Search published VITA/TCE volunteer guides and reference materials.",
     noIndex: true,
   },
@@ -150,7 +162,7 @@ export function resolvePageMetadata(
   if (!page) {
     return {
       title: "Volunteer reference",
-      description: "Independent learning and reference resources for VITA/TCE volunteers.",
+      description: "Independent, source-backed learning and reference resources for VITA/TCE volunteers.",
       noIndex: false,
     };
   }

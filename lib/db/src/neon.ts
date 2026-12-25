@@ -1,29 +1,31 @@
-import { neonConfig, Pool } from "@neondatabase/serverless";
-import ws from "ws";
-
-// Neon's serverless driver speaks to Neon over HTTPS and WebSocket, so it works
-// in hosts that only allow outbound HTTPS. Node needs a WebSocket constructor.
-neonConfig.webSocketConstructor = ws;
-// Single queries go over fetch (HTTP). Transactions and pool.connect() use WebSocket.
-neonConfig.poolQueryViaFetch = true;
+import { Pool } from "pg";
 
 export class NeonNotConfiguredError extends Error {
   readonly code = "DB_NOT_CONFIGURED" as const;
 
   constructor() {
     super(
-      "NEON_DATABASE_URL is not configured. Add your Neon connection string as a secret named NEON_DATABASE_URL.",
+      "DATABASE_URL is not configured. Mount DATABASE_URL (Cloud SQL) or NEON_DATABASE_URL via Secret Manager.",
     );
     this.name = "NeonNotConfiguredError";
   }
 }
+
+export { NeonNotConfiguredError as DbNotConfiguredError };
 
 let cachedPool: Pool | null = null;
 let cachedConnectionString: string | null = null;
 const LEGACY_SSL_MODES = new Set(["prefer", "require", "verify-ca"]);
 
 export function normalizeNeonConnectionString(connectionString: string): string {
-  const url = new URL(connectionString);
+  let url: URL;
+  try {
+    url = new URL(connectionString);
+  } catch {
+    // Cloud SQL Unix socket URLs (e.g. postgresql://user:pass@/db?host=/cloudsql/...)
+    // omit the TCP host, which causes WHATWG new URL() to throw ERR_INVALID_URL.
+    return connectionString;
+  }
   const sslMode = url.searchParams.get("sslmode")?.toLowerCase();
 
   if (sslMode && LEGACY_SSL_MODES.has(sslMode)) {
@@ -33,12 +35,16 @@ export function normalizeNeonConnectionString(connectionString: string): string 
   return url.toString();
 }
 
+function readConfiguredConnectionString(): string | undefined {
+  return process.env.DATABASE_URL?.trim() || process.env.NEON_DATABASE_URL?.trim() || undefined;
+}
+
 export function isNeonConfigured(): boolean {
-  return Boolean(process.env.NEON_DATABASE_URL?.trim());
+  return Boolean(readConfiguredConnectionString());
 }
 
 export function getNeonPool(): Pool {
-  const connectionString = process.env.NEON_DATABASE_URL?.trim();
+  const connectionString = readConfiguredConnectionString();
   if (!connectionString) {
     throw new NeonNotConfiguredError();
   }
@@ -47,12 +53,16 @@ export function getNeonPool(): Pool {
     if (cachedPool) {
       void cachedPool.end().catch(() => undefined);
     }
-    cachedPool = new Pool({
+    const pool = new Pool({
       connectionString: normalizeNeonConnectionString(connectionString),
       max: 10,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
     });
+    pool.on("error", () => {
+      // Prevent unhandled idle-client error events from crashing the server process.
+    });
+    cachedPool = pool;
     cachedConnectionString = connectionString;
   }
 
@@ -67,3 +77,9 @@ export async function closeNeonPool(): Promise<void> {
     await poolToClose.end();
   }
 }
+
+export {
+  getNeonPool as getDbPool,
+  isNeonConfigured as isDbConfigured,
+  closeNeonPool as closeDbPool,
+};

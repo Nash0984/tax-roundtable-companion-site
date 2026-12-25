@@ -1,0 +1,17 @@
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+.migration-backup/
+artifacts/tax-roundtable-mobile/
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+coverage/
+.cache/
+.turbo/
+*.log
+*.tsbuildinfo
+handoff-tax-roundtable-mobile.md
