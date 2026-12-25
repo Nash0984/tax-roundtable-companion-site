@@ -2673,6 +2673,143 @@ textarea.input { min-height: 128px; resize: vertical; }
 }
 .reject-meta { font-size: 0.8rem; color: var(--ink2); }
 .reject-verified { color: var(--ink2); }
+.reject-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.reject-row {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.reject-row.is-open {
+  border-color: var(--navy, #162e51);
+  box-shadow: 0 2px 10px rgba(16, 33, 59, 0.06);
+}
+.reject-row-trigger {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+.reject-row-trigger:hover {
+  background: #f8fafd;
+  border-radius: 10px;
+}
+.reject-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.reject-step-progress {
+  margin-left: auto;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.reject-row-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.reject-row-title-wrap .reject-card-title {
+  margin: 0;
+}
+.reject-chevron {
+  flex-shrink: 0;
+  color: var(--ink2);
+  transition: transform 160ms ease;
+}
+.reject-chevron.is-rotated {
+  transform: rotate(180deg);
+}
+.reject-row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.reject-steps-interactive {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.reject-steps-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+.reject-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.reject-checklist li label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  background: #fbfcfe;
+}
+.reject-checklist li label:hover {
+  background: #f3f7fc;
+}
+.reject-checklist li input[type="checkbox"] {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--navy, #162e51);
+}
+.reject-checklist li.is-checked label {
+  background: #f2f8f4;
+  border-color: #b7dfc5;
+  color: var(--ink2);
+}
+.reject-checklist li.is-checked span {
+  text-decoration: line-through;
+}
+.f-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.fitem.is-pinned {
+  background: #f7faff;
+  border-left: 3px solid var(--navy, #162e51);
+  padding-left: 12px;
+}
+.figures-action-btn.is-active {
+  background: var(--navy, #162e51);
+  border-color: var(--navy, #162e51);
+  color: #ffffff;
+}
 
 .home-hot-topics { margin-top: 28px; margin-bottom: 12px; }
 .hot-topics-grid {

@@ -9,7 +9,9 @@ import {
   FolderOpen,
   GraduationCap,
   MessageCircle,
+  Pin,
   Printer,
+  RotateCcw,
   Search,
   ShieldCheck,
   type LucideIcon,
@@ -1331,9 +1333,46 @@ export function ErrataPage() {
 
 function FilesPageContent({ data }: { data: SiteBootstrapData }) {
   const [tag, setTag] = useState(new URLSearchParams(window.location.search).get("tag") ?? "");
+  const [query, setQuery] = useState("");
+  const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem("roundtable_pinned_files");
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  function togglePin(id: string) {
+    setPinnedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [id, ...prev];
+      try {
+        window.localStorage.setItem("roundtable_pinned_files", JSON.stringify(next));
+      } catch {
+        // ignore storage failures
+      }
+      return next;
+    });
+  }
+
   const eligibleFiles = data.files.filter((file) => Boolean(safeHttpsHref(file.externalUrl || "")));
   const fileTags = [...new Set(eligibleFiles.map((file) => file.tag).filter(Boolean))];
-  const files = eligibleFiles.filter((file) => !tag || file.tag === tag);
+  const q = query.trim().toLowerCase();
+  const files = eligibleFiles
+    .filter((file) => {
+      if (tag && file.tag !== tag) return false;
+      if (!q) return true;
+      return (
+        file.title.toLowerCase().includes(q) ||
+        (file.note || "").toLowerCase().includes(q) ||
+        file.tag.toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => {
+      const aPin = pinnedIds.includes(a.id) ? 0 : 1;
+      const bPin = pinnedIds.includes(b.id) ? 0 : 1;
+      return aPin - bPin;
+    });
   const tools = data.links.filter(
     (link) => link.kind === "tool" && Boolean(safeHttpsHref(link.url)),
   );
@@ -1353,8 +1392,8 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
           <h1>Forms &amp; checklists</h1>
           <p className="lead">
             Official IRS forms, publications, and volunteer checklists linked to their primary
-            sources. Need coordinator or grant links? Visit{" "}
-            <Link href="/site-ops/">Site operations</Link>.
+            sources. Pin the items you use most to keep them at the top. Need coordinator or grant
+            links? Visit <Link href="/site-ops/">Site operations</Link>.
           </p>
           <PrepReferenceSubnav active="files" />
         </div>
@@ -1390,6 +1429,24 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
         )}
         <section className="card files-card">
           <h2>Checklists and worksheets</h2>
+          <div className="figures-toolbar" style={{ marginBottom: 14 }}>
+            <div className="search-field figures-search">
+              <Search size={18} aria-hidden="true" />
+              <input
+                type="search"
+                className="input"
+                data-testid="input-files-filter"
+                placeholder="Filter forms, checklists, or topics"
+                aria-label="Filter forms and checklists"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+            <p className="figures-count" role="status" data-testid="status-file-count">
+              {files.length} {files.length === 1 ? "item" : "items"}
+              {pinnedIds.length > 0 ? ` · ${pinnedIds.length} pinned` : ""}
+            </p>
+          </div>
           <fieldset className="seg">
             <legend className="label">Show</legend>
             <div className="seg-opts">
@@ -1410,20 +1467,17 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
               ))}
             </div>
           </fieldset>
-          <p className="result-note" role="status" data-testid="status-file-count">
-            {files.length} {files.length === 1 ? "item" : "items"}
-            {tag ? `: ${tag}` : ""}.
-          </p>
           {files.length ? (
             <ul className="flist">
               {files.map((file) => {
                 const externalUrl = safeHttpsHref(file.externalUrl || "");
+                const pinned = pinnedIds.includes(file.id);
                 let cleanNote = file.note || "";
                 while (cleanNote.endsWith(".")) {
                   cleanNote = cleanNote.slice(0, -1);
                 }
                 return (
-                  <li className="fitem" key={file.id}>
+                  <li className={`fitem${pinned ? " is-pinned" : ""}`} key={file.id}>
                     <div className="f-body">
                       <h3>
                         <a
@@ -1438,7 +1492,19 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
                       </h3>
                       {cleanNote && <p>{cleanNote}.</p>}
                     </div>
-                    <Badge tone="b-gray">{file.tag}</Badge>
+                    <div className="f-actions">
+                      <Badge tone="b-gray">{file.tag}</Badge>
+                      <button
+                        type="button"
+                        className={`figures-action-btn${pinned ? " is-active" : ""}`}
+                        aria-pressed={pinned}
+                        onClick={() => togglePin(file.id)}
+                        title={pinned ? "Unpin from top" : "Pin to top"}
+                      >
+                        <Pin size={14} aria-hidden="true" />
+                        <span>{pinned ? "Pinned" : "Pin"}</span>
+                      </button>
+                    </div>
                   </li>
                 );
               })}
@@ -1446,7 +1512,19 @@ function FilesPageContent({ data }: { data: SiteBootstrapData }) {
           ) : (
             <div className="card no-results-box" data-testid="status-files-empty">
               <h3>No resources match this filter</h3>
-              <p>Choose another resource type or select “All” to review the available desk aids.</p>
+              <p>Try a different keyword or choose “All” to see every checklist and form.</p>
+              {(tag || query) && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => {
+                    setTag("");
+                    setQuery("");
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
             </div>
           )}
         </section>
@@ -1461,7 +1539,47 @@ export function FilesPage() {
   );
 }
 
+const SITE_READINESS_ITEMS = [
+  { id: "qsr-certs", label: "Confirm every volunteer's Form 13615 and certification level before their first shift" },
+  { id: "qsr-intake", label: "Set up Form 13614-C intake packets and a separate quality-review step for every return" },
+  { id: "qsr-privacy", label: "Run the Site laptop privacy check (passwords, autofill, and local PDFs turned off)" },
+  { id: "qsr-ids", label: "Verify SIDN / EFIN / PTIN and TaxSlayer site settings before transmitting live returns" },
+  { id: "qsr-signage", label: "Post Form 14446 (virtual consent if used), Publication 4053, and taxpayer rights signage" },
+] as const;
+
 function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
+  const [guideFilter, setGuideFilter] = useState("");
+  const [checkedOps, setCheckedOps] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = window.localStorage.getItem("roundtable_site_ops_checks");
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  function toggleOpsCheck(id: string) {
+    setCheckedOps((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        window.localStorage.setItem("roundtable_site_ops_checks", JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
+
+  function resetOpsChecks() {
+    setCheckedOps({});
+    try {
+      window.localStorage.removeItem("roundtable_site_ops_checks");
+    } catch {
+      // ignore
+    }
+  }
+
+  const readyCount = SITE_READINESS_ITEMS.filter((item) => Boolean(checkedOps[item.id])).length;
   const siteOpsTopics = data.topics.filter(
     (topic) => topic.section === "site_ops" || topic.section === "both",
   );
@@ -1473,6 +1591,7 @@ function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
   const uniqueCoordinatorLinks = coordinatorLinks.filter(
     (link, idx) => coordinatorLinks.findIndex((item) => item.id === link.id) === idx,
   );
+  const q = guideFilter.trim().toLowerCase();
 
   return (
     <SiteShell section="site-ops">
@@ -1482,12 +1601,50 @@ function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
           <p className="eyebrow">Coordinators, QSR &amp; program operations</p>
           <h1>Site operations</h1>
           <p className="lead">
-            Quality Site Requirements (QSR), SPEC grants, intake rules, virtual sites, and
-            coordinator links—separate from return prep guides.
+            Interactive site-opening checklist, Quality Site Requirements (QSR), SPEC grants, and
+            coordinator guides.
           </p>
         </div>
       </section>
       <div className="wrap page section-body">
+        <section className="card stack" aria-labelledby="site-readiness-heading">
+          <div className="head-row">
+            <div>
+              <h2 id="site-readiness-heading">Site-opening readiness checklist</h2>
+              <p className="small muted" style={{ margin: "4px 0 0" }}>
+                {readyCount} of {SITE_READINESS_ITEMS.length} checked · Saved in this browser only
+              </p>
+            </div>
+            <div className="figures-row-actions">
+              <Link className="btn btn-outline" href="/tools/?tab=privacy">
+                Open laptop privacy check
+              </Link>
+              {readyCount > 0 && (
+                <button type="button" className="btn-link" onClick={resetOpsChecks}>
+                  <RotateCcw size={14} aria-hidden="true" /> Reset
+                </button>
+              )}
+            </div>
+          </div>
+          <ul className="reject-checklist" style={{ marginTop: 12 }}>
+            {SITE_READINESS_ITEMS.map((item) => {
+              const checked = Boolean(checkedOps[item.id]);
+              return (
+                <li key={item.id} className={checked ? "is-checked" : undefined}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleOpsCheck(item.id)}
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
         <div className="grid grid-2 files-top">
           <section className="card">
             <h2>Coordinator and program links</h2>
@@ -1519,9 +1676,9 @@ function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
                 </p>
               </li>
               <li>
-                <Link href="/calendar/">IRS dates and partner events</Link>
+                <Link href="/calendar/">IRS dates and training events</Link>
                 <p className="small muted" style={{ marginTop: 4, marginBottom: 0 }}>
-                  Check federal tax dates or submit a partner learning event for moderator review.
+                  Check federal tax dates or submit a training session for moderator review.
                 </p>
               </li>
               <li>
@@ -1534,8 +1691,34 @@ function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
           </section>
         </div>
 
+        <div className="figures-toolbar" style={{ marginTop: 24 }}>
+          <div className="search-field figures-search">
+            <Search size={18} aria-hidden="true" />
+            <input
+              type="search"
+              className="input"
+              placeholder="Filter site operations guides"
+              aria-label="Filter site operations guides"
+              value={guideFilter}
+              onChange={(event) => setGuideFilter(event.target.value)}
+            />
+          </div>
+          {guideFilter && (
+            <button type="button" className="btn btn-outline" onClick={() => setGuideFilter("")}>
+              Clear filter
+            </button>
+          )}
+        </div>
+
         {siteOpsTopics.map((topic) => {
-          const guides = data.guides.filter((guide) => guide.topicArea === topic.id);
+          const guides = data.guides.filter(
+            (guide) =>
+              guide.topicArea === topic.id &&
+              (!q ||
+                guide.title.toLowerCase().includes(q) ||
+                guide.summary.toLowerCase().includes(q)),
+          );
+          if (q && guides.length === 0) return null;
           return (
             <section className="section" id={topic.id} key={topic.id}>
               <h2>{topic.name}</h2>
