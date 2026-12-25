@@ -358,4 +358,6 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "seeds/0021-add-program-income-guidelines.sql" },
   { file: "migrations/0014-immigration-statuses.sql" },
   { file: "seeds/0022-seed-immigration-statuses.sql" },
+  { file: "migrations/0015-irs-letters.sql" },
+  { file: "seeds/0023-seed-irs-letters-and-site-sheets.sql" },
 ];

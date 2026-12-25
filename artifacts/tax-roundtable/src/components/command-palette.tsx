@@ -195,7 +195,7 @@ export function CommandPalette({
         title: `${rc.code} — ${rc.title}`,
         subtitle: rc.taxslayerPath || rc.summary.slice(0, 100),
         badge: rc.category,
-        href: "/reject-codes/",
+        href: `/letters-and-rejects/?q=${encodeURIComponent(rc.code)}`,
       });
     }
 

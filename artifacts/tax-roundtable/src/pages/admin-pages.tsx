@@ -902,7 +902,7 @@ function RejectCodeManager() {
     <section className="card panel stack-gap" id="desk-reject-codes">
       <div className="head-row">
         <h2>E-file reject codes</h2>
-        <Link href="/reject-codes/">View public lookup</Link>
+        <Link href="/letters-and-rejects/">View public lookup</Link>
       </div>
       <p className="muted">
         Add new IRS MeF reject codes or update TaxSlayer navigation paths and fix checklists mid-season.

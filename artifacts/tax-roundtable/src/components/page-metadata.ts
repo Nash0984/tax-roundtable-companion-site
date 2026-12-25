@@ -59,10 +59,10 @@ const pages: Record<string, PageMetadata> = {
       "Compare IRS tax-year numbers, credit limits, and deduction amounts with source links.",
     noIndex: false,
   },
-  "/reject-codes": {
-    title: "E-file rejects | Tax prep reference",
+  "/letters-and-rejects": {
+    title: "IRS letters and e-file rejects | Tax prep reference",
     description:
-      "Step-by-step fixes, TaxSlayer steps, and IRS references for common VITA and TCE e-file rejects.",
+      "Look up an IRS letter number or an e-file reject code. See what it means, the deadline and what to do, and print a sheet for the client.",
     noIndex: false,
   },
   "/prwora": {

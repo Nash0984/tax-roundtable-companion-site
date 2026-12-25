@@ -502,6 +502,7 @@ async function loadSitePayloads(
     freshnessRes,
     trainingRolesRes,
     rejectCodesRes,
+    lettersRes,
     hotTopicsRes,
   ] = await Promise.all([
     pool.query(
@@ -676,6 +677,13 @@ async function loadSitePayloads(
          ORDER BY CASE severity WHEN 'very-common' THEN 0 WHEN 'common' THEN 1 ELSE 2 END, code ASC`,
       )
       .catch(() => ({ rows: [] })),
+    pool.query(
+      `SELECT id, codes, title, summary, reply_needed, deadline, steps, papers, site_note,
+              keywords, sources, verified_on
+       FROM irs_letters
+       WHERE is_active = true
+       ORDER BY sort_order ASC, id ASC`,
+    ),
     pool.query(HOT_TOPICS_SQL).catch(() => ({ rows: [] })),
   ]);
 
@@ -880,6 +888,20 @@ async function loadSitePayloads(
     prompts: resolvedPrompts,
     settings,
     rejectCodes: rejectCodesRes.rows.map(mapRejectCodeRow),
+    letters: lettersRes.rows.map((row) => ({
+      id: String(row.id),
+      codes: row.codes,
+      title: String(row.title),
+      summary: String(row.summary),
+      replyNeeded: Boolean(row.reply_needed),
+      deadline: String(row.deadline),
+      steps: row.steps,
+      papers: row.papers,
+      siteNote: String(row.site_note),
+      keywords: row.keywords,
+      sources: row.sources,
+      verifiedOn: toIsoDate(row.verified_on),
+    })),
     hotTopics: hotTopicsRes.rows.map(mapHotTopicRow),
   };
 

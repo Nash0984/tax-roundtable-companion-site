@@ -20,6 +20,7 @@ import { NotFoundPage } from "@/pages/public-pages";
 const AUDIENCE_LABELS: Record<HandoutRecord["audience"], string> = {
   client: "Give to client",
   letter: "Letter to client",
+  site: "For the tax site",
 };
 
 function HandoutsGate({ children }: { children: (handouts: HandoutRecord[]) => ReactNode }) {
@@ -68,8 +69,8 @@ export function HandoutsPage() {
               <PrepReferenceSubnav active="handouts" />
               <h1>Handouts</h1>
               <p className="lead">
-                One-page sheets to print and give to clients. Fill in any blanks by hand after
-                printing.
+                One-page sheets to print, for clients and for the tax site. Fill in any blanks by hand
+                after printing.
               </p>
             </div>
           </section>
@@ -198,7 +199,7 @@ export function HandoutPage() {
                     General information from community tax volunteers. Not an official IRS page.
                     Reviewed {formatDate(handout.reviewedOn)}.
                   </p>
-                  {handout.audience === "client" && (
+                  {handout.audience !== "letter" && (
                     <p>
                       Sources:{" "}
                       {handout.sources.map((source) => source.label).join("; ")}
