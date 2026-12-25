@@ -1704,12 +1704,18 @@ textarea.input { min-height: 128px; resize: vertical; }
 
 @media print {
   body { background: #fff; color: #111; }
-  .usa-skipnav, .peer-bar, .site-header, .site-footer, .print-ctl, .helpful, .actions, .floating-assistant { display: none !important; }
+  .usa-skipnav, .peer-bar, .site-header, .site-footer, .crumbs, .subnav-tabs, .print-ctl, .helpful, .actions, .floating-assistant { display: none !important; }
   .sheet { border: 0; box-shadow: none; padding: 0; max-width: none; min-height: 0; }
   .card, .callout, .step, .prwora-checker, table, tr, blockquote { break-inside: avoid; }
   thead { display: table-header-group; }
   h1, h2, h3 { break-after: avoid; color: #111 !important; }
   a { color: #111; text-decoration: underline; }
+  .article a[href^="https://"]::after,
+  .sheet a[href^="https://"]::after {
+    content: " (" attr(href) ")";
+    font-size: 9pt;
+    word-break: break-all;
+  }
   .wrap.page:has(+ .reject-print-handout) { display: none !important; }
   .reject-print-handout {
     display: block !important;
@@ -2578,7 +2584,7 @@ textarea.input { min-height: 128px; resize: vertical; }
 }
 .reject-chip {
   padding: 7px 14px;
-  min-height: 36px;
+  min-height: 44px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: #ffffff;
@@ -2822,14 +2828,31 @@ textarea.input { min-height: 128px; resize: vertical; }
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  min-height: 36px;
+  min-height: 44px;
+  position: relative;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 .prwora-seg-btn:hover { border-color: var(--navy); }
-.prwora-seg-btn.is-active {
+.prwora-seg-btn.is-active,
+.prwora-seg-btn[aria-selected="true"] {
   background: var(--navy);
   border-color: var(--navy);
   color: #ffffff;
+}
+.tools-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 4px;
+}
+.tools-tabs .prwora-seg-btn {
+  flex-shrink: 0;
+}
+.tools-tabs .prwora-seg-btn[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 10px 3px;
+  border-bottom: 2px solid #ffffff;
 }
 .prwora-choice-row {
   display: grid;

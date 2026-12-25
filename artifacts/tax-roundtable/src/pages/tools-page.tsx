@@ -776,8 +776,32 @@ function WorkstationPrivacyTool() {
   );
 }
 
+const TOOL_TABS: Array<{ id: ToolTab; label: string; Icon: typeof Car }> = [
+  { id: "vin", label: "Vehicle VIN Check", Icon: Car },
+  { id: "spt", label: "Substantial Presence", Icon: Globe2 },
+  { id: "obbba", label: "Schedule 1-A Estimator", Icon: ShieldCheck },
+  { id: "530a", label: "530A & § 6409", Icon: Baby },
+  { id: "triage", label: "Scope Triage", Icon: Compass },
+  { id: "privacy", label: "Workstation Privacy", Icon: Lock },
+];
+
 export function ToolsPage() {
   const [activeTab, setActiveTab] = useState<ToolTab>("vin");
+
+  function handleTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const currentIndex = TOOL_TABS.findIndex((t) => t.id === activeTab);
+    let nextIndex = -1;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % TOOL_TABS.length;
+    else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + TOOL_TABS.length) % TOOL_TABS.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = TOOL_TABS.length - 1;
+    if (nextIndex >= 0) {
+      event.preventDefault();
+      const nextTab = TOOL_TABS[nextIndex];
+      setActiveTab(nextTab.id);
+      document.getElementById(`tool-tab-${nextTab.id}`)?.focus();
+    }
+  }
 
   return (
     <SiteShell section="guides">
@@ -797,69 +821,54 @@ export function ToolsPage() {
           <Link href="/prwora/">PRWORA / T.D. 10064 refundable credit check</Link>.
         </p>
 
-        <div className="prwora-seg tools-tabs" role="tablist" aria-label="Volunteer calculators">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "vin"}
-            className={`prwora-seg-btn ${activeTab === "vin" ? "is-active" : ""}`}
-            onClick={() => setActiveTab("vin")}
-          >
-            <Car size={15} aria-hidden="true" /> Vehicle VIN Check
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "spt"}
-            className={`prwora-seg-btn ${activeTab === "spt" ? "is-active" : ""}`}
-            onClick={() => setActiveTab("spt")}
-          >
-            <Globe2 size={15} aria-hidden="true" /> Substantial Presence
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "obbba"}
-            className={`prwora-seg-btn ${activeTab === "obbba" ? "is-active" : ""}`}
-            onClick={() => setActiveTab("obbba")}
-          >
-            <ShieldCheck size={15} aria-hidden="true" /> Schedule 1-A Estimator
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "530a"}
-            className={`prwora-seg-btn ${activeTab === "530a" ? "is-active" : ""}`}
-            onClick={() => setActiveTab("530a")}
-          >
-            <Baby size={15} aria-hidden="true" /> 530A &amp; § 6409
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "triage"}
-            className={`prwora-seg-btn ${activeTab === "triage" ? "is-active" : ""}`}
-            onClick={() => setActiveTab("triage")}
-          >
-            <Compass size={15} aria-hidden="true" /> Scope Triage
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "privacy"}
-            className={`prwora-seg-btn ${activeTab === "privacy" ? "is-active" : ""}`}
-            onClick={() => setActiveTab("privacy")}
-          >
-            <Lock size={15} aria-hidden="true" /> Workstation Privacy
-          </button>
+        <div
+          className="prwora-seg tools-tabs"
+          role="tablist"
+          aria-label="Volunteer calculators"
+          onKeyDown={handleTabKeyDown}
+        >
+          {TOOL_TABS.map(({ id, label, Icon }) => {
+            const selected = activeTab === id;
+            return (
+              <button
+                key={id}
+                id={`tool-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                className={`prwora-seg-btn ${selected ? "is-active" : ""}`}
+                onClick={() => setActiveTab(id)}
+              >
+                <Icon size={15} aria-hidden="true" /> {label}
+              </button>
+            );
+          })}
         </div>
 
-        {activeTab === "vin" && <VinDecoderTool />}
-        {activeTab === "spt" && <SubstantialPresenceTool />}
-        {activeTab === "obbba" && <Schedule1AEstimator />}
-        {activeTab === "530a" && <Childhood530ATool />}
-        {activeTab === "triage" && <ScopeTriageTool />}
-        {activeTab === "privacy" && <WorkstationPrivacyTool />}
+        {(
+          [
+            { id: "vin", node: <VinDecoderTool /> },
+            { id: "spt", node: <SubstantialPresenceTool /> },
+            { id: "obbba", node: <Schedule1AEstimator /> },
+            { id: "530a", node: <Childhood530ATool /> },
+            { id: "triage", node: <ScopeTriageTool /> },
+            { id: "privacy", node: <WorkstationPrivacyTool /> },
+          ] as const
+        ).map(({ id, node }) => (
+          <div
+            key={id}
+            role="tabpanel"
+            aria-labelledby={`tool-tab-${id}`}
+            {...(activeTab !== id ? ({ hidden: "until-found" } as Record<string, unknown>) : {})}
+            ref={(el) => {
+              if (!el) return;
+              el.onbeforematch = () => setActiveTab(id);
+            }}
+          >
+            {node}
+          </div>
+        ))}
       </div>
     </SiteShell>
   );

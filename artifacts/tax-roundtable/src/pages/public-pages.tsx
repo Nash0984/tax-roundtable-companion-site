@@ -1015,7 +1015,29 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
               <Link className="btn btn-outline" href="/errata/">
                 Browse publication corrections
               </Link>
+              {data.settings.groups_io_url && (
+                <External href={data.settings.groups_io_url}>
+                  {data.settings.groups_io_label || "Ask other volunteers on Groups.io"}
+                </External>
+              )}
             </div>
+            {data.topics.length > 0 && (
+              <section className="stack-gap" aria-label="Browse by topic">
+                <h2>Browse by topic</h2>
+                <div className="grid-2">
+                  {data.topics.map((topic) => (
+                    <Link
+                      key={topic.id}
+                      href={`/guides/?topic=${encodeURIComponent(topic.id)}`}
+                      className="card topic-card"
+                    >
+                      <h3>{topic.name}</h3>
+                      {topic.description && <p className="hint">{topic.description}</p>}
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
             <div className="card stack-gap">
               <SearchForm key={q} label="Search again" defaultValue={q} />
             </div>
