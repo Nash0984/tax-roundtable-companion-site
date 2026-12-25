@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { expandQuery, groupHits, indexDocuments, searchSite, searchWords, type SearchDocument } from "./site-search";
+
+const doc = (id: string, title: string, more: Partial<SearchDocument> = {}): SearchDocument => ({
+  id, title, group: "Tax prep guides", summary: "", href: `/${id}/`, keywords: "", body: "", ...more,
+});
+const index = indexDocuments([
+  doc("aotc", "American Opportunity Credit, most per student", { group: "Tax numbers", taxYear: 2026 }),
+  doc("aotc-old", "American Opportunity Credit, most per student", { group: "Tax numbers", taxYear: 2025 }),
+  doc("cp75", "CP75: The IRS is checking your credits", { group: "IRS letters and e-file rejects", keywords: "CP75 CP75A audit" }),
+  doc("ind507", "IND-507-01: Dependent already claimed", { group: "IRS letters and e-file rejects", keywords: "IND-507-01" }),
+  doc("marketplace", "Marketplace coverage and Form 8962", { keywords: "1095-a ptc" }),
+  doc("w2", "Check your W-2 before you file", { group: "Handouts to print", keywords: "handout" }),
+  doc("limits", "Income limits", { body: "The amount is $5,300 for 2026. Credits may apply." }),
+]);
+const synonyms = [
+  { phrase: "education credit", means: ["american opportunity"] },
+  { phrase: "credit", means: ["wrong"] },
+  { phrase: "health insurance", means: ["marketplace"] },
+];
+const find = (query: string, taxYear?: number) => searchSite(index, query, { synonyms, taxYear }).map((hit) => hit.id);
+
+describe("site search", () => {
+  it("finds a form or code however it is typed", () => {
+    for (const query of ["1095-A", "1095a", "1095 A", "form 1095-A"]) assert.ok(find(query)[0] === "marketplace", query);
+    for (const query of ["CP75", "cp 75", "cp-75", "CP75A"]) assert.equal(find(query)[0], "cp75", query);
+    for (const query of ["IND-507", "ind 507", "ind-507-01"]) assert.deepEqual(find(query), ["ind507"], query);
+    for (const query of ["W-2", "w2"]) assert.deepEqual(find(query), ["w2"], query);
+  });
+
+  it("finds a dollar amount with or without the comma", () => {
+    for (const query of ["$5,300", "5300"]) assert.deepEqual(find(query), ["limits"], query);
+  });
+
+  it("understands everyday words", () => {
+    assert.deepEqual(find("education credit", 2026).slice(0, 1), ["aotc"]);
+    assert.deepEqual(find("health insurance"), ["marketplace"]);
+  });
+
+  it("ignores small words and plurals", () => {
+    assert.ok(find("how do I check my W-2?").includes("w2"));
+    assert.ok(find("income limit").includes("limits"));
+    assert.ok(find("dependents").includes("ind507"));
+  });
+
+  it("needs every word to match, and does not match letters inside words", () => {
+    assert.deepEqual(find("marketplace unicorn"), []);
+    assert.deepEqual(find("ket"), []);
+    assert.deepEqual(find(""), []);
+    assert.deepEqual(find("  ? "), []);
+  });
+
+  it("puts a title match above a match in the text", () => {
+    const ids = find("credit", 2026);
+    assert.ok(ids.indexOf("aotc") < ids.indexOf("limits"));
+  });
+
+  it("puts the exact words above longer words and scattered ones", () => {
+    const refunds = indexDocuments([
+      doc("actc", "Refundable part of the status credit"),
+      doc("hold", "Refund status is on hold"),
+      doc("both", "Status of a late refund"),
+    ]);
+    assert.deepEqual(searchSite(refunds, "refund status").map((hit) => hit.id), ["hold", "both", "actc"]);
+  });
+
+  it("keeps other tax years out unless asked", () => {
+    assert.deepEqual(find("american opportunity", 2026), ["aotc"]);
+    assert.deepEqual(find("american opportunity").sort(), ["aotc", "aotc-old"]);
+  });
+
+  it("groups hits with the best group first", () => {
+    const groups = groupHits(searchSite(index, "credits", { synonyms: [], taxYear: 2026 }));
+    assert.equal(groups[0]!.hits[0]!.id, "aotc");
+    assert.equal(new Set(groups.map((g) => g.group)).size, groups.length);
+  });
+
+  it("splits words the way people type them", () => {
+    assert.deepEqual(searchWords("Form 1095-A, $1,234"), ["form", "1095", "a", "1095a", "1234"]);
+    assert.deepEqual(expandQuery("What is the education credit?", synonyms)[1], ["american", "opportunity"]);
+  });
+});

@@ -291,6 +291,8 @@ export interface SiteBootstrapData {
   settings: Record<string, string>;
   rejectCodes?: RejectCodeRecord[];
   letters: IrsLetterRecord[];
+  /** Everyday words, and the site's words for the same thing. */
+  searchSynonyms: { phrase: string; means: string[] }[];
   hotTopics?: HotTopicRecord[];
 }
 
@@ -765,15 +767,17 @@ export function useSiteData(): SiteDataContextValue {
   return ctx;
 }
 
-export function useTrainingData() {
+export function useTrainingData(enabled = true) {
   return useQuery<SiteTrainingData, Error>({
+    enabled,
     queryKey: ["site-training"],
     queryFn: () => fetchJson<SiteTrainingData>("api/site/training"),
   });
 }
 
-export function useHandouts() {
+export function useHandouts(enabled = true) {
   return useQuery<{ handouts: HandoutRecord[] }, Error>({
+    enabled,
     queryKey: ["handouts"],
     queryFn: () => fetchJson<{ handouts: HandoutRecord[] }>("api/handouts"),
   });
@@ -854,15 +858,6 @@ export const formatDate = (iso: string) =>
 
 export const topicNameFromList = (topics: TopicAreaRecord[], id: string) =>
   topics.find((topic) => topic.id === id)?.name ?? id;
-
-export const textMatch = (text: string, query: string) => {
-  const terms = query
-    .toLowerCase()
-    .replace(/["'‘’“”]/g, "")
-    .split(/[\s,]+/)
-    .filter(Boolean);
-  return terms.length > 0 && terms.every((term) => text.toLowerCase().includes(term));
-};
 
 export function formatTaxYearsRange(seasons: TaxSeasonRecord[]): string {
   const years = seasons.map((s) => s.taxYear);
