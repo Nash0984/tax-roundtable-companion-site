@@ -1,6 +1,9 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { closeNeonPool } from "@workspace/db/neon";
 import app from "./app";
 import { logger } from "./lib/logger";
+import { updateDatabaseOnStartup } from "./lib/startup-db-updates";
 
 const rawPort = process.env["PORT"];
 
@@ -14,6 +17,18 @@ const port = Number(rawPort);
 
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
+}
+
+// The image sets DB_DIR. The default is the repository's lib/db, from src/ or dist/.
+const dbDir =
+  process.env["DB_DIR"] ??
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../lib/db");
+
+try {
+  await updateDatabaseOnStartup(dbDir);
+} catch (err) {
+  logger.fatal({ err }, "Database update failed and was rolled back; not starting");
+  process.exit(1);
 }
 
 const server = app.listen(port, "0.0.0.0", (err) => {

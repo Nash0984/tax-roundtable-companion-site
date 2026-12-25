@@ -2,6 +2,47 @@
 
 This runbook summarizes the production infrastructure requirements and operational guardrails for Free Tax Prep Roundtable.
 
+## Database Updates on Deploy
+
+The server applies pending files from `lib/db/migrations/` and `lib/db/seeds/` before it starts listening. Nobody runs SQL by hand. The image sets `APPLY_DB_UPDATES=true`.
+
+- **Order**: `lib/db/src/update-list.ts` lists every file in the order it runs.
+- **Record**: each file that ran is named in `schema_migrations` and never runs again.
+- **Two starts at once**: a PostgreSQL advisory lock makes the second copy wait, then find nothing to do.
+- **One transaction**: all pending files commit together or not at all.
+- **Older files**: on the existing database, files up to seed 0015 are recorded without running, after a query confirms their tables or rows exist.
+
+### Adding an update
+
+1. Add the `.sql` file to `migrations/` or `seeds/` with a file name no other update uses.
+2. Append it to the end of `update-list.ts`, without `alreadyApplied`.
+3. Keep it compatible with the version already serving, which keeps running while the update applies and after a rollback. Add columns and tables first, and remove them in a later deploy.
+4. Do not use statements that cannot run in a transaction, such as `CREATE INDEX CONCURRENTLY`.
+5. Run the tests against a throwaway PostgreSQL 16 with pgvector (never the live database):
+
+```bash
+DB_UPDATES_TEST_URL=postgresql://postgres@localhost:5432/postgres pnpm --filter @workspace/db run test
+```
+
+Never edit a file that has already run. Add a new one.
+
+### When an update fails
+
+The new revision exits before listening, so Cloud Run fails the deploy and the previous revision keeps serving. The database is unchanged. Find the file and the PostgreSQL message:
+
+```bash
+gcloud run services logs read tax-roundtable --project tax-roundtable-prod --region us-east1 --limit 50
+```
+
+| Log message | Cause | Fix |
+| --- | --- | --- |
+| `Database update <file>: <error>` | The SQL failed. | Correct the file and deploy again. |
+| `does not show these older files as applied` | A table or row from an older file is absent. | Find out why. If the file never ran, run it once by hand. If the row was removed on purpose, insert the file name into `schema_migrations`. |
+| `permission denied` or `must be owner of` | `roundtable_app` lacks a right on that object. | Grant the right or transfer ownership once, as the database administrator, then deploy again. |
+| `canceling statement due to lock timeout` | Live traffic held a table for over 60 seconds. | Deploy again. |
+
+If the database is unreachable at startup, the server still starts, returns HTTP 503 and retries the updates every minute. Check the logs for `database unreachable` after a deploy.
+
 ## Storage Options: Neon PostgreSQL vs. Cloud Firestore
 
 - **Relational PostgreSQL on Neon (current monorepo)**: Uses `NEON_DATABASE_URL` with the 14-table relational schema in `lib/db/migrations/0002-relational-reference-schema.sql` and verified reference seed data in `lib/db/seeds/0002-seed-verified-reference-data.sql`. Database connections stay strictly server-side inside `artifacts/api-server/`.

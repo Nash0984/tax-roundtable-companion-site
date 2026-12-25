@@ -21,9 +21,13 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080
 ENV STATIC_PUBLIC_DIR=/app/public
+ENV APPLY_DB_UPDATES=true
+ENV DB_DIR=/app/db
 
 COPY --from=build /app/artifacts/api-server/dist ./dist
 COPY --from=build /app/artifacts/tax-roundtable/dist/public ./public
+COPY --from=build /app/lib/db/migrations ./db/migrations
+COPY --from=build /app/lib/db/seeds ./db/seeds
 
 USER node
 EXPOSE 8080
