@@ -18,7 +18,9 @@ import {
 import {
   plain,
   useSiteData,
+  useTrainingData,
   type SiteBootstrapData,
+  type SiteTrainingData,
   type TrainingRoleRecord,
   type TrainingStepRecord,
   type TrainingStepResource,
@@ -201,7 +203,7 @@ function RolePath({
   );
 }
 
-function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
+function TrainingPageContent({ data }: { data: SiteBootstrapData & SiteTrainingData }) {
   const activeSeason = data.taxSeasons.find((season) => season.isActive);
   const allSteps = useMemo(() => {
     const map = new Map<string, TrainingStepRecord>();
@@ -474,8 +476,18 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData }) {
 }
 
 export function TrainingPage() {
-  const { data, isLoading, error, refetch } = useSiteData();
-  if (isLoading && !data) {
+  const site = useSiteData();
+  const training = useTrainingData();
+  const data = useMemo(
+    () => (site.data && training.data ? { ...site.data, ...training.data } : undefined),
+    [site.data, training.data],
+  );
+  const error = site.error ?? training.error;
+  const refetch = () => {
+    if (!site.data) site.refetch();
+    if (!training.data) void training.refetch();
+  };
+  if (!data && !error) {
     return (
       <SiteShell section="training">
         <div className="wrap training-loading" role="status" aria-live="polite" aria-label="Loading training reference">
@@ -487,7 +499,7 @@ export function TrainingPage() {
       </SiteShell>
     );
   }
-  if (error && !data) {
+  if (!data) {
     return (
       <SiteShell section="training">
         <div className="wrap training-error" role="alert">
@@ -499,6 +511,5 @@ export function TrainingPage() {
       </SiteShell>
     );
   }
-  if (!data) return null;
   return <TrainingPageContent key={data.activeTaxYear} data={data} />;
 }

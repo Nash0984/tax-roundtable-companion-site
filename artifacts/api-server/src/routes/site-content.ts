@@ -17,10 +17,15 @@ import { publicWriteRateLimit } from "../middlewares/rate-limit";
 
 const BOOTSTRAP_CACHE_TTL_MS = 30_000;
 
+interface SitePayloads {
+  bootstrap: Record<string, unknown>;
+  training: Record<string, unknown>;
+}
+
 interface BootstrapCacheEntry {
   expiresAt: number;
-  payload?: Record<string, unknown>;
-  inflight?: Promise<Record<string, unknown>>;
+  payload?: SitePayloads;
+  inflight?: Promise<SitePayloads>;
 }
 
 const bootstrapCacheByPool = new WeakMap<object, BootstrapCacheEntry>();
@@ -477,9 +482,9 @@ function mapHomeTaskRow(
   );
 }
 
-async function loadBootstrapPayload(
+async function loadSitePayloads(
   pool: ReturnType<typeof getNeonPool>,
-): Promise<Record<string, unknown>> {
+): Promise<SitePayloads> {
   const [
     seasonsRes,
     topicsRes,
@@ -774,43 +779,7 @@ async function loadBootstrapPayload(
   });
   const trainingStepsById = new Map(trainingSteps.map((step) => [step.id, step]));
 
-  return {
-    isSample: false,
-    source: "neon",
-    contentAsOf,
-    activeTaxYear,
-    taxSeasons,
-    topics: topicsRes.rows.map((row) => ({
-      id: String(row.id),
-      name: String(row.name),
-      description: String(row.description ?? ""),
-      section: String(row.section ?? "tax_prep_reference"),
-    })),
-    starterSets: starterSetsRes.rows.map((row) => ({
-      id: String(row.id),
-      label: String(row.label),
-    })),
-    parameters: mappedParameters,
-    files: publicationsRes.rows.map(mapPublicationRow),
-    guides: resolvedGuides,
-    corrections: resolvedCorrections,
-    correctionsSync: {
-      lastSuccessAt: toIsoTimestamp(sheetSync?.last_success_at),
-      lastAttemptAt: toIsoTimestamp(sheetSync?.last_attempt_at),
-      lastAttemptSucceeded: sheetSync?.last_status === "ok",
-    },
-    links: linksRes.rows.map((row) => ({
-      id: String(row.id),
-      kind: String(row.kind),
-      title: String(row.title),
-      url: String(row.url),
-      description: String(row.description ?? ""),
-      sourceType: String(row.source_type ?? "other"),
-      sourceLabel: String(row.source_label ?? row.source_type ?? "other"),
-      topic: String(row.topic ?? "general"),
-      taxYear: row.tax_year !== null && row.tax_year !== undefined ? Number(row.tax_year) : null,
-      isCoreTrainingReference: Boolean(row.is_core_training_reference),
-    })),
+  const training = {
     trainingSteps,
     trainingReady: trainingRolesRes.rows.length > 0,
     trainingRoles: trainingRolesRes.rows.map((row) => {
@@ -865,53 +834,102 @@ async function loadBootstrapPayload(
       guideLabel: String(row.guide_label ?? ""),
       guideHref: String(row.guide_href ?? ""),
     })),
+  };
+
+  const bootstrap = {
+    isSample: false,
+    source: "neon",
+    contentAsOf,
+    activeTaxYear,
+    taxSeasons,
+    topics: topicsRes.rows.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      description: String(row.description ?? ""),
+      section: String(row.section ?? "tax_prep_reference"),
+    })),
+    starterSets: starterSetsRes.rows.map((row) => ({
+      id: String(row.id),
+      label: String(row.label),
+    })),
+    parameters: mappedParameters,
+    files: publicationsRes.rows.map(mapPublicationRow),
+    guides: resolvedGuides,
+    corrections: resolvedCorrections,
+    correctionsSync: {
+      lastSuccessAt: toIsoTimestamp(sheetSync?.last_success_at),
+      lastAttemptAt: toIsoTimestamp(sheetSync?.last_attempt_at),
+      lastAttemptSucceeded: sheetSync?.last_status === "ok",
+    },
+    links: linksRes.rows.map((row) => ({
+      id: String(row.id),
+      kind: String(row.kind),
+      title: String(row.title),
+      url: String(row.url),
+      description: String(row.description ?? ""),
+      sourceType: String(row.source_type ?? "other"),
+      sourceLabel: String(row.source_label ?? row.source_type ?? "other"),
+      topic: String(row.topic ?? "general"),
+      taxYear: row.tax_year !== null && row.tax_year !== undefined ? Number(row.tax_year) : null,
+      isCoreTrainingReference: Boolean(row.is_core_training_reference),
+    })),
+    trainingRoleOptions: trainingRolesRes.rows.map((row) => ({
+      id: String(row.id),
+      title: String(row.title),
+    })),
     prompts: resolvedPrompts,
     settings,
     rejectCodes: rejectCodesRes.rows.map(mapRejectCodeRow),
     hotTopics: hotTopicsRes.rows.map(mapHotTopicRow),
   };
+
+  return { bootstrap, training };
+}
+
+async function getSitePayloads(pool: ReturnType<typeof getNeonPool>): Promise<SitePayloads> {
+  const existing = bootstrapCacheByPool.get(pool);
+  if (existing?.payload && existing.expiresAt > Date.now()) return existing.payload;
+
+  let inflight = existing?.inflight;
+  if (!inflight) {
+    inflight = loadSitePayloads(pool);
+    bootstrapCacheByPool.set(pool, { expiresAt: 0, inflight });
+  }
+
+  try {
+    const payload = await inflight;
+    bootstrapCacheByPool.set(pool, {
+      expiresAt: Date.now() + BOOTSTRAP_CACHE_TTL_MS,
+      payload,
+    });
+    return payload;
+  } catch (err) {
+    if (bootstrapCacheByPool.get(pool)?.inflight === inflight) {
+      bootstrapCacheByPool.delete(pool);
+    }
+    throw err;
+  }
 }
 
 export function createSiteContentRouter(deps: SiteContentRouterDeps = {}): IRouter {
   const router: IRouter = Router();
   const resolvePool = () => (deps.getPool ? deps.getPool() : getNeonPool());
 
-router.get("/site/bootstrap", async (_req, res) => {
+async function sendSitePayload(res: Response, part: keyof SitePayloads): Promise<void> {
   try {
     const pool = resolvePool();
-    const now = Date.now();
-    const existing = bootstrapCacheByPool.get(pool);
-
-    if (existing?.payload && existing.expiresAt > now) {
-      res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
-      res.json(existing.payload);
-      return;
-    }
-
-    let inflight = existing?.inflight;
-    if (!inflight) {
-      inflight = loadBootstrapPayload(pool);
-      bootstrapCacheByPool.set(pool, { expiresAt: 0, inflight });
-    }
-
-    try {
-      const payload = await inflight;
-      bootstrapCacheByPool.set(pool, {
-        expiresAt: Date.now() + BOOTSTRAP_CACHE_TTL_MS,
-        payload,
-      });
-      res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
-      res.json(payload);
-    } catch (err) {
-      if (bootstrapCacheByPool.get(pool)?.inflight === inflight) {
-        bootstrapCacheByPool.delete(pool);
-      }
-      throw err;
-    }
+    const payloads = await getSitePayloads(pool);
+    res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
+    res.json(payloads[part]);
   } catch (err) {
-    handleDbError(res, err, "GET /api/site/bootstrap");
+    handleDbError(res, err, `GET /api/site/${part}`);
   }
-});
+}
+
+router.get("/site/bootstrap", (_req, res) => sendSitePayload(res, "bootstrap"));
+
+// Training steps and role paths are large and only the training page needs them.
+router.get("/site/training", (_req, res) => sendSitePayload(res, "training"));
 
 router.get("/reject-codes", async (req, res) => {
   try {

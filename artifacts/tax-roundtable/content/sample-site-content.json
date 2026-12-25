@@ -169,8 +169,7 @@
     { "id": "irs-volunteer-alerts", "title": "IRS Quality and tax alerts for volunteer programs", "kind": "starter-link", "url": "https://www.irs.gov/individuals/quality-and-tax-alerts-for-irs-volunteer-programs", "description": "Official IRS page for current and prior volunteer alerts; it currently lists VTA 2027-01." },
     { "id": "irs-vita-tce-grants", "title": "IRS VITA and TCE grants", "kind": "starter-link", "url": "https://www.irs.gov/individuals/irs-vita-and-tce-grants", "description": "Official IRS grant program information." },
     { "id": "taxslayer-support", "title": "TaxSlayer VITA/TCE Springboard", "kind": "starter-link", "url": "https://vita.taxslayerpro.com/", "description": "Official support portal and knowledge base. The publicly linked Pro Desktop guide is from 2024; confirm the current edition in the portal." },
-    { "id": "vitaquality-resources", "title": "Society for Free Tax Assistance", "kind": "starter-link", "url": "https://www.vitaquality.org/", "description": "Independent volunteer tax-preparation resource hub; not an IRS site." },
-    { "id": "vitaresources-community", "title": "VITA Resources", "kind": "starter-link", "url": "https://vitaresources.net/", "description": "Independent community resource site for VITA/TCE volunteers; not an IRS site." }
+    { "id": "vitaquality-resources", "title": "Society for Free Tax Assistance", "kind": "starter-link", "url": "https://www.vitaquality.org/", "description": "Independent volunteer tax-preparation resource hub; not an IRS site." }
   ],
   "topicSignalsMonth": "",
   "topicSignals": []

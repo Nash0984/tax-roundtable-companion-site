@@ -31,7 +31,7 @@ describe("sample site content validation", () => {
     assert.equal(content.guides.length, 2);
     assert.equal(content.corrections.length, 2);
     assert.equal(content.files.length, 6);
-    assert.equal(content.links.length, 7);
+    assert.equal(content.links.length, 6);
 
     for (const file of content.files) {
       assert.ok(file.externalUrl?.startsWith("https://"), `Expected HTTPS URL for ${file.id}`);

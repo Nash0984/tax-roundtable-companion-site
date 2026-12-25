@@ -271,14 +271,18 @@ export interface SiteBootstrapData {
   corrections: LiveCorrection[];
   correctionsSync: CorrectionsSyncStatus;
   links: SiteLink[];
-  trainingSteps: TrainingStepRecord[];
-  trainingReady: boolean;
-  trainingRoles: TrainingRoleRecord[];
-  trainingTracks: TrainingTrackRecord[];
+  trainingRoleOptions: { id: string; title: string }[];
   prompts: SitePromptRecord[];
   settings: Record<string, string>;
   rejectCodes?: RejectCodeRecord[];
   hotTopics?: HotTopicRecord[];
+}
+
+export interface SiteTrainingData {
+  trainingSteps: TrainingStepRecord[];
+  trainingReady: boolean;
+  trainingRoles: TrainingRoleRecord[];
+  trainingTracks: TrainingTrackRecord[];
 }
 
 export interface SyncStateRecord {
@@ -714,6 +718,13 @@ export function useSiteData(): SiteDataContextValue {
     throw new Error("useSiteData must be used inside SiteDataProvider");
   }
   return ctx;
+}
+
+export function useTrainingData() {
+  return useQuery<SiteTrainingData, Error>({
+    queryKey: ["site-training"],
+    queryFn: () => fetchJson<SiteTrainingData>("api/site/training"),
+  });
 }
 
 export function useModeratorData(enabled = true) {

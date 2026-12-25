@@ -507,6 +507,32 @@ describe("API server endpoints", () => {
         }[];
         guides: { title: string; summary: string; shortAnswer: string; helpful: { yes: number; no: number } }[];
         corrections: { whatIsWrong: string; whatToDoInstead: string }[];
+        trainingRoleOptions: { id: string; title: string }[];
+        prompts: { label: string }[];
+        correctionsSync: { lastAttemptSucceeded: boolean };
+        settings: Record<string, string>;
+      };
+
+      assert.equal(body.source, "neon");
+      assert.equal(body.activeTaxYear, 2026);
+      assert.equal(body.contentAsOf, "2026-02-05");
+      assert.equal(body.guides[0]?.title, "Qualifying Relative (2026)");
+      assert.equal(body.guides[0]?.summary, "Limit is $5,300 (prior 2025: $5,200).");
+      assert.equal(body.guides[0]?.shortAnswer, "Active year 2026 limit: $5,300.");
+      assert.deepEqual(body.guides[0]?.helpful, { yes: 4, no: 1 });
+      assert.equal(body.corrections[0]?.whatIsWrong, "Shows $5,200 instead of $5,300.");
+      assert.equal(body.corrections[0]?.whatToDoInstead, "Use $5,300.");
+      assert.equal(body.prompts[0]?.label, "Check 2026 limit ($5,300)");
+      assert.equal(body.links[0]?.sourceLabel, "IRS");
+      assert.equal(body.links[0]?.isCoreTrainingReference, true);
+      assert.deepEqual(body.trainingRoleOptions, [{ id: "preparer", title: "Tax return preparer" }]);
+      for (const key of ["trainingSteps", "trainingRoles", "trainingTracks", "trainingReady"]) {
+        assert.equal(key in body, false, `${key} belongs to /api/site/training`);
+      }
+
+      const trainingRes = await fetch(`${baseUrl}/api/site/training`);
+      assert.equal(trainingRes.status, 200);
+      const training = (await trainingRes.json()) as {
         trainingSteps: {
           id: string;
           title: string;
@@ -538,24 +564,8 @@ describe("API server endpoints", () => {
           resources: { id: string; sourceType: string; sourceLabel: string }[];
         }[];
         trainingTracks: { id: string; title: string; guideHref: string }[];
-        prompts: { label: string }[];
-        correctionsSync: { lastAttemptSucceeded: boolean };
-        settings: Record<string, string>;
       };
-
-      assert.equal(body.source, "neon");
-      assert.equal(body.activeTaxYear, 2026);
-      assert.equal(body.contentAsOf, "2026-02-05");
-      assert.equal(body.guides[0]?.title, "Qualifying Relative (2026)");
-      assert.equal(body.guides[0]?.summary, "Limit is $5,300 (prior 2025: $5,200).");
-      assert.equal(body.guides[0]?.shortAnswer, "Active year 2026 limit: $5,300.");
-      assert.deepEqual(body.guides[0]?.helpful, { yes: 4, no: 1 });
-      assert.equal(body.corrections[0]?.whatIsWrong, "Shows $5,200 instead of $5,300.");
-      assert.equal(body.corrections[0]?.whatToDoInstead, "Use $5,300.");
-      assert.equal(body.prompts[0]?.label, "Check 2026 limit ($5,300)");
-      assert.equal(body.links[0]?.sourceLabel, "IRS");
-      assert.equal(body.links[0]?.isCoreTrainingReference, true);
-      assert.deepEqual(body.trainingSteps[0], {
+      assert.deepEqual(training.trainingSteps[0], {
         id: "ethics-intake",
         title: "Complete ethics training",
         description: "Complete annual training.",
@@ -577,15 +587,15 @@ describe("API server endpoints", () => {
           },
         ],
       });
-      assert.equal(body.trainingReady, true);
-      assert.deepEqual(body.trainingRoles[0], {
+      assert.equal(training.trainingReady, true);
+      assert.deepEqual(training.trainingRoles[0], {
         id: "preparer",
         title: "Tax return preparer",
         duties: "Prepare assigned returns.",
         certificationGuidance: "Tax-law certification is required.",
         guideLabel: "Browse tax guides",
         guideHref: "/guides/?topic=tax-law-and-forms",
-        steps: [body.trainingSteps[0]],
+        steps: [training.trainingSteps[0]],
         resources: [
           {
             id: "irs-pub-5166-certification",
@@ -599,7 +609,7 @@ describe("API server endpoints", () => {
           },
         ],
       });
-      assert.deepEqual(body.trainingTracks[0], {
+      assert.deepEqual(training.trainingTracks[0], {
         id: "basic",
         kicker: "Core preparer",
         title: "Basic",
@@ -640,6 +650,15 @@ describe("API server endpoints", () => {
       assert.equal(body.settings.groups_io_url, undefined);
       assert.equal(body.settings.peer_bar_text, undefined);
       assert.equal(body.settings.footer_disclaimer, undefined);
+    });
+  });
+
+  describe("GET /api/site/training", () => {
+    it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
+      const res = await fetch(`${baseUrl}/api/site/training`);
+      assert.equal(res.status, 503);
+      const body = (await res.json()) as { code: string };
+      assert.equal(body.code, "DB_NOT_CONFIGURED");
     });
   });
 

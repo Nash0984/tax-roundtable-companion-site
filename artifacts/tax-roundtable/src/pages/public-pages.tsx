@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { PrworaEligibilityChecker } from "@/components/prwora-checker";
+import { WorkstationPrivacyCheck } from "@/components/workstation-privacy-check";
 import {
   Badge,
   Breadcrumbs,
@@ -1616,9 +1617,9 @@ function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
               </p>
             </div>
             <div className="figures-row-actions">
-              <Link className="btn btn-outline" href="/tools/?tab=privacy">
-                Open laptop privacy check
-              </Link>
+              <a className="btn btn-outline" href="#laptop-privacy">
+                Go to laptop privacy check
+              </a>
               {readyCount > 0 && (
                 <button type="button" className="btn-link" onClick={resetOpsChecks}>
                   <RotateCcw size={14} aria-hidden="true" /> Reset
@@ -1644,6 +1645,8 @@ function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
             })}
           </ul>
         </section>
+
+        <WorkstationPrivacyCheck />
 
         <div className="grid grid-2 files-top">
           <section className="card">
