@@ -74,6 +74,7 @@ describe("CORS origin allow-list and site title cache", () => {
   it("allows same-origin, Railway production, and localhost in non-production while blocking arbitrary origins", () => {
     assert.equal(isAllowedCorsOrigin(undefined), true);
     assert.equal(isAllowedCorsOrigin("https://taxroundtable.up.railway.app"), true);
+    assert.equal(isAllowedCorsOrigin("https://tax-roundtable.cloud.run"), true);
     assert.equal(isAllowedCorsOrigin("http://localhost:20756"), true);
     assert.equal(isAllowedCorsOrigin("https://evil.example.com"), false);
     assert.equal(isAllowedCorsOrigin("not-a-valid-url"), false);

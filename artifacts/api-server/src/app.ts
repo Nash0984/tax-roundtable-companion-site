@@ -125,7 +125,10 @@ export function isAllowedCorsOrigin(origin: string | undefined): boolean {
   }
 
   const normalized = parsed.origin.toLowerCase();
-  const allowed = new Set<string>(["https://taxroundtable.up.railway.app"]);
+  const allowed = new Set<string>([
+    "https://taxroundtable.up.railway.app",
+    "https://tax-roundtable.cloud.run",
+  ]);
 
   const explicit = process.env["CORS_ALLOWED_ORIGINS"] ?? "";
   for (const item of explicit.split(",")) {
