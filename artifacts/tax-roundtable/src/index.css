@@ -29,7 +29,7 @@
   --font-mono: "Roboto Mono", ui-monospace, Consolas, monospace;
 }
 
-/* USWDS 3.14.0-aligned theme tokens for Tailwind & Clerk utilities */
+/* USWDS 3.14.0-aligned theme tokens for Tailwind utilities */
 :root {
   --background: 60 17% 95%;
   --foreground: 0 0% 11%;

@@ -95,14 +95,14 @@ async function requireSiteModerator(
   const access = await resolvePartnerAccess(req, pool, authDeps);
   if (!access.authenticated || !access.userId) {
     res.status(401).json({
-      error: "Sign in with a verified moderator account to manage site settings.",
+      error: "Sign in with a verified moderator account to manage volunteer reference content.",
       code: "UNAUTHORIZED",
     });
     return false;
   }
   if (!access.verifiedMember || !isModeratorRole(access.role)) {
     res.status(403).json({
-      error: "Verified moderator access is required to manage site settings.",
+      error: "Verified moderator access is required to manage volunteer reference content.",
       code: "MODERATOR_REQUIRED",
     });
     return false;

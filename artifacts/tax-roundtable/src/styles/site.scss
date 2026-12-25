@@ -1378,9 +1378,6 @@ textarea.input { min-height: 128px; resize: vertical; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .footer-links a { min-height: 44px; }
 
-/* Clerk input placeholder contrast */
-.cl-formFieldInput::placeholder { color: #565C65; opacity: 1; }
-
 /* Unified USWDS section intro & sub-navigation across all tabs */
 .section-intro {
   background: var(--b5);
