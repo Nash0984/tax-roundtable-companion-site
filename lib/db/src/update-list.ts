@@ -352,4 +352,8 @@ export const DB_UPDATES: DbUpdate[] = [
     alreadyApplied: "SELECT EXISTS (SELECT 1 FROM handouts)",
     runIfAbsent: true,
   },
+  { file: "seeds/0018-correct-reject-codes.sql" },
+  { file: "seeds/0019-remove-certification-test-answers.sql" },
+  { file: "seeds/0020-correct-source-links.sql" },
+  { file: "seeds/0021-add-program-income-guidelines.sql" },
 ];

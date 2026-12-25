@@ -551,7 +551,7 @@ export function FloatingAssistant() {
         className={`floating-assistant-launcher${drawerOpen ? " is-open" : ""}`}
         data-testid="button-floating-assistant"
         aria-expanded={drawerOpen}
-        aria-label={drawerOpen ? "Close the Tax law assistant" : "Open the Tax law assistant"}
+        aria-label={drawerOpen ? "Close the Tax law assistant" : "Ask the Tax law assistant"}
         onClick={() => setDrawerOpen(!drawerOpen)}
       >
         {drawerOpen ? <X size={18} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}

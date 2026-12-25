@@ -88,7 +88,7 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
   function copyFix(item: RejectCodeRecord) {
     const lines = [
       `${item.code} — ${item.title}`,
-      `Where in TaxSlayer: ${item.taxslayerPath}`,
+      ...(item.taxslayerPath ? [`Where in TaxSlayer: ${item.taxslayerPath}`] : []),
       ...item.fixSteps.map((step, i) => `${i + 1}. ${step}`),
       `Source: ${item.authorityCitation}`,
     ];
@@ -168,7 +168,7 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
             {codes.length > 0 && <button type="button" className="btn btn-outline" onClick={() => { setQuery(""); setSelectedCategory("all"); }}>Clear filters</button>}
           </div>
         ) : (
-          <div className="reject-accordion" role="list">
+          <ul className="reject-accordion">
             {filtered.map((item, idx) => {
               const authorityHref = safeHttpsHref(item.authorityUrl);
               const open = isExpanded(item.code, idx);
@@ -176,9 +176,8 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
                 (_, stepIdx) => Boolean(checkedSteps[`${item.code}::${stepIdx}`]),
               ).length;
               return (
-                <article
+                <li
                   key={item.code}
-                  role="listitem"
                   className={`reject-row${open ? " is-open" : ""}`}
                   data-testid={`card-reject-${item.code}`}
                 >
@@ -329,10 +328,10 @@ function RejectCodesContent({ data }: { data: SiteBootstrapData }) {
                       </div>
                     </div>
                   )}
-                </article>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </div>
       {handoutItem && (

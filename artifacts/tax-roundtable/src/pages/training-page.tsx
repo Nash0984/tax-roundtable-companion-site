@@ -86,11 +86,13 @@ function StepCard({
   number,
   complete,
   onToggle,
+  heading: Heading,
 }: {
   step: TrainingStepRecord;
   number: number;
   complete: boolean;
   onToggle: () => void;
+  heading: "h3" | "h4";
 }) {
   return (
     <li className={`training-step${complete ? " is-complete" : ""}`} id={`training-step-${step.id}`}>
@@ -103,7 +105,7 @@ function StepCard({
           {step.topic && <span>{formatTopic(step.topic)}</span>}
           {step.taxYear && <span>Tax year {step.taxYear}</span>}
         </div>
-        <h4>{plain(step.title)}</h4>
+        <Heading>{plain(step.title)}</Heading>
         {step.description && <p>{plain(step.description)}</p>}
         <ResourceList resources={step.resources} />
         <button
@@ -184,6 +186,7 @@ function RolePath({
         <ol className="training-step-list">
           {roleSteps.map((step, index) => (
             <StepCard
+              heading="h4"
               key={step.id}
               step={step}
               number={index + 1}
@@ -305,7 +308,6 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData & SiteTrainingD
               tone="info"
               title="Reference only — not official certification"
               summary="Verify requirements with the IRS and your site; checklist saves only in this browser"
-              role="note"
             >
               <p>
                 Roundtable does not prepare returns, schedule appointments, issue certification, or
@@ -342,6 +344,7 @@ function TrainingPageContent({ data }: { data: SiteBootstrapData & SiteTrainingD
                 <ol className="training-step-list training-universal-list">
                   {universalSteps.map((step, index) => (
                     <StepCard
+                      heading="h3"
                       key={step.id}
                       step={step}
                       number={index + 1}

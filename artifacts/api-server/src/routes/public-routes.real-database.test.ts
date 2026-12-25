@@ -102,7 +102,7 @@ describe(
       const byText = await getJson("/api/reject-codes?q=1095-A");
       assert.deepEqual(byText.rejectCodes.map((r: Json) => r.code), ["F8962-070"]);
       const byCategory = await getJson(`/api/reject-codes?category=${encodeURIComponent("Prior-Year AGI")}`);
-      assert.deepEqual(byCategory.rejectCodes.map((r: Json) => r.code), ["IND-031-04"]);
+      assert.deepEqual(byCategory.rejectCodes.map((r: Json) => r.code), ["IND-031-04", "IND-032-04"]);
     });
 
     it("lists active handouts and tax figures only", async () => {
@@ -144,6 +144,24 @@ describe(
       assert.match(c3.whatIsWrong, /\$5,300.*\$5,200/);
       assert.ok(!list.items.some((item: Json) => item.id === "correction-pub-4012-p-b-25"));
       assert.match(await getText("/api/errata/feed.xml"), /\$5,300/);
+    });
+
+    it("gives each duplicate-claim reject its own meaning", async () => {
+      const { rejectCodes } = await getJson("/api/reject-codes");
+      const title = (code: string) => rejectCodes.find((r: Json) => r.code === code)?.title;
+      assert.match(title("IND-507-01"), /^Dependent already claimed/);
+      assert.match(title("IND-516-01"), /^Filer is claimed as a dependent/);
+      assert.match(title("IND-517-02"), /^Dependent filed their own return/);
+      assert.match(title("R0000-902-01"), /^Return already accepted/);
+      assert.match(title("SH-F1040-520-01"), /^Schedule H employer number/);
+      for (const code of rejectCodes) assert.match(code.authorityUrl, /^https:\/\//, code.code);
+    });
+
+    it("gives no answer to a certification test question", async () => {
+      const bodies = await Promise.all(["/api/site/bootstrap", "/api/errata", "/api/errata/feed.xml"].map(getText));
+      for (const body of bodies) {
+        assert.doesNotMatch(body, /Q#\d+ = |select option [A-D]\b|b\. French|scoring key|answer key/i);
+      }
     });
 
     it("never sends an unfilled placeholder to a visitor", async () => {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -17,6 +17,9 @@ const nameOf = (update: DbUpdate) => path.basename(update.file);
 const older = DB_UPDATES.filter((update) => update.alreadyApplied && !update.runIfAbsent);
 const HANDOUTS = ["0013-handouts.sql", "0017-seed-handouts.sql"];
 const TRIM = "0016-trim-home-tasks-and-community-link.sql";
+// The list as it stood when it was introduced. Later files change content on purpose.
+const FIRST_LIST = DB_UPDATES.slice(0, DB_UPDATES.findIndex((u) => nameOf(u) === HANDOUTS[1]) + 1);
+const LATER = DB_UPDATES.slice(FIRST_LIST.length).map(nameOf);
 const POOL_SIZE = 4;
 // Error text naming the failed file and cause: matches "seeds/9002-bad.sql: division by zero", rejects "9002-bad.sql".
 const FAILED_SEED = /9002-bad\.sql.*division by zero/;
@@ -151,6 +154,15 @@ describe("applying database updates", { skip: !adminUrl && "DB_UPDATES_TEST_URL 
     return { dir, updates };
   }
 
+  /** A copy of the SQL folder holding only the files of FIRST_LIST. */
+  async function firstListFolder() {
+    const dir = await mkdtemp(path.join(tmpdir(), "db-updates-"));
+    folders.push(dir);
+    await Promise.all(["migrations", "seeds"].map((folder) => mkdir(path.join(dir, folder))));
+    await Promise.all(FIRST_LIST.map((u) => cp(path.join(dbDir, u.file), path.join(dir, u.file))));
+    return { dir };
+  }
+
   it("builds an empty database from nothing and records every file", async () => {
     const pool = await freshDatabase();
     const result = await run(pool);
@@ -182,14 +194,15 @@ describe("applying database updates", { skip: !adminUrl && "DB_UPDATES_TEST_URL 
     const editsBefore = await edited();
     const recordedByHand = await ledger(pool);
 
-    const result = await run(pool);
+    const { dir } = await firstListFolder();
+    const result = await run(pool, { dir, updates: FIRST_LIST });
 
     assert.deepEqual(result.applied, [TRIM, ...HANDOUTS]);
     assert.deepEqual(
       result.markedApplied,
       older.map(nameOf).filter((name) => !recordedByHand.includes(name)),
     );
-    assert.deepEqual(await ledger(pool), DB_UPDATES.map(nameOf).sort());
+    assert.deepEqual(await ledger(pool), FIRST_LIST.map(nameOf).sort());
     assert.deepEqual(await edited(), editsBefore);
     const link = await pool.query("SELECT is_active FROM site_links WHERE id = 'vitaresources-community'");
     assert.equal(link.rows[0].is_active, false);
@@ -205,10 +218,32 @@ describe("applying database updates", { skip: !adminUrl && "DB_UPDATES_TEST_URL 
 
     const result = await run(pool);
 
-    assert.deepEqual(result.applied, [TRIM]);
+    assert.deepEqual(result.applied, [TRIM, ...LATER]);
     assert.ok(result.markedApplied.includes("0017-seed-handouts.sql"));
     const { rows } = await pool.query("SELECT DISTINCT title FROM handouts");
     assert.deepEqual(rows, [{ title: "Edited by hand" }]);
+  });
+
+  it("corrects the two reject codes that carried another code's meaning, unless a moderator changed them", async () => {
+    const meaning = async (pool: pg.Pool) => {
+      const { rows } = await pool.query(
+        "SELECT code, title FROM efile_reject_codes WHERE code IN ('IND-516-01', 'SH-F1040-520-01') ORDER BY code",
+      );
+      return rows.map((row) => row.title);
+    };
+    const untouched = await liveLikeDatabase();
+    await run(untouched);
+    assert.deepEqual(await meaning(untouched), [
+      "Filer is claimed as a dependent on another return",
+      "Schedule H employer number does not match",
+    ]);
+
+    const changed = await liveLikeDatabase();
+    await changed.query("UPDATE efile_reject_codes SET title = 'Moderator title', summary = 'Moderator summary'");
+    await run(changed);
+    assert.deepEqual(await meaning(changed), ["Moderator title", "Moderator title"]);
+    const { rows } = await changed.query("SELECT title FROM efile_reject_codes WHERE code = 'IND-507-01'");
+    assert.equal(rows[0].title, "Dependent already claimed on another accepted return");
   });
 
   it("stops without changing anything when an existing database lacks an older file", async () => {
@@ -236,7 +271,7 @@ describe("applying database updates", { skip: !adminUrl && "DB_UPDATES_TEST_URL 
     const results = await Promise.all([run(pool, { dir, updates }), run(pool, { dir, updates })]);
     const [idle, worked] = results.map((r) => r.applied).sort((a, b) => a.length - b.length);
     assert.deepEqual(idle, []);
-    assert.deepEqual(worked, [TRIM, ...HANDOUTS, "9001-once.sql"]);
+    assert.deepEqual(worked, [TRIM, ...HANDOUTS, ...LATER, "9001-once.sql"]);
     const { rows } = await pool.query("SELECT count(*)::int AS n FROM once_log");
     assert.equal(rows[0].n, 1);
   });
