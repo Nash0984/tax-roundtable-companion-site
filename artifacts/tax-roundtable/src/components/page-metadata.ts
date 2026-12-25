@@ -74,7 +74,17 @@ const pages: Record<string, PageMetadata> = {
   "/tools": {
     title: "Calculators and checks | Tax prep reference",
     description:
-      "No-PII volunteer tools: car VIN assembly check, Substantial Presence Test, new 2025–2028 deductions, 530A accounts, scope triage, and refund cutoff dates.",
+      "Quick checks for a tax site: can we prepare this return, tips and overtime deductions, where a car was built, old refund deadlines and more.",
+    noIndex: false,
+  },
+  "/privacy": {
+    title: "Privacy",
+    description: "What this site saves, what it sends, and who gets it. It has no place for client information.",
+    noIndex: false,
+  },
+  "/accessibility": {
+    title: "Accessibility",
+    description: "How this site was checked for accessibility, known problems, and how to report one.",
     noIndex: false,
   },
   "/training": {

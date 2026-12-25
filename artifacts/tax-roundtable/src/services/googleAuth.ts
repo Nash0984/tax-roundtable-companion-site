@@ -58,6 +58,26 @@ export function setAccessToken(token: string, expiresInSeconds = DEFAULT_EXPIRY_
   tokenExpiryTime = Date.now() + (expiresInSeconds - EXPIRY_BUFFER_S) * 1000;
 }
 
+const SIGN_IN_SCRIPT = "https://accounts.google.com/gsi/client";
+let scriptLoad: Promise<void> | null = null;
+
+/** Loads Google's sign-in script the first time it is needed, so other pages never contact Google. */
+export function loadGoogleSignIn(): Promise<void> {
+  if (window.google?.accounts?.oauth2) return Promise.resolve();
+  scriptLoad ??= new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = SIGN_IN_SCRIPT;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      scriptLoad = null;
+      reject(new Error("Google sign-in could not load. Check the connection and try again."));
+    };
+    document.head.append(script);
+  });
+  return scriptLoad;
+}
+
 export function initGoogleAuth(clientId = resolveClientId()): void {
   if (authInitialized || typeof window === "undefined" || !window.google?.accounts?.oauth2) return;
   if (!clientId || clientId.startsWith("YOUR_CLIENT_ID")) {
@@ -109,7 +129,10 @@ export async function getAccessToken(
 ): Promise<string> {
   if (hasValidAccessToken() && cachedAccessToken) return cachedAccessToken;
   if (!options.interactive) throw new Error("Not authenticated");
-  if (!authInitialized) initGoogleAuth();
+  if (!authInitialized && isWorkspaceAuthConfigured()) {
+    await loadGoogleSignIn();
+    initGoogleAuth();
+  }
   if (!tokenClient) {
     throw new Error(
       "Google Workspace sign-in is not configured (missing VITE_GOOGLE_CLIENT_ID or GSI script).",

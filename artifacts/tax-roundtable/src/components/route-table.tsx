@@ -42,6 +42,9 @@ const FiguresPage = lazy(() =>
 const LettersAndRejectsPage = lazy(() =>
   import("@/pages/letters-and-rejects-page").then((m) => ({ default: m.LettersAndRejectsPage })),
 );
+const AboutTheSitePage = lazy(() =>
+  import("@/pages/about-the-site-page").then((m) => ({ default: m.AboutTheSitePage })),
+);
 const SearchPage = lazy(() =>
   import("@/pages/search-page").then((m) => ({ default: m.SearchPage })),
 );
@@ -89,6 +92,12 @@ export function RouteTable() {
         <Route path="/prwora/" component={PrworaPage} />
         <Route path="/tools/" component={ToolsPage} />
         <Route path="/training/" component={TrainingPage} />
+        <Route path="/privacy/">
+          <AboutTheSitePage id="privacy" />
+        </Route>
+        <Route path="/accessibility/">
+          <AboutTheSitePage id="accessibility" />
+        </Route>
         <Route path="/assistant/" component={AssistantPage} />
         <Route path="/calendar/" component={CalendarPage} />
         <Route path="/calendar/submit/" component={CalendarSubmitPage} />

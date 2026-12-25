@@ -2,11 +2,11 @@ import { useState } from "react";
 import { CheckCircle2, Lock } from "lucide-react";
 
 const PRIVACY_ITEMS = [
-  { id: "passwords", label: "Browser 'Offer to save passwords' is OFF on all site laptops" },
-  { id: "payments", label: "Browser 'Save and fill payment methods' (routing/account numbers) is OFF" },
-  { id: "addresses", label: "Browser 'Save and fill addresses / SSNs' autofill is OFF" },
-  { id: "downloads", label: "Downloads & browsing history cleared on exit; zero taxpayer PDFs stored locally" },
-  { id: "form13715", label: "Revised Form 13715 (Rev. 10-2026) & Form 15272 security plan submitted" },
+  { id: "passwords", label: "The browser does not offer to save passwords" },
+  { id: "payments", label: "The browser does not save or fill in payment and bank details" },
+  { id: "addresses", label: "The browser does not save or fill in names and addresses" },
+  { id: "downloads", label: "Downloads and history clear when the browser closes, and no client file is saved on the laptop" },
+  { id: "form13715", label: "Form 13715 (Rev. 10-2026) and the security plan, Form 15272, are sent to the IRS" },
 ];
 
 export function WorkstationPrivacyCheck() {
@@ -23,10 +23,10 @@ export function WorkstationPrivacyCheck() {
     >
       <div className="tools-panel-head">
         <div>
-          <h2 id="laptop-privacy-heading">Shared Workstation Privacy &amp; Form 13715 Check (Pub 4299 / QSR #10)</h2>
+          <h2 id="laptop-privacy-heading">Laptop privacy check</h2>
           <p className="hint">
-            Pre-opening check for site coordinators and IT leads. Never store SSNs, bank routing
-            numbers, or taxpayer PDFs in browser autofill or local folders.
+            For every shared laptop, before the site opens. It follows IRS Publication 4299 and Quality
+            Site Requirement 10.
           </p>
         </div>
       </div>
@@ -60,12 +60,12 @@ export function WorkstationPrivacyCheck() {
             )}
             <strong>
               {allDone
-                ? `All ${PRIVACY_ITEMS.length} privacy checks verified`
-                : `${doneCount} of ${PRIVACY_ITEMS.length} privacy checks verified`}
+                ? "This laptop is ready"
+                : `${doneCount} of ${PRIVACY_ITEMS.length} done`}
             </strong>
           </div>
           <span className={`check-pill ${allDone ? "is-ok" : "is-warn"}`}>
-            {allDone ? "Privacy checks done" : "Action needed"}
+            {allDone ? "Done" : "Not ready"}
           </span>
         </div>
       </div>

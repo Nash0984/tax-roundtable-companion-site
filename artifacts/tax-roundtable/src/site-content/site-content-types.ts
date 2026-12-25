@@ -16,7 +16,8 @@ export interface GuideSource {
 export type GuideBlock =
   | { kind: "paragraph"; text: string }
   | { kind: "table"; caption: string; columns: string[]; rows: string[][] }
-  | { kind: "steps"; items: string[] };
+  | { kind: "steps"; items: string[] }
+  | { kind: "bullets"; items: string[] };
 
 export interface GuideSection {
   heading: string;

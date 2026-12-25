@@ -122,6 +122,12 @@ describe(
       assert.ok(!prompts.some((p: Json) => p.href === "/reject-codes/"));
     });
 
+    it("serves the privacy and accessibility pages", async () => {
+      const { pages } = await getJson("/api/pages");
+      assert.deepEqual(pages.map((page: Json) => page.id), ["privacy", "accessibility"]);
+      for (const page of pages) assert.ok(page.sections.length > 3 && page.updatedOn, page.id);
+    });
+
     it("lists each immigration status with one answer and its law", async () => {
       const { statuses } = await getJson("/api/immigration-statuses");
       assert.equal(statuses[0].id, "citizen-or-national");
@@ -238,6 +244,7 @@ describe(
         "/api/errata/feed.xml",
         "/api/handouts",
         "/api/immigration-statuses",
+        "/api/pages",
         "/api/calendar",
         "/api/reject-codes",
         "/api/search?q=limit",

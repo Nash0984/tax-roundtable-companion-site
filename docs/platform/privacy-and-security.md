@@ -26,6 +26,16 @@ When `POST /api/errata/reports` detects any match across `publication`, `page`, 
 
 In `artifacts/api-server/src/app.ts`, `pino-http` configures a custom request serializer that strips query strings (`req.url?.split("?")[0]`) before writing structured HTTP logs. This prevents search queries or filter parameters from being recorded in server logs.
 
+The car check sends its VIN in a `POST` body, never in the web address, so no request log holds it.
+
+## Google sign-in
+
+Google's sign-in script loads only when someone exports to Google (`loadGoogleSignIn`), not on every page.
+
+## The public privacy page
+
+`/privacy/` describes all of this in plain words. Its text is in `site_pages`. When the code changes what is stored, sent or logged, change that text in the same pull request.
+
 ## Input & URL Validation
 
 - All write endpoints validate request bodies with Zod schemas before touching PostgreSQL.

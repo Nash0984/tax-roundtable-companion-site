@@ -5,6 +5,7 @@ import { createToolsRouter } from "./tools";
 
 function buildApp(fetchImpl: typeof fetch) {
   const app = express();
+  app.use(express.json());
   app.use("/api", createToolsRouter({ fetchImpl }));
   return app;
 }
@@ -22,17 +23,32 @@ async function withServer(app: express.Express, fn: (baseUrl: string) => Promise
   }
 }
 
-test("GET /api/tools/vin-decode rejects invalid VINs", async () => {
+const decode = (baseUrl: string, vin: string) =>
+  fetch(`${baseUrl}/api/tools/vin-decode`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ vin }),
+  });
+
+test("takes no VIN in the web address, where a request log would keep it", async () => {
   const app = buildApp(async () => new Response("{}"));
   await withServer(app, async (baseUrl) => {
-    const res = await fetch(`${baseUrl}/api/tools/vin-decode/SHORT`);
+    const res = await fetch(`${baseUrl}/api/tools/vin-decode/1FTFW1E50NFA00001`);
+    assert.equal(res.status, 404);
+  });
+});
+
+test("POST /api/tools/vin-decode rejects invalid VINs", async () => {
+  const app = buildApp(async () => new Response("{}"));
+  await withServer(app, async (baseUrl) => {
+    const res = await decode(baseUrl, "SHORT");
     assert.equal(res.status, 400);
     const body = (await res.json()) as { code: string };
     assert.equal(body.code, "INVALID_VIN");
   });
 });
 
-test("GET /api/tools/vin-decode returns U.S. assembly flag from NHTSA", async () => {
+test("POST /api/tools/vin-decode returns U.S. assembly flag from NHTSA", async () => {
   const app = buildApp(async () =>
     new Response(
       JSON.stringify({
@@ -51,7 +67,7 @@ test("GET /api/tools/vin-decode returns U.S. assembly flag from NHTSA", async ()
     ),
   );
   await withServer(app, async (baseUrl) => {
-    const res = await fetch(`${baseUrl}/api/tools/vin-decode/1FTFW1E50NFA00001`);
+    const res = await decode(baseUrl, "1FTFW1E50NFA00001");
     assert.equal(res.status, 200);
     const body = (await res.json()) as { isUsAssembled: boolean; make: string };
     assert.equal(body.isUsAssembled, true);
@@ -59,7 +75,7 @@ test("GET /api/tools/vin-decode returns U.S. assembly flag from NHTSA", async ()
   });
 });
 
-test("GET /api/tools/vin-decode says no for a vehicle assembled elsewhere, or with no plant listed", async () => {
+test("POST /api/tools/vin-decode says no for a vehicle assembled elsewhere, or with no plant listed", async () => {
   const countries: Record<string, string> = {
     "5YJ3E1EA7JF000001": "SOUTH KOREA",
     "5YJ3E1EA7JF000002": "UNITED KINGDOM (UK)",
@@ -71,7 +87,7 @@ test("GET /api/tools/vin-decode says no for a vehicle assembled elsewhere, or wi
   });
   await withServer(app, async (baseUrl) => {
     for (const vin of Object.keys(countries)) {
-      const res = await fetch(`${baseUrl}/api/tools/vin-decode/${vin}`);
+      const res = await decode(baseUrl, vin);
       assert.equal(((await res.json()) as { isUsAssembled: boolean }).isUsAssembled, false, countries[vin]);
     }
   });

@@ -5,6 +5,7 @@ import {
   getAccessToken,
   hasValidAccessToken,
   isWorkspaceAuthConfigured,
+  loadGoogleSignIn,
 } from "@/services/googleAuth";
 
 export function GoogleAuthorizeButton({
@@ -167,6 +168,9 @@ export function WorkspaceConfirmDialog({
     setError(null);
     setResult(null);
     setNeedsAuth(!hasValidAccessToken());
+    // Load Google's script now, so the sign-in window opens at once on the click.
+    // If it fails, the click tries again and shows the reason.
+    if (isWorkspaceAuthConfigured()) void loadGoogleSignIn().catch(() => undefined);
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape" && !busy) {
         e.preventDefault();
