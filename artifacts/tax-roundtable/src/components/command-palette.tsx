@@ -94,6 +94,14 @@ export function CommandPalette({
           href: "/prwora/",
         },
         {
+          id: "jump-tools",
+          group: "Actions",
+          title: "Volunteer Calculators & Intake Tools",
+          subtitle: "VIN check, Substantial Presence, Schedule 1-A, 530A & Scope Triage",
+          badge: "Tools",
+          href: "/tools/",
+        },
+        {
           id: "jump-training",
           group: "Actions",
           title: "Volunteer Training & Certification",
@@ -124,6 +132,24 @@ export function CommandPalette({
         subtitle: "Interactive zero-PII intake check for Schedule 3-A refundable credits",
         badge: "Checker",
         href: "/prwora/",
+      });
+    }
+
+    if (
+      q &&
+      ("vin vehicle car loan substantial presence spt 1040-nr schedule 1-a tips overtime senior 530a 4547 triage scope privacy 13715".includes(q) ||
+        q.includes("vin") ||
+        q.includes("530a") ||
+        q.includes("1-a") ||
+        q.includes("overtime"))
+    ) {
+      out.push({
+        id: "match-tools",
+        group: "Actions",
+        title: "Volunteer Calculators & Intake Tools",
+        subtitle: "VIN assembly check, Substantial Presence, Schedule 1-A, 530A & Scope Triage",
+        badge: "Tools",
+        href: "/tools/",
       });
     }
 

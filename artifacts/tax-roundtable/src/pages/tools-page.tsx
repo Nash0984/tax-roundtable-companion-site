@@ -786,7 +786,12 @@ const TOOL_TABS: Array<{ id: ToolTab; label: string; Icon: typeof Car }> = [
 ];
 
 export function ToolsPage() {
-  const [activeTab, setActiveTab] = useState<ToolTab>("vin");
+  const initialTab = (() => {
+    if (typeof window === "undefined") return "vin" as ToolTab;
+    const param = new URLSearchParams(window.location.search).get("tab") as ToolTab | null;
+    return param && TOOL_TABS.some((t) => t.id === param) ? param : "vin";
+  })();
+  const [activeTab, setActiveTab] = useState<ToolTab>(initialTab);
 
   function handleTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const currentIndex = TOOL_TABS.findIndex((t) => t.id === activeTab);

@@ -227,7 +227,9 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
           </div>
         </div>
         <div className="quick-ref-links">
-          <Link className="btn btn-outline" href="/calendar/">View dates and events <ChevronRight size={17} aria-hidden="true" /></Link>
+          <Link className="btn btn-outline" href="/prwora/">PRWORA / T.D. 10064 check</Link>
+          <Link className="btn btn-outline" href="/tools/">Calculators &amp; VIN check</Link>
+          <Link className="btn btn-outline" href="/calendar/">Dates &amp; events <ChevronRight size={17} aria-hidden="true" /></Link>
           {locatorHref && <External href={locatorHref}>{locatorLink?.title || "IRS VITA/TCE site locator"}</External>}
         </div>
       </section>
@@ -247,10 +249,14 @@ function HomePageContent({ data }: { data: SiteBootstrapData }) {
           <section className="card">
             <div className="head-row">
               <h2>Publication corrections</h2>
-              <Link href="/errata/">Browse verified corrections</Link>
+              <Link href="/errata/">
+                {data.corrections.length > 4
+                  ? `View all ${data.corrections.length} corrections`
+                  : "Browse verified corrections"}
+              </Link>
             </div>
             <ul className="ulist">
-              {data.corrections.map((item) => (
+              {data.corrections.slice(0, 4).map((item) => (
                 <li key={item.id}>
                   <span>
                     <span className="mono">{item.publication}</span> {item.page}:{" "}
