@@ -1,6 +1,7 @@
 import type { HandoutRecord, SiteBootstrapData, SiteTrainingData, TaxParameterRecord } from "@/lib/site-data";
 import { plain } from "@/lib/site-data";
 import { lookupEntries } from "@/tools/letter-and-reject-lookup";
+import { SMALL_WORDS } from "@/tools/small-words";
 
 /** In the order they are listed when results tie. */
 export const SEARCH_GROUPS = [
@@ -40,6 +41,8 @@ export interface Synonym {
 
 export interface SearchHit extends SearchDocument {
   score: number;
+  /** True when only some of the typed words match. */
+  partial?: boolean;
 }
 
 const PAGES: Array<Pick<SearchDocument, "id" | "title" | "summary" | "href" | "keywords">> = [
@@ -48,7 +51,8 @@ const PAGES: Array<Pick<SearchDocument, "id" | "title" | "summary" | "href" | "k
     title: "Refundable credits check",
     summary: "Who can claim each credit, by Social Security number and immigration status.",
     href: "/prwora/",
-    keywords: "prwora schedule 3-a itin ssn immigration status qualified alien child tax credit eitc american opportunity adoption",
+    keywords:
+      "prwora schedule 3-a itin ssn immigration status qualified alien citizen child tax credit eitc american opportunity adoption asylum pending asylee refugee parole tps daca green card visa valid for work only with dhs authorization",
   },
   {
     id: "page-scope",
@@ -241,10 +245,6 @@ export function searchWords(text: string): string[] {
     });
 }
 
-const SMALL_WORDS = new Set(
-  "a an and are be can do does did for from get got has have how i if in is it me my of on or our she he they that the their this to was what when where which who why will with you your irs tax taxes".split(" "),
-);
-
 /** Lets a plural find the singular: "credits" becomes "credit", "taxes" becomes "tax". */
 function stem(word: string): string {
   if (word.length < 4 || /\d/.test(word)) return word;
@@ -310,18 +310,49 @@ function matches(words: Set<string>, term: string): number {
   return 0;
 }
 
+const scoreTerm = (item: Indexed, term: string): number =>
+  Math.max(10 * matches(item.title, term), 7 * matches(item.keywords, term), 2 * matches(item.body, term));
+
+/** 0 unless every word matches. */
 function scoreTerms(item: Indexed, terms: string[]): number {
-  let total = 0;
-  for (const term of terms) {
-    const score = Math.max(
-      10 * matches(item.title, term),
-      7 * matches(item.keywords, term),
-      2 * matches(item.body, term),
+  const scores = terms.map((term) => scoreTerm(item, term));
+  return scores.includes(0) ? 0 : scores.reduce((sum, score) => sum + score, 0) / terms.length;
+}
+
+/** With this many full matches or more, results that match only some of the words are left out. */
+const ENOUGH_FULL_MATCHES = 3;
+/** A partial match must cover this share of the typed words, counting rare words for more. */
+const LEAST_SHARE = 0.4;
+/** The weight of a typed word that is nowhere on the site. High, so a question on a topic the site lacks finds little. */
+const UNKNOWN_WORD_WEIGHT = 3;
+const MOST_PARTIAL_HITS = 12;
+
+/** Scores pages that match only some of the words. A word found on few pages counts for more. */
+function partialScorer(index: SearchIndex, versions: string[][]): (item: Indexed) => number {
+  const weights = new Map(
+    [...new Set(versions.flat())].map((term) => {
+      const found = index.filter((item) => scoreTerm(item, term) > 0).length;
+      return [term, found === 0 ? UNKNOWN_WORD_WEIGHT : Math.log(1 + index.length / found)] as const;
+    }),
+  );
+  return (item) =>
+    Math.max(
+      0,
+      ...versions.map((terms) => {
+        let all = 0;
+        let matched = 0;
+        let total = 0;
+        for (const term of terms) {
+          const weight = weights.get(term) ?? UNKNOWN_WORD_WEIGHT;
+          const score = scoreTerm(item, term);
+          all += weight;
+          if (score > 0) matched += weight;
+          total += weight * score;
+        }
+        const share = matched / all;
+        return share < LEAST_SHARE ? 0 : (total / all) * share;
+      }),
     );
-    if (score === 0) return 0;
-    total += score;
-  }
-  return total / terms.length;
 }
 
 export function searchSite(
@@ -334,8 +365,11 @@ export function searchSite(
   // The same words side by side in the title are the best match of all.
   const phraseBonus = (title: string) =>
     phrase.includes(" ") && ` ${searchWords(title).join(" ")}`.includes(` ${phrase}`) ? 3 : 0;
-  return index
-    .filter(({ doc }) => taxYear === undefined || doc.taxYear === undefined || doc.taxYear === taxYear)
+  const best = (a: SearchHit, b: SearchHit) =>
+    b.score - a.score || SEARCH_GROUPS.indexOf(a.group) - SEARCH_GROUPS.indexOf(b.group);
+  const pages = index.filter(({ doc }) => taxYear === undefined || doc.taxYear === undefined || doc.taxYear === taxYear);
+
+  const full = pages
     .map((item) => ({
       ...item.doc,
       // The words as typed count slightly more than a synonym.
@@ -343,7 +377,18 @@ export function searchSite(
     }))
     .filter((hit) => hit.score > 0)
     .map((hit) => ({ ...hit, score: hit.score + phraseBonus(hit.title) }))
-    .sort((a, b) => b.score - a.score || SEARCH_GROUPS.indexOf(a.group) - SEARCH_GROUPS.indexOf(b.group));
+    .sort(best);
+  if (full.length >= ENOUGH_FULL_MATCHES || versions.every((terms) => terms.length < 2)) return full;
+
+  const seen = new Set(full.map((hit) => hit.id));
+  const partialScore = partialScorer(index, versions);
+  const partial = pages
+    .filter(({ doc }) => !seen.has(doc.id))
+    .map((item) => ({ ...item.doc, score: partialScore(item), partial: true }))
+    .filter((hit) => hit.score > 0)
+    .sort(best)
+    .slice(0, MOST_PARTIAL_HITS);
+  return [...full, ...partial];
 }
 
 /** Groups hits, with the group that holds the best match first. */

@@ -25,6 +25,8 @@ import { freeFilingOptions, type FilingQuestions } from "@/tools/free-filing-opt
 import { priorTaxYears, refundDeadline } from "@/tools/refund-deadlines";
 import { schedule1ADeductions, type Schedule1AFilingStatus } from "@/tools/schedule-1a-deductions";
 import { substantialPresence } from "@/tools/substantial-presence";
+import { typedNumber } from "@/tools/typed-number";
+import { cleanVin, vinProblem } from "@/tools/vin";
 
 type ToolTab = "vin" | "spt" | "obbba" | "530a" | "triage" | "refund-cutoff";
 
@@ -47,25 +49,23 @@ function NumberField({
   hint,
   value,
   onChange,
-  max,
 }: {
   label: string;
   hint?: string;
   value: string;
   onChange: (value: string) => void;
-  max?: number;
 }) {
   return (
     <label className="tools-field">
       <span>{label}</span>
       {hint && <small>{hint}</small>}
       <input
-        type="number"
+        // A number box drops "17,000" without a word in some browsers, so this is a text box that cleans it.
+        type="text"
         inputMode="decimal"
-        min={0}
-        max={max}
+        autoComplete="off"
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onChange(typedNumber(event.target.value))}
       />
     </label>
   );
@@ -88,9 +88,10 @@ function VinDecoderTool() {
 
   async function handleDecode(e: React.FormEvent) {
     e.preventDefault();
-    const cleaned = vinInput.trim().toUpperCase();
-    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(cleaned)) {
-      setError("Enter a valid 17-character VIN (the letters I, O and Q are never used).");
+    const cleaned = cleanVin(vinInput);
+    const problem = vinProblem(cleaned);
+    if (problem) {
+      setError(problem);
       setResult(null);
       return;
     }
@@ -138,7 +139,7 @@ function VinDecoderTool() {
         <input
           id="vin-input"
           type="text"
-          maxLength={17}
+          maxLength={30}
           aria-describedby="vin-where"
           autoComplete="off"
           value={vinInput}
@@ -221,7 +222,7 @@ function SubstantialPresenceTool({ taxYear }: { taxYear: number }) {
     lastYear: Number(lastYear),
     yearBefore: Number(yearBefore),
   });
-  const ready = exempt === "yes" || (exempt === "no" && thisYear !== "");
+  const ready = exempt === "yes" || (exempt === "no" && Number.isFinite(parseFloat(thisYear)));
   const resident = exempt === "no" && counted.isResident;
 
   return (
@@ -247,9 +248,9 @@ function SubstantialPresenceTool({ taxYear }: { taxYear: number }) {
 
       {exempt === "no" && (
         <div className="tools-num-grid">
-          <NumberField label={`Days in the U.S. in ${taxYear}`} value={thisYear} onChange={setThisYear} max={366} />
-          <NumberField label={`Days in ${taxYear - 1}`} value={lastYear} onChange={setLastYear} max={366} />
-          <NumberField label={`Days in ${taxYear - 2}`} value={yearBefore} onChange={setYearBefore} max={366} />
+          <NumberField label={`Days in the U.S. in ${taxYear}`} value={thisYear} onChange={setThisYear} />
+          <NumberField label={`Days in ${taxYear - 1}`} value={lastYear} onChange={setLastYear} />
+          <NumberField label={`Days in ${taxYear - 2}`} value={yearBefore} onChange={setYearBefore} />
         </div>
       )}
 
@@ -290,7 +291,7 @@ function Schedule1AEstimator({ taxYear }: { taxYear: number }) {
   const enter = (key: keyof typeof blank) => (value: string) =>
     setEntries((current) => ({ ...current, [key]: value }));
 
-  const ready = filingStatus !== null && entries.modifiedAgi !== "";
+  const ready = filingStatus !== null && Number.isFinite(parseFloat(entries.modifiedAgi));
   const result = schedule1ADeductions({
     filingStatus: filingStatus ?? "single",
     modifiedAgi: Number(entries.modifiedAgi),
@@ -511,7 +512,7 @@ function FreeFilingTool({ data }: { data: SiteBootstrapData }) {
   const vita = limit("vita_general_income_guideline");
   const irsFreeFile = limit("irs_free_file_agi_limit");
 
-  const ready = scope === "yes" || (scope === "no" && income !== "" && mustFile !== null);
+  const ready = scope === "yes" || (scope === "no" && Number.isFinite(parseFloat(income)) && mustFile !== null);
   const options =
     ready && vita?.valueNumeric && irsFreeFile?.valueNumeric
       ? freeFilingOptions(

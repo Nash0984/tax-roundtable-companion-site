@@ -1,4 +1,5 @@
 import type { IrsLetterRecord, RejectCodeRecord } from "@/lib/site-data";
+import { SMALL_WORDS } from "@/tools/small-words";
 
 export type LookupKind = "letter" | "reject";
 
@@ -56,7 +57,7 @@ const squash = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /**
  * Finds entries by the code on the paper first, then by words. "cp 75a", "Letter 5071C" and
- * "IND 507" all find their entry, and words such as "refund on hold" search the text.
+ * "IND 507" all find their entry, also inside a question, and words such as "refund on hold" search the text.
  */
 export function findLettersAndRejects(entries: LookupEntry[], query: string): LookupEntry[] {
   const text = query.trim().toLowerCase();
@@ -70,7 +71,16 @@ export function findLettersAndRejects(entries: LookupEntry[], query: string): Lo
     if (exact.length > 0) return exact;
     if (byCode.length > 0) return byCode;
   }
-  const words = text.split(/\s+/);
+  // A code inside a question: "what does cp 2000 mean" tries CP, CP2000 and 2000MEAN.
+  const typed = text.split(/\s+/).map(squash).filter(Boolean);
+  const inside = new Set(typed.flatMap((word, i) => [word, word + (typed[i + 1] ?? "")]));
+  const named = entries.filter((entry) => entry.codes.some((item) => inside.has(squash(item))));
+  if (named.length > 0) return named;
+
+  const all = text.split(/\s+/).map((word) => word.replace(/^[^a-z0-9$]+|[^a-z0-9%]+$/g, "")).filter(Boolean);
+  const useful = all.filter((word) => !SMALL_WORDS.has(word));
+  const words = useful.length > 0 ? useful : all;
+  if (words.length === 0) return [];
   return entries.filter((entry) => {
     const haystack = [
       ...entry.codes,

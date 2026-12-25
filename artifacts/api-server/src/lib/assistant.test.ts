@@ -7,8 +7,12 @@ import {
   normalizeProviderBaseUrl,
   resolveConfiguredLlmProvider,
 } from "./llm-provider";
+import { generateCheckedAnswer } from "./assistant-answer";
+import { addSiteWords } from "./assistant-retrieval";
 import {
   buildGroundedPrompt,
+  isNotCovered,
+  NOT_COVERED_SENTENCE,
   verifyGroundedAnswer,
   type EvidenceRecord,
 } from "./assistant-verification";
@@ -214,6 +218,67 @@ describe("Grounded assistant verification", () => {
     );
     assert.equal(legalAbbreviations.passed, true);
     assert.equal(legalAbbreviations.uncitedSentenceCount, 0);
+  });
+
+  it("does not split a sentence at a law citation, a month or an agency's initials", () => {
+    for (const sentence of [
+      "The limit is $5,300 under 26 U.S.C. 151(d) and 26 C.F.R. 1.152-1 [S1].",
+      "The limit is $5,300 under Pub. L. 119-21 and T.D. 10064 [S1].",
+      "The limit is $5,300 from Jan. 1 to Dec. 31 [S1].",
+    ]) {
+      const result = verifyGroundedAnswer(sentence, SAMPLE_EVIDENCE, "limit?");
+      assert.deepEqual([result.passed, result.uncitedSentenceCount], [true, 0], sentence);
+    }
+    const second = verifyGroundedAnswer("The limit is $5,300 [S1]. This is under 26 U.S.C. 151. Everyone qualifies.", SAMPLE_EVIDENCE, "limit?");
+    assert.equal(second.passed, false);
+    assert.equal(second.uncitedSentenceCount, 2);
+  });
+
+  it("knows the plain answer that nothing covers the question, and nothing longer", () => {
+    assert.equal(isNotCovered(NOT_COVERED_SENTENCE), true);
+    assert.equal(isNotCovered(` ${NOT_COVERED_SENTENCE} [S1]\n`), true);
+    assert.equal(isNotCovered(`${NOT_COVERED_SENTENCE} But most people get $4,000.`), false);
+    assert.match(buildGroundedPrompt("q", SAMPLE_EVIDENCE).system, new RegExp(NOT_COVERED_SENTENCE));
+  });
+
+  it("gives a draft that fails its checks one more try, and no more", async () => {
+    const good = "The limit is $5,300 [S1].";
+    const ask = async (replies: string[]) => {
+      const systems: string[] = [];
+      const result = await generateCheckedAnswer({
+        question: "What is the limit?",
+        evidence: SAMPLE_EVIDENCE,
+        generate: async (request) => {
+          systems.push(request.system);
+          const reply = replies.shift();
+          if (reply === undefined) throw new Error("no reply");
+          return reply;
+        },
+      });
+      return { result, systems };
+    };
+
+    const once = await ask([good]);
+    assert.deepEqual([once.result.verification.passed, once.systems.length], [true, 1]);
+
+    const twice = await ask(["The limit is $5,300.", good]);
+    assert.deepEqual([twice.result.verification.passed, twice.result.answer, twice.systems.length], [true, good, 2]);
+    assert.match(twice.systems[1]!, /no citation label/);
+
+    const never = await ask(["The limit is $9,999 [S1].", "The limit is $9,999 [S1].", good]);
+    assert.deepEqual([never.result.verification.passed, never.systems.length], [false, 2]);
+
+    const broken = await ask(["The limit is $5,300."]);
+    assert.equal(broken.result.verification.passed, false);
+
+    const uncovered = await ask([NOT_COVERED_SENTENCE, good]);
+    assert.deepEqual([uncovered.result.notCovered, uncovered.systems.length], [true, 1]);
+  });
+
+  it("adds the site's words for an everyday phrase in the question", () => {
+    const synonyms = [{ phrase: "have to file", means: ["filing threshold"] }, { phrase: "gas", means: ["mileage"] }];
+    assert.equal(addSiteWords("Does he have to file?", synonyms), "Does he have to file? filing threshold");
+    assert.equal(addSiteWords("Is this a gasket?", synonyms), "Is this a gasket?");
   });
 
   it("includes prior conversation history inside the untrusted JSON data payload", () => {

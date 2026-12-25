@@ -57,7 +57,10 @@ function TaxNumbers({ data }: { data: SiteBootstrapData }) {
   const topics = useMemo(() => {
     const query = filter.trim();
     if (!query) return taxNumberTopics(data.parameters, year);
-    const found = new Set(searchSite(index, query, { synonyms: data.searchSynonyms }).map((hit) => hit.numberKey));
+    const hits = searchSite(index, query, { synonyms: data.searchSynonyms });
+    // Numbers that match every word, or the closest ones when none does.
+    const full = hits.filter((hit) => !hit.partial);
+    const found = new Set((full.length > 0 ? full : hits).map((hit) => hit.numberKey));
     return taxNumberTopics(
       data.parameters.filter((item) => found.has(item.parameterKey)),
       year,

@@ -368,4 +368,7 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "migrations/0018-site-pages.sql" },
   { file: "seeds/0027-seed-privacy-and-accessibility.sql" },
   { file: "seeds/0028-add-puerto-rico-certification.sql" },
+  { file: "seeds/0029-add-credit-health-and-scope-numbers.sql" },
+  { file: "seeds/0030-correct-tips-and-marketplace-guides.sql" },
+  { file: "seeds/0031-add-reject-codes-cp59-and-search-words.sql" },
 ];
