@@ -77,7 +77,7 @@ You are continuing work from a previous chat. That chat is gone; this file is th
 | Scheme | tax-roundtable-mobile |
 | iOS bundle ID | com.taxroundtable.mobile |
 | Android package | com.taxroundtable.mobile |
-| Production API URL | https://taxroundtable.up.railway.app |
+| Production API URL | https://tax-roundtable.cloud.run |
 | Repo | Nash0984/tax-roundtable-companion-site (default branch `main`) |
 | Mobile app size | 7 route files, 4 components; about 2,542 lines in app, lib, components, hooks |
 | Merged PRs | #20 (EAS config, bundle IDs); #21 (Expo project link); #22 (splash fix, merge commit `27fa04f`, merged 2026-12-20 13:34:52Z) |

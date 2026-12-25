@@ -125,10 +125,7 @@ export function isAllowedCorsOrigin(origin: string | undefined): boolean {
   }
 
   const normalized = parsed.origin.toLowerCase();
-  const allowed = new Set<string>([
-    "https://taxroundtable.up.railway.app",
-    "https://tax-roundtable.cloud.run",
-  ]);
+  const allowed = new Set<string>(["https://tax-roundtable.cloud.run"]);
 
   const explicit = process.env["CORS_ALLOWED_ORIGINS"] ?? "";
   for (const item of explicit.split(",")) {
@@ -142,7 +139,6 @@ export function isAllowedCorsOrigin(origin: string | undefined): boolean {
   }
 
   const hostCandidates = [
-    process.env["RAILWAY_PUBLIC_DOMAIN"] ?? "",
     process.env["REPLIT_DEV_DOMAIN"] ?? "",
     ...(process.env["REPLIT_DOMAINS"] ?? "").split(","),
   ];
