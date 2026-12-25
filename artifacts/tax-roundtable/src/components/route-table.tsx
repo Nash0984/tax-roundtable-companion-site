@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Switch } from "wouter";
+import { Redirect, Route, Switch } from "wouter";
 import {
   ErrataPage,
   FilesPage,
@@ -40,8 +40,8 @@ const CalendarSubmitPage = lazy(() =>
 const FiguresPage = lazy(() =>
   import("@/pages/figures-page").then((m) => ({ default: m.FiguresPage })),
 );
-const RejectCodesPage = lazy(() =>
-  import("@/pages/reject-codes-page").then((m) => ({ default: m.RejectCodesPage })),
+const LettersAndRejectsPage = lazy(() =>
+  import("@/pages/letters-and-rejects-page").then((m) => ({ default: m.LettersAndRejectsPage })),
 );
 const HandoutsPage = lazy(() =>
   import("@/pages/handouts-page").then((m) => ({ default: m.HandoutsPage })),
@@ -79,7 +79,11 @@ export function RouteTable() {
         <Route path="/handouts/" component={HandoutsPage} />
         <Route path="/handouts/:id/" component={HandoutPage} />
         <Route path="/figures/" component={FiguresPage} />
-        <Route path="/reject-codes/" component={RejectCodesPage} />
+        <Route path="/letters-and-rejects/" component={LettersAndRejectsPage} />
+        {/* The old address, still linked from printed sheets and bookmarks. */}
+        <Route path="/reject-codes/">
+          <Redirect to="/letters-and-rejects/" replace />
+        </Route>
         <Route path="/prwora/" component={PrworaPage} />
         <Route path="/tools/" component={ToolsPage} />
         <Route path="/training/" component={TrainingPage} />

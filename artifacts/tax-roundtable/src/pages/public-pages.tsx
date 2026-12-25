@@ -866,7 +866,7 @@ function SiteSearchPageContent({ data }: { data: SiteBootstrapData }) {
                     {rejectCodes.map((rc) => (
                       <li key={rc.code}>
                         <span>
-                          <Link href="/reject-codes/">
+                          <Link href={`/letters-and-rejects/?q=${encodeURIComponent(rc.code)}`}>
                             <span className="mono">{rc.code}</span>
                           </Link>{" "}
                           — <strong>{rc.title}</strong>: {rc.summary}

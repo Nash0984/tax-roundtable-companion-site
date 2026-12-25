@@ -7,7 +7,7 @@
 - [Training](/training/): Volunteer certification and onboarding checklists.
 - [Tax Prep Reference Guides](/guides/): IRS-based how-to guides and field procedures.
 - [Tax Figures](/figures/): Effective-dated standard deductions, credits, and phaseout thresholds.
-- [E-File Reject Guidance](/reject-codes/): Common IRS e-file reject codes and resolution steps.
+- [IRS Letters and E-File Rejects](/letters-and-rejects/): What common IRS letters and reject codes mean, their deadlines and what to do.
 - [PRWORA & Refundable Credits](/prwora/): Zero-PII TY2026 eligibility check under Treasury Final Rule T.D. 10064.
 - [Volunteer Calculators](/tools/): Zero-PII NHTSA VIN assembly check, Substantial Presence Test, and Schedule 1-A estimator.
 - [Printable Handouts](/handouts/): One-page sheets for tax site clients.

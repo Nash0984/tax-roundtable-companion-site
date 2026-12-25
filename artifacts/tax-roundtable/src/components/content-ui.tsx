@@ -153,7 +153,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
           </div>
           <nav className="footer-links" aria-label="More site pages">
             <Link href="/figures/">Tax numbers</Link>
-            <Link href="/reject-codes/">E-file rejects</Link>
+            <Link href="/letters-and-rejects/">IRS letters and rejects</Link>
             <Link href="/prwora/">Refundable credits check</Link>
             <Link href="/tools/">Calculators &amp; checks</Link>
             <Link href="/handouts/">Handouts</Link>
@@ -184,7 +184,7 @@ export function PrepReferenceSubnav({
   const items = [
     { id: "guides" as const, label: "Prep guides", href: "/guides/" },
     { id: "figures" as const, label: "Tax numbers", href: "/figures/" },
-    { id: "rejects" as const, label: "E-file rejects", href: "/reject-codes/" },
+    { id: "rejects" as const, label: "IRS letters and rejects", href: "/letters-and-rejects/" },
     { id: "prwora" as const, label: "Refundable credits check", href: "/prwora/" },
     { id: "tools" as const, label: "Calculators & checks", href: "/tools/" },
     { id: "handouts" as const, label: "Handouts", href: "/handouts/" },

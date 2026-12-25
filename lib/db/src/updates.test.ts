@@ -215,13 +215,19 @@ describe("applying database updates", { skip: !adminUrl && "DB_UPDATES_TEST_URL 
     const pool = await liveLikeDatabase([...older, ...handouts]);
     await pool.query("UPDATE handouts SET title = 'Edited by hand'");
     await pool.query("DELETE FROM handouts WHERE id = 'check-your-w-2'");
+    const { rows: before } = await pool.query("SELECT id, title FROM handouts ORDER BY id");
 
     const result = await run(pool);
 
     assert.deepEqual(result.applied, [TRIM, ...LATER]);
     assert.ok(result.markedApplied.includes("0017-seed-handouts.sql"));
-    const { rows } = await pool.query("SELECT DISTINCT title FROM handouts");
-    assert.deepEqual(rows, [{ title: "Edited by hand" }]);
+    const { rows: kept } = await pool.query(
+      "SELECT id, title FROM handouts WHERE title = 'Edited by hand' ORDER BY id",
+    );
+    assert.ok(before.length > 0);
+    assert.deepEqual(kept, before);
+    const { rows: deleted } = await pool.query("SELECT id FROM handouts WHERE id = 'check-your-w-2'");
+    assert.deepEqual(deleted, []);
   });
 
   it("corrects the two reject codes that carried another code's meaning, unless a moderator changed them", async () => {

@@ -203,6 +203,21 @@ export interface RejectCodeRecord {
   verifiedOn: string;
 }
 
+export interface IrsLetterRecord {
+  id: string;
+  codes: string[];
+  title: string;
+  summary: string;
+  replyNeeded: boolean;
+  deadline: string;
+  steps: string[];
+  papers: string[];
+  siteNote: string;
+  keywords: string[];
+  sources: { label: string; url: string }[];
+  verifiedOn: string;
+}
+
 export interface AdminRejectCodeRecord extends RejectCodeRecord {
   isActive: boolean;
   updatedAt: string | null;
@@ -275,6 +290,7 @@ export interface SiteBootstrapData {
   prompts: SitePromptRecord[];
   settings: Record<string, string>;
   rejectCodes?: RejectCodeRecord[];
+  letters: IrsLetterRecord[];
   hotTopics?: HotTopicRecord[];
 }
 
@@ -292,7 +308,7 @@ export type HandoutSection =
 export interface HandoutRecord {
   id: string;
   title: string;
-  audience: "client" | "letter";
+  audience: "client" | "letter" | "site";
   summary: string;
   volunteerNote: string;
   intro: string;

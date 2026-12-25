@@ -54,6 +54,7 @@ describe(
         await client.query("UPDATE guides SET status = 'draft' WHERE slug = 'marketplace-form-1095a-and-form-8962'");
         await client.query("UPDATE pub_corrections SET show_on_site = false WHERE id = 'correction-pub-4012-p-b-25'");
         await client.query("UPDATE efile_reject_codes SET is_active = false WHERE code = 'R0000-500-01'");
+        await client.query("UPDATE irs_letters SET is_active = false WHERE id = 'new-itin-cp565'");
         await client.query("UPDATE immigration_statuses SET is_active = false WHERE id = 'amerasian'");
         await client.query("UPDATE handouts SET is_active = false WHERE id = 'check-your-w-2'");
         await client.query("UPDATE irs_calendar_milestones SET is_active = false WHERE id = 'ty2026-vita-hotline-opens'");
@@ -77,7 +78,7 @@ describe(
     it("serves every part of the page content, and no hidden row", async () => {
       const body = await getJson("/api/site/bootstrap");
       assert.equal(body.activeTaxYear, 2026);
-      for (const part of ["guides", "corrections", "parameters", "files", "links", "prompts", "rejectCodes", "topics"]) {
+      for (const part of ["guides", "corrections", "parameters", "files", "links", "prompts", "rejectCodes", "letters", "topics"]) {
         assert.ok(body[part].length > 0, `${part} is empty`);
       }
       assert.ok(!body.guides.some((g: Json) => g.slug === "marketplace-form-1095a-and-form-8962"));
@@ -104,6 +105,21 @@ describe(
       assert.deepEqual(byText.rejectCodes.map((r: Json) => r.code), ["F8962-070"]);
       const byCategory = await getJson(`/api/reject-codes?category=${encodeURIComponent("Prior-Year AGI")}`);
       assert.deepEqual(byCategory.rejectCodes.map((r: Json) => r.code), ["IND-031-04", "IND-032-04"]);
+    });
+
+    it("explains each letter once, with steps and an official source", async () => {
+      const { letters, prompts } = await getJson("/api/site/bootstrap");
+      const codes = letters.flatMap((l: Json) => l.codes);
+      assert.equal(new Set(codes).size, codes.length, "a letter number is listed twice");
+      for (const code of ["CP75", "5071C", "CP2000", "CP12", "CP14"]) assert.ok(codes.includes(code), code);
+      assert.ok(!codes.includes("CP565"));
+      for (const letter of letters) {
+        assert.ok(letter.steps.length > 0 && letter.deadline, letter.id);
+        for (const source of letter.sources) {
+          assert.match(source.url, /^https:\/\/(www\.irs\.gov|www\.govinfo\.gov|www\.taxpayeradvocate\.irs\.gov)\//, letter.id);
+        }
+      }
+      assert.ok(!prompts.some((p: Json) => p.href === "/reject-codes/"));
     });
 
     it("lists each immigration status with one answer and its law", async () => {
