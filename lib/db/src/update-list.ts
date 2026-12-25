@@ -362,4 +362,6 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "seeds/0023-seed-irs-letters-and-site-sheets.sql" },
   { file: "migrations/0016-search-synonyms.sql" },
   { file: "seeds/0024-seed-search-synonyms.sql" },
+  { file: "migrations/0017-tax-number-topics.sql" },
+  { file: "seeds/0025-add-tax-numbers.sql" },
 ];

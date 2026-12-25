@@ -1,4 +1,4 @@
-import type { HandoutRecord, SiteBootstrapData, SiteTrainingData } from "@/lib/site-data";
+import type { HandoutRecord, SiteBootstrapData, SiteTrainingData, TaxParameterRecord } from "@/lib/site-data";
 import { plain } from "@/lib/site-data";
 import { lookupEntries } from "@/tools/letter-and-reject-lookup";
 
@@ -25,6 +25,8 @@ export interface SearchDocument {
   href: string;
   external?: boolean;
   taxYear?: number;
+  /** Which tax number this is, for the tax numbers page. */
+  numberKey?: string;
   /** Extra words that should count almost as much as the title. */
   keywords: string;
   /** Everything else that can match. */
@@ -106,6 +108,21 @@ const PAGES: Array<Pick<SearchDocument, "id" | "title" | "summary" | "href" | "k
   },
 ];
 
+export function taxNumberDocuments(parameters: readonly TaxParameterRecord[]): SearchDocument[] {
+  return parameters.map((item) => ({
+    id: `number-${item.id}`,
+    group: "Tax numbers",
+    title: item.label,
+    summary: plain(item.notes) || item.authorityCitation,
+    badge: item.valueText,
+    href: `/figures/?q=${encodeURIComponent(item.label)}`,
+    taxYear: item.taxYear,
+    numberKey: item.parameterKey,
+    keywords: `${item.parameterKey.replace(/_/g, " ")} ${item.topic} ${item.taxYear}`,
+    body: `${item.valueText} ${item.authorityCitation} ${item.notes}`,
+  }));
+}
+
 export function buildSearchDocuments(
   data: SiteBootstrapData,
   handouts: HandoutRecord[] = [],
@@ -118,17 +135,7 @@ export function buildSearchDocuments(
     ].map((item) => [item.step.id, item]),
   );
   return [
-    ...data.parameters.map((item) => ({
-      id: `number-${item.id}`,
-      group: "Tax numbers" as const,
-      title: item.label,
-      summary: plain(item.notes) || item.authorityCitation,
-      badge: item.valueText,
-      href: `/figures/?q=${encodeURIComponent(item.label)}`,
-      taxYear: item.taxYear,
-      keywords: `${item.parameterKey.replace(/_/g, " ")} ${item.taxYear}`,
-      body: `${item.valueText} ${item.authorityCitation} ${item.notes}`,
-    })),
+    ...taxNumberDocuments(data.parameters),
     ...lookupEntries(data.letters, data.rejectCodes ?? []).map((entry) => ({
       id: `lookup-${entry.key}`,
       group: "IRS letters and e-file rejects" as const,

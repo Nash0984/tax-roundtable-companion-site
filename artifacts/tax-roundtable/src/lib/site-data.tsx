@@ -109,6 +109,8 @@ export interface TaxParameterRecord {
   status: string;
   verifiedOn: string;
   notes: string;
+  topic: string;
+  sortOrder: number;
 }
 
 export interface SitePromptRecord {
