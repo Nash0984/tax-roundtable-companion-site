@@ -51,6 +51,7 @@ import {
   TAXPAYER_ID_FORM_MESSAGE,
   TAXPAYER_ID_SEARCH_MESSAGE,
 } from "@/privacy/find-taxpayer-id-numbers";
+import type { GuideSection } from "@/site-content/site-content-types";
 
 const ICON_MAP: Record<string, LucideIcon> = {
   Check,
@@ -674,6 +675,54 @@ export function GuideDetailPage() {
   );
 }
 
+export function PrintGuideSections({ sections }: { sections: GuideSection[] }) {
+  return (
+    <>
+      {sections.map((section) => (
+        <section key={section.heading}>
+          <h2>{section.heading}</h2>
+          {section.blocks.map((block, index) =>
+            block.kind === "paragraph" ? (
+              <p key={index}>{plain(block.text)}</p>
+            ) : block.kind === "steps" ? (
+              <ol key={index}>
+                {block.items.map((item, itemIdx) => (
+                  <li key={itemIdx}>{plain(item)}</li>
+                ))}
+              </ol>
+            ) : block.kind === "bullets" ? (
+              <ul className="content-bullets" key={index}>
+                {block.items.map((item, itemIdx) => (
+                  <li key={itemIdx}>{plain(item)}</li>
+                ))}
+              </ul>
+            ) : (
+              <table className="limits" key={index}>
+                <thead>
+                  <tr>
+                    {block.columns.map((column, colIdx) => (
+                      <th key={colIdx}>{column}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, rowIdx) => (
+                    <tr key={rowIdx}>
+                      {row.map((cell, cellIdx) => (
+                        <td key={cellIdx}>{plain(cell)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ),
+          )}
+        </section>
+      ))}
+    </>
+  );
+}
+
 function PrintGuidePageContent({
   data,
   guideQuery,
@@ -711,10 +760,6 @@ function PrintGuidePageContent({
     );
   }
   const guide = guideQuery.data.guide;
-  type Block =
-    | { kind: "paragraph"; text: string }
-    | { kind: "steps"; items: string[] }
-    | { kind: "table"; columns: string[]; rows: string[][] };
 
   const siteTitle = data.settings.site_title || "";
   const footerDisclaimer = data.settings.footer_disclaimer || "";
@@ -761,41 +806,7 @@ function PrintGuidePageContent({
               <strong>At your site:</strong> {plain(guide.atYourSite)}
             </p>
           </div>
-          {guide.sections.map((section) => (
-            <section key={section.heading}>
-              <h2>{section.heading}</h2>
-              {(section.blocks as Block[]).map((block, index) =>
-                block.kind === "paragraph" ? (
-                  <p key={index}>{plain(block.text)}</p>
-                ) : block.kind === "steps" ? (
-                  <ol key={index}>
-                    {block.items.map((item) => (
-                      <li key={item}>{plain(item)}</li>
-                    ))}
-                  </ol>
-                ) : (
-                  <table className="limits" key={index}>
-                    <thead>
-                      <tr>
-                        {block.columns.map((column) => (
-                          <th key={column}>{column}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {block.rows.map((row) => (
-                        <tr key={row.join("|")}>
-                          {row.map((cell) => (
-                            <td key={cell}>{plain(cell)}</td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ),
-              )}
-            </section>
-          ))}
+          <PrintGuideSections sections={guide.sections} />
           <h2>Primary sources</h2>
           <ul className="steps">
             {guide.sources.map((source) => (
