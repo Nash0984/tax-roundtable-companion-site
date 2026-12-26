@@ -200,6 +200,18 @@ describe("API server endpoints", () => {
     });
   });
 
+  describe("GET /livez and /api/livez", () => {
+    it("returns 200 ok even when the database is not configured", async () => {
+      const rootRes = await fetch(`${baseUrl}/livez`);
+      assert.equal(rootRes.status, 200);
+      assert.deepEqual(await rootRes.json(), { status: "ok" });
+
+      const apiRes = await fetch(`${baseUrl}/api/livez`);
+      assert.equal(apiRes.status, 200);
+      assert.deepEqual(await apiRes.json(), { status: "ok" });
+    });
+  });
+
   describe("GET /api/site/bootstrap", () => {
     it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
       const res = await fetch(`${baseUrl}/api/site/bootstrap`);

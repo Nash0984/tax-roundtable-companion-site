@@ -49,6 +49,9 @@ async function handleReadiness(req: Request, res: Response) {
   }
 }
 
+router.get("/livez", (_req, res) => {
+  res.json({ status: "ok" });
+});
 router.get("/healthz", handleReadiness);
 router.get("/health", handleReadiness);
 

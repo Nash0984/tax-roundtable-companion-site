@@ -1,8 +1,8 @@
 # API Endpoints
 
-All API routes are served by `artifacts/api-server/` under the `/api` mount path (`artifacts/api-server/src/app.ts`). Root `/healthz`, `/health`, and `/sitemap.xml` are also served directly.
+All API routes are served by `artifacts/api-server/` under the `/api` mount path (`artifacts/api-server/src/app.ts`). Root `/livez`, `/healthz`, `/health`, and `/sitemap.xml` are also served directly.
 
-> **OpenAPI 3.1 Specification**: [`lib/api-spec/openapi.yaml`](../../lib/api-spec/openapi.yaml) (registered in `gitbook-docs.yaml` as `tax-roundtable-api`) documents all **43 live `/api/*` operations**, schemas, security requirements, and rate-limit responses. Regenerate TypeScript/Zod clients via `pnpm --filter @workspace/api-spec run codegen`.
+> **OpenAPI 3.1 Specification**: [`lib/api-spec/openapi.yaml`](../../lib/api-spec/openapi.yaml) (registered in `gitbook-docs.yaml` as `tax-roundtable-api`) documents all **44 live `/api/*` operations**, schemas, security requirements, and rate-limit responses. Regenerate TypeScript/Zod clients via `pnpm --filter @workspace/api-spec run codegen`.
 
 ## Conventions
 
@@ -17,6 +17,7 @@ All API routes are served by `artifacts/api-server/` under the `/api` mount path
 
 | Method & Path | Auth | Purpose |
 | --- | --- | --- |
+| `GET /api/livez` (also `/livez`) | Public | Process liveness check without querying PostgreSQL (`200 { "status": "ok" }`). |
 | `GET /api/healthz`, `GET /api/health` | Public | Server and PostgreSQL readiness check (`SELECT 1`), latency, and uptime (`200` / `503`). |
 | `GET /api/auth/config` | Public | Public Firebase Web SDK config loaded lazily on sign-in pages (`503` if unset). |
 

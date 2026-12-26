@@ -231,8 +231,13 @@ function TaxNumbers({ data, figures }: { data: SiteShellData; figures: SiteFigur
   );
 }
 
-function FiguresContent({ data }: { data: SiteShellData }) {
-  const figures = useSiteFigures();
+function FiguresContent({
+  data,
+  figures,
+}: {
+  data: SiteShellData;
+  figures: ReturnType<typeof useSiteFigures>;
+}) {
   if (figures.data) return <TaxNumbers data={data} figures={figures.data} />;
 
   const apiError = figures.error ? formatApiError(figures.error, "bootstrap") : null;
@@ -261,5 +266,6 @@ function FiguresContent({ data }: { data: SiteShellData }) {
 }
 
 export function FiguresPage() {
-  return <SiteDataGate section="guides">{(data) => <FiguresContent data={data} />}</SiteDataGate>;
+  const figures = useSiteFigures();
+  return <SiteDataGate section="guides">{(data) => <FiguresContent data={data} figures={figures} />}</SiteDataGate>;
 }

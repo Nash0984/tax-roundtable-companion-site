@@ -59,12 +59,13 @@ If the database is unreachable at startup, the server still starts, returns HTTP
 6. **Moderator authentication**: Configure Firebase Authentication / Google Identity Platform with Google sign-in and add moderator accounts to the allowlist (`moderators` table). When hosting outside Google Cloud, provide the service account JSON key via `FIREBASE_SERVICE_ACCOUNT_JSON`.
 7. **Gmail read-only OAuth**: Create a Desktop OAuth client with `gmail.readonly` scope for the Roundtable list mailbox and store `gmail-oauth-client-secret` and `gmail-oauth-refresh-token` in Secret Manager.
 8. **Cloudflare Workers AI**: Create an API token with Workers AI Read/Edit permissions, store `cloudflare-api-token` in Secret Manager, and configure `CLOUDFLARE_ACCOUNT_ID`.
-9. **Memory sizing**: Deploy the web service with at least **1 GiB memory** (`--memory 1Gi`). Load testing observed ~460 MB at 80 concurrent visitors, so 512 MiB is insufficient.
-10. **Scheduled jobs**: Create Cloud Run jobs for `topic-reader`, `corrections-sync`, and `daily-checks` with Cloud Scheduler schedules:
+9. **Memory sizing, warm instance & probes**: Deploy the web service with at least **1 GiB memory** (`--memory 1Gi`), `--min-instances=1`, HTTP startup probe on `/healthz` (checks PostgreSQL), and DB-independent HTTP liveness probe on `/livez` so Cloud SQL maintenance does not crash-loop containers. Load testing observed ~460 MB at 80 concurrent visitors, so 512 MiB is insufficient.
+10. **Cloud SQL tier & connection pool**: `tax-roundtable-db` runs PostgreSQL 16 on `db-g1-small` (upgraded from `db-f1-micro` after a 96.7% memory alert). Each server instance caps its `pg` pool via `DB_POOL_MAX` (default `5`, clamped `1..50` in `lib/db/src/neon.ts`).
+11. **Scheduled jobs**: Create Cloud Run jobs for `topic-reader`, `corrections-sync`, and `daily-checks` with Cloud Scheduler schedules:
     - `topic-reader`: `0 * * * *` (hourly)
     - `corrections-sync`: `*/15 * * * *` (every 15 minutes)
     - `daily-checks`: `0 5 * * *` (`America/New_York`)
-11. **Request-log privacy filter**: In addition to application-level query stripping in `pino-http`, configure a Cloud Logging exclusion filter for request logs whose URL contains `/search/?q=` so no-JS search submissions never enter infrastructure logs.
+12. **Request-log privacy filter**: In addition to application-level query stripping in `pino-http`, the `_Default` Cloud Logging sink applies exclusion `exclude-search-query-urls` (`(httpRequest.requestUrl:"/search/?" OR httpRequest.requestUrl:"/api/search?") AND httpRequest.requestUrl:"q="`) so search query strings never enter infrastructure logs.
 
 ## Monitoring & Alerts (`tax-roundtable-prod`)
 
@@ -77,8 +78,8 @@ Production alerting uses Google Cloud Monitoring (`app=tax-roundtable`, `env=pro
 | `Roundtable — Site & Database Uptime Check Failing` | `CRITICAL` | Availability: >1 US region failing for 5m | Check Cloud Run warnings/errors and Cloud SQL status; roll back if tied to a recent deploy. |
 | `Roundtable — Cloud Run 5xx Error Spike` | `CRITICAL` | Errors: >5 HTTP `5xx` responses in 5m | Inspect 5xx/ERROR logs for DB, Secret Manager, or upstream failures. |
 | `Roundtable — Cloud Run High Memory or CPU Saturation` | `WARNING` | Saturation: p95 memory or CPU >85% for 5m | Confirm >=1 GiB memory; lower concurrency or raise limits during peak season. |
-| `Roundtable — Cloud SQL High CPU, Memory, or Disk Utilization` | `WARNING` | DB saturation: CPU >80%, memory >85%, or disk >85% for 5m | Check slow queries / pgvector jobs; scale tier above `db-f1-micro` if sustained. |
-| `Roundtable — Cloud Run High Tail Latency (p95 > 15s)` | `WARNING` | Latency: p95 request latency >15s for 10m | Check `/api/healthz` `dbLatencyMs`, upstream APIs, and consider `--min-instances=1` in season. |
+| `Roundtable — Cloud SQL High CPU, Memory, or Disk Utilization` | `WARNING` | DB saturation: CPU >80%, memory >85%, or disk >85% for 5m | Check slow queries / pgvector jobs and `DB_POOL_MAX`; scale tier above `db-g1-small` if sustained. |
+| `Roundtable — Cloud Run High Tail Latency (p95 > 15s)` | `WARNING` | Latency: p95 request latency >15s for 10m | Check `/api/healthz` `dbLatencyMs`, upstream APIs, and confirm `--min-instances=1` is active. |
 
 Each alert policy embeds the exact diagnostic `gcloud logging read` command in its notification markdown. To inspect live state:
 

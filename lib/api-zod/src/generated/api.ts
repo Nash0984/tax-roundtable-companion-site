@@ -9,6 +9,18 @@ import * as zod from 'zod';
 
 
 /**
+ * Returns process liveness status without querying PostgreSQL
+ * @summary Liveness check
+ */
+export const LivenessCheckResponse = zod.object({
+  "status": zod.string(),
+  "database": zod.string().optional(),
+  "dbLatencyMs": zod.int().optional(),
+  "uptimeSeconds": zod.int().optional()
+})
+
+
+/**
  * Returns server and PostgreSQL readiness status
  * @summary Health check
  */

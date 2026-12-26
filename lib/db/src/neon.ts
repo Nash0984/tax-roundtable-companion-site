@@ -43,6 +43,22 @@ export function isNeonConfigured(): boolean {
   return Boolean(readConfiguredConnectionString());
 }
 
+const DEFAULT_POOL_MAX = 5;
+const MIN_POOL_MAX = 1;
+const MAX_POOL_MAX = 50;
+
+export function resolvePoolMax(raw = process.env.DB_POOL_MAX): number {
+  const trimmed = raw?.trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) {
+    return DEFAULT_POOL_MAX;
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  if (!Number.isSafeInteger(parsed) || parsed < MIN_POOL_MAX) {
+    return DEFAULT_POOL_MAX;
+  }
+  return Math.min(parsed, MAX_POOL_MAX);
+}
+
 export function getNeonPool(): Pool {
   const connectionString = readConfiguredConnectionString();
   if (!connectionString) {
@@ -55,7 +71,7 @@ export function getNeonPool(): Pool {
     }
     const pool = new Pool({
       connectionString: normalizeNeonConnectionString(connectionString),
-      max: 10,
+      max: resolvePoolMax(),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
     });

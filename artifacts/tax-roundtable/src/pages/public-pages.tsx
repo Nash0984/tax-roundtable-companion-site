@@ -470,10 +470,16 @@ export function GuideIndexPage() {
   );
 }
 
-function GuideDetailPageContent({ data }: { data: SiteShellData }) {
-  const [, params] = useRoute("/guides/:slug/");
-  const summary = data.guides.find((item) => item.slug === params?.slug);
-  const guideQuery = useGuide(summary?.slug);
+function GuideDetailPageContent({
+  data,
+  guideQuery,
+  slug,
+}: {
+  data: SiteShellData;
+  guideQuery: ReturnType<typeof useGuide>;
+  slug: string | undefined;
+}) {
+  const summary = data.guides.find((item) => item.slug === slug);
   const queryClient = useQueryClient();
   const [feedbackStatus, setFeedbackStatus] = useState<{
     kind: "success" | "error";
@@ -659,15 +665,25 @@ function GuideDetailPageContent({ data }: { data: SiteShellData }) {
 }
 
 export function GuideDetailPage() {
+  const [, params] = useRoute("/guides/:slug/");
+  const guideQuery = useGuide(params?.slug);
   return (
-    <SiteDataGate section="guides">{(data) => <GuideDetailPageContent data={data} />}</SiteDataGate>
+    <SiteDataGate section="guides">
+      {(data) => <GuideDetailPageContent data={data} guideQuery={guideQuery} slug={params?.slug} />}
+    </SiteDataGate>
   );
 }
 
-function PrintGuidePageContent({ data }: { data: SiteShellData }) {
-  const [, params] = useRoute("/guides/:slug/print/");
-  const summary = data.guides.find((item) => item.slug === params?.slug);
-  const guideQuery = useGuide(summary?.slug);
+function PrintGuidePageContent({
+  data,
+  guideQuery,
+  slug,
+}: {
+  data: SiteShellData;
+  guideQuery: ReturnType<typeof useGuide>;
+  slug: string | undefined;
+}) {
+  const summary = data.guides.find((item) => item.slug === slug);
   if (!summary) return <NotFoundPage />;
   if (!guideQuery.data) {
     const apiError = guideQuery.error ? formatApiError(guideQuery.error, "general") : null;
@@ -796,8 +812,12 @@ function PrintGuidePageContent({ data }: { data: SiteShellData }) {
 }
 
 export function PrintGuidePage() {
+  const [, params] = useRoute("/guides/:slug/print/");
+  const guideQuery = useGuide(params?.slug);
   return (
-    <SiteDataGate section="guides">{(data) => <PrintGuidePageContent data={data} />}</SiteDataGate>
+    <SiteDataGate section="guides">
+      {(data) => <PrintGuidePageContent data={data} guideQuery={guideQuery} slug={params?.slug} />}
+    </SiteDataGate>
   );
 }
 

@@ -31,6 +31,19 @@ tags:
   - name: admin
     description: Verified moderator endpoints requiring Firebase Bearer authentication
 paths:
+  /livez:
+    get:
+      operationId: livenessCheck
+      tags: [health]
+      summary: Liveness check
+      description: Returns process liveness status without querying PostgreSQL
+      responses:
+        "200":
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
   /healthz:
     get:
       operationId: healthCheck

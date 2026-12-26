@@ -22,7 +22,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   const [location] = useLocation();
-  const { data } = useSiteData();
+  const { data, isLoading } = useSiteData();
   const hideFloatingAssistant =
     location.startsWith("/sign-in") ||
     location.startsWith("/sign-up") ||
@@ -72,10 +72,10 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
       <a className="usa-skipnav" href="#main-content">
         Skip to main content
       </a>
-      {peerBarText && (
+      {(Boolean(peerBarText) || isLoading) && (
         <aside className="peer-bar" aria-label="About the Roundtable">
           <div className="wrap">
-            <p>{peerBarText}</p>
+            {peerBarText ? <p>{peerBarText}</p> : <p aria-hidden="true">{"\u00A0"}</p>}
           </div>
         </aside>
       )}
@@ -94,7 +94,13 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
                 {siteTitle || "Roundtable"}
                 <span className="sr-only"> home</span>
               </span>
-              {siteTagline && <span className="brand-sub">{siteTagline}</span>}
+              {siteTagline ? (
+                <span className="brand-sub">{siteTagline}</span>
+              ) : isLoading ? (
+                <span className="brand-sub" aria-hidden="true">
+                  {"\u00A0"}
+                </span>
+              ) : null}
             </span>
           </Link>
           <button

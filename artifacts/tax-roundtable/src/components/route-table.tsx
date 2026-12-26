@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Redirect, Route, Switch } from "wouter";
+import { SiteShell } from "@/components/content-ui";
 import {
   ErrataPage,
   FilesPage,
@@ -63,9 +64,13 @@ const ToolsPage = lazy(() =>
 
 function RouteLoadingFallback() {
   return (
-    <div className="wrap section-pad" role="status" aria-live="polite">
-      <div className="card panel">Loading page…</div>
-    </div>
+    <SiteShell>
+      <div className="wrap page">
+        <div className="card" role="status" aria-live="polite">
+          <p>Loading page…</p>
+        </div>
+      </div>
+    </SiteShell>
   );
 }
 

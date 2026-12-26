@@ -296,8 +296,11 @@ function LookupContent({ data }: { data: LettersAndRejectsData }) {
   );
 }
 
-function LettersAndRejectsGate() {
-  const lookup = useLettersAndRejects();
+function LettersAndRejectsGate({
+  lookup,
+}: {
+  lookup: ReturnType<typeof useLettersAndRejects>;
+}) {
   if (lookup.data) return <LookupContent data={lookup.data} />;
 
   const apiError = lookup.error ? formatApiError(lookup.error, "bootstrap") : null;
@@ -326,5 +329,6 @@ function LettersAndRejectsGate() {
 }
 
 export function LettersAndRejectsPage() {
-  return <SiteDataGate section="guides">{() => <LettersAndRejectsGate />}</SiteDataGate>;
+  const lookup = useLettersAndRejects();
+  return <SiteDataGate section="guides">{() => <LettersAndRejectsGate lookup={lookup} />}</SiteDataGate>;
 }
