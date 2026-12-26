@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createElement } from "react";
+import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { GuideSection } from "@/site-content/site-content-types";
 import { PrintGuideSections } from "./public-pages";
+
+// tsx executes .tsx files with the classic JSX runtime during Node tests.
+(globalThis as { React?: typeof React }).React = React;
 
 describe("PrintGuideSections", () => {
   it("renders paragraph, steps, bullets, and tables with duplicate cells without throwing", () => {
@@ -24,7 +27,7 @@ describe("PrintGuideSections", () => {
       },
     ];
 
-    const html = renderToStaticMarkup(createElement(PrintGuideSections, { sections }));
+    const html = renderToStaticMarkup(React.createElement(PrintGuideSections, { sections }));
     assert.match(html, /All block kinds/);
     assert.match(html, /Plain summary text with Pub 4012\./);
     assert.match(html, /<ol><li>Step one<\/li><li>Step two<\/li><\/ol>/);
