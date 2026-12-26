@@ -2943,7 +2943,15 @@ textarea.input { min-height: 128px; resize: vertical; }
 .credits-status .input { width: 100%; font-weight: 400; }
 .credits-check .check-result > * + * { margin-top: 10px; }
 .credits-note { display: block; font-size: 0.85rem; font-weight: 400; color: var(--ink2); }
-.credits-rule-status { margin: 0; padding: 10px 14px; border-left: 4px solid var(--gold); background: var(--y5); max-width: none; }
+.credits-rule-status { margin: 0; padding: 14px 16px; border-left: 4px solid var(--gold); background: var(--y5); max-width: none; }
+.credits-rule-status h3, .credits-who h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.credits-rule-status dl { display: grid; gap: 10px; margin: 0; }
+.credits-rule-status dl > div { display: grid; grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr); gap: 2px 16px; }
+.credits-rule-status dt { font-weight: 700; }
+.credits-rule-status dd { margin: 0; }
+@media (max-width: 560px) {
+  .credits-rule-status dl > div { grid-template-columns: minmax(0, 1fr); }
+}
 .credits-reminders { margin: 0; padding-left: 20px; list-style: disc; }
 .credits-all summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--blue); cursor: pointer; }
 

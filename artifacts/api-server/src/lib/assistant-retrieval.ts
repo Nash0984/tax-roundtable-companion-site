@@ -373,7 +373,7 @@ const list = (value: unknown): string[] =>
 /** IRS letters, reject codes, handouts and immigration statuses, as evidence. */
 async function lookupCandidates(): Promise<CandidateEvidence[]> {
   const pool = getNeonPool();
-  const [letters, rejects, handouts, statuses] = await Promise.all([
+  const [letters, rejects, handouts, statuses, ruleStatus] = await Promise.all([
     pool.query(
       `SELECT id, codes, title, summary, deadline, steps, papers, site_note, keywords, sources, verified_on
        FROM irs_letters WHERE is_active = true ORDER BY sort_order`,
@@ -390,7 +390,13 @@ async function lookupCandidates(): Promise<CandidateEvidence[]> {
       `SELECT id, name, documents, refunded_part, note, authority_citation, authority_url, verified_on
        FROM immigration_statuses WHERE is_active = true ORDER BY sort_order`,
     ),
+    pool.query(
+      `SELECT setting_key, value_text FROM site_settings
+       WHERE setting_key IN ('credits_check_rule_status', 'credits_check_form_status', 'credits_check_lawsuit_status')
+       ORDER BY setting_key`,
+    ),
   ]);
+  const ruleText = ruleStatus.rows.map((row) => stripInlineMarkup(String(row.value_text ?? ""))).join(" ");
   const base = { kind: "guide" as const, effectiveFrom: null, boost: 1.1 };
   return [
     ...letters.rows.map((row) => {
@@ -448,6 +454,22 @@ async function lookupCandidates(): Promise<CandidateEvidence[]> {
       primarySources: normalizeSources(row.sources),
       boost: 0.95,
     })),
+    {
+      ...base,
+      id: "credit_rule_status",
+      title: "Refundable credit rule T.D. 10064, Schedule 3-A and the lawsuits: where each stands",
+      section: "Refundable credits check",
+      text: ruleText,
+      url: "/prwora/",
+      taxYear: null,
+      asOf: toIsoDate(statuses.rows[0]?.verified_on),
+      primarySources: normalizeSources([
+        {
+          label: "T.D. 10064 (91 FR 85190)",
+          url: "https://www.federalregister.gov/documents/2026/12/23/2026-26208/application-of-the-personal-responsibility-and-work-opportunity-reconciliation-act-of-1996-to-the",
+        },
+      ]),
+    },
     ...statuses.rows.map((row) => ({
       ...base,
       id: `immigration_status:${String(row.id)}`,

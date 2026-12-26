@@ -52,7 +52,7 @@ const PAGES: Array<Pick<SearchDocument, "id" | "title" | "summary" | "href" | "k
     summary: "Who can claim each credit, by Social Security number and immigration status.",
     href: "/prwora/",
     keywords:
-      "prwora schedule 3-a itin ssn immigration status qualified alien citizen child tax credit eitc american opportunity adoption asylum pending asylee refugee parole tps daca green card visa valid for work only with dhs authorization",
+      "prwora schedule 3-a itin ssn immigration status qualified alien citizen child tax credit eitc american opportunity adoption asylum pending asylee refugee parole tps daca green card visa valid for work only with dhs authorization lawsuit court stay certify perjury",
   },
   {
     id: "page-scope",
