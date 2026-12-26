@@ -392,7 +392,8 @@ async function lookupCandidates(): Promise<CandidateEvidence[]> {
     ),
     pool.query(
       `SELECT setting_key, value_text FROM site_settings
-       WHERE setting_key IN ('credits_check_rule_status', 'credits_check_form_status', 'credits_check_lawsuit_status')
+       WHERE setting_key IN ('credits_check_rule_status', 'credits_check_form_status', 'credits_check_lawsuit_status',
+                             'credits_check_form_1040_question_status')
        ORDER BY setting_key`,
     ),
   ]);
@@ -457,7 +458,7 @@ async function lookupCandidates(): Promise<CandidateEvidence[]> {
     {
       ...base,
       id: "credit_rule_status",
-      title: "Refundable credit rule T.D. 10064, Schedule 3-A and the lawsuits: where each stands",
+      title: "Refundable credit rule T.D. 10064, Schedule 3-A, the lawsuits and the Form 1040 citizenship question: where each stands",
       section: "Refundable credits check",
       text: ruleText,
       url: "/prwora/",

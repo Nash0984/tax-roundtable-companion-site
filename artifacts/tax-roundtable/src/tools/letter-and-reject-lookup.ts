@@ -70,6 +70,10 @@ export function findLettersAndRejects(entries: LookupEntry[], query: string): Lo
     const exact = byCode.filter((entry) => entry.codes.some((item) => squash(item) === code));
     if (exact.length > 0) return exact;
     if (byCode.length > 0) return byCode;
+    // The IRS changes the last two digits from year to year: "F1040-065-04" finds F1040-065-05.
+    const base = text.toUpperCase().match(/\b([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3})-\d{2}\b/)?.[1];
+    const sameRule = base ? entries.filter((entry) => entry.codes.some((item) => item.startsWith(`${base}-`))) : [];
+    if (sameRule.length > 0) return sameRule;
   }
   // A code inside a question: "what does cp 2000 mean" tries CP, CP2000 and 2000MEAN.
   const typed = text.split(/\s+/).map(squash).filter(Boolean);

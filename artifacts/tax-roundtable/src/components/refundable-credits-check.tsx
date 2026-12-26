@@ -185,6 +185,7 @@ const RULE_PARTS = [
   { term: "The rule", key: "credits_check_rule_status" },
   { term: "The form", key: "credits_check_form_status" },
   { term: "The lawsuits", key: "credits_check_lawsuit_status" },
+  { term: "Form 1040", key: "credits_check_form_1040_question_status" },
 ] as const;
 
 function RuleStatus({ settings }: { settings: Record<string, string | undefined> }) {
