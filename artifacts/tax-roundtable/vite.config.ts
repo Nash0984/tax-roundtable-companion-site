@@ -89,6 +89,15 @@ function pageMetadataPlugin() {
           fileName: '__route-metadata/print-guide/index.html',
           source: injectPageMetadata(source, '/guides/__guide__/print'),
         });
+        this.emitFile({
+          type: 'asset',
+          fileName: '__route-metadata/indexable-paths.json',
+          source: JSON.stringify(
+            PAGE_METADATA_PATHS.filter(
+              (pathname) => !getFormattedPageMetadata(pathname, [], DEFAULT_SITE_TITLE).noIndex,
+            ),
+          ),
+        });
       },
     },
   };
@@ -208,8 +217,7 @@ export default defineConfig(async ({ command }) => {
             if (!id.includes('node_modules')) return undefined;
             if (
               id.includes('/node_modules/firebase/') ||
-              id.includes('/node_modules/@firebase/') ||
-              id.includes('/node_modules/zod/')
+              id.includes('/node_modules/@firebase/')
             ) {
               return 'auth-vendor';
             }

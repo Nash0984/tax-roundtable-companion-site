@@ -8,17 +8,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { getApp, getApps, initializeApp, type FirebaseOptions } from "firebase/app";
-import {
-  getAuth,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut as firebaseSignOut,
-  type Auth,
-  type User,
-} from "firebase/auth";
+import type { FirebaseOptions } from "firebase/app";
+import type { Auth, User } from "firebase/auth";
 import { useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { clearAccessToken } from "@/services/googleAuth";
 
 export interface AuthUser {
@@ -28,8 +21,58 @@ export interface AuthUser {
   emailVerified: boolean;
 }
 
+/**
+ * Public pages never need Firebase, so the SDK is loaded on demand. A small
+ * localStorage hint remembers that someone signed in on this browser, which
+ * lets returning moderators restore their session without loading Firebase
+ * for every anonymous visitor.
+ */
+const SIGNED_IN_HINT_KEY = "roundtable.auth.signedIn";
+const AUTH_PATH_PREFIXES = ["/admin", "/sign-in", "/sign-up", "/calendar/submit"];
+
+type FirebaseModules = [typeof import("firebase/app"), typeof import("firebase/auth")];
+
+let cachedModulesPromise: Promise<FirebaseModules> | null = null;
 let cachedAuthPromise: Promise<Auth | null> | null = null;
 let cachedAuthInstance: Auth | null = null;
+
+function loadFirebaseModules(): Promise<FirebaseModules> {
+  if (!cachedModulesPromise) {
+    cachedModulesPromise = Promise.all([import("firebase/app"), import("firebase/auth")]);
+    cachedModulesPromise.catch(() => {
+      cachedModulesPromise = null;
+    });
+  }
+  return cachedModulesPromise;
+}
+
+function readSignedInHint(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(SIGNED_IN_HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeSignedInHint(signedIn: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (signedIn) {
+      window.localStorage.setItem(SIGNED_IN_HINT_KEY, "1");
+    } else {
+      window.localStorage.removeItem(SIGNED_IN_HINT_KEY);
+    }
+  } catch {
+    // Storage can be blocked (private mode); sign-in still works for this page.
+  }
+}
+
+export function isAuthPath(pathname: string): boolean {
+  return AUTH_PATH_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
 
 function readBuildTimeFirebaseConfig(): FirebaseOptions | null {
   const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim();
@@ -76,20 +119,42 @@ async function resolveFirebaseAuth(): Promise<Auth | null> {
         }
       }
       if (!config) return null;
+      const [{ getApp, getApps, initializeApp }, { getAuth }] = await loadFirebaseModules();
       const app = getApps().length > 0 ? getApp() : initializeApp(config);
       cachedAuthInstance = getAuth(app);
       return cachedAuthInstance;
     })();
+    cachedAuthPromise.catch(() => {
+      cachedAuthPromise = null;
+    });
   }
 
   return cachedAuthPromise;
 }
 
+function currentPathname(): string {
+  if (typeof window === "undefined") return "/";
+  const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+  const path = window.location.pathname;
+  return base && path.startsWith(base) ? path.slice(base.length) || "/" : path;
+}
+
 export async function getAuthIdToken(): Promise<string | null> {
   if (typeof window === "undefined") return null;
+  // Anonymous visitors never load Firebase just to learn they have no token.
+  if (
+    !cachedAuthInstance &&
+    !cachedAuthPromise &&
+    !readSignedInHint() &&
+    !isAuthPath(currentPathname())
+  ) {
+    return null;
+  }
   try {
     const auth = cachedAuthInstance ?? (await resolveFirebaseAuth());
-    const user = auth?.currentUser;
+    if (!auth) return null;
+    await auth.authStateReady();
+    const user = auth.currentUser;
     if (!user) return null;
     return await user.getIdToken();
   } catch {
@@ -102,9 +167,11 @@ export async function signInWithGoogle(): Promise<AuthUser | null> {
   if (!auth) {
     throw new Error("Sign-in is not configured on this server yet.");
   }
+  const [, { GoogleAuthProvider, signInWithPopup }] = await loadFirebaseModules();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   const cred = await signInWithPopup(auth, provider);
+  writeSignedInHint(true);
   return mapFirebaseUser(cred.user);
 }
 
@@ -124,6 +191,7 @@ interface AuthContextValue {
   isSignedIn: boolean;
   refreshSession: () => Promise<AuthUser | null>;
   signOut: (redirectTo?: string) => Promise<void>;
+  activate: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue>({
@@ -132,12 +200,16 @@ const AuthContext = createContext<AuthContextValue>({
   isSignedIn: false,
   refreshSession: async () => null,
   signOut: async () => {},
+  activate: () => {},
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const [location] = useLocation();
+  const [requested, setRequested] = useState(false);
+  const active = requested || readSignedInHint() || isAuthPath(location);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(active);
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
 
   const syncUser = useCallback(
@@ -146,6 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!nextUser) {
         clearAccessToken();
       }
+      writeSignedInHint(Boolean(nextUser));
       if (prevUserIdRef.current !== undefined && prevUserIdRef.current !== nextId) {
         queryClient.clear();
       }
@@ -175,34 +248,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [syncUser]);
 
   useEffect(() => {
-    let active = true;
+    if (!active) return;
+    let cancelled = false;
     let unsubscribe: (() => void) | undefined;
+    setIsLoading(true);
 
-    void resolveFirebaseAuth().then((auth) => {
-      if (!active) return;
-      if (!auth) {
-        syncUser(null);
-        setIsLoading(false);
-        return;
-      }
-      unsubscribe = onAuthStateChanged(auth, (fbUser) => {
-        syncUser(mapFirebaseUser(fbUser));
+    void Promise.all([resolveFirebaseAuth(), loadFirebaseModules()])
+      .then(([auth, [, { onAuthStateChanged }]]) => {
+        if (cancelled) return;
+        if (!auth) {
+          syncUser(null);
+          setIsLoading(false);
+          return;
+        }
+        unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+          syncUser(mapFirebaseUser(fbUser));
+          setIsLoading(false);
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
         setIsLoading(false);
       });
-    });
 
     return () => {
-      active = false;
+      cancelled = true;
       unsubscribe?.();
     };
-  }, [syncUser]);
+  }, [active, syncUser]);
 
   const signOut = useCallback(
     async (redirectTo?: string) => {
       try {
-        const auth = await resolveFirebaseAuth();
-        if (auth) {
-          await firebaseSignOut(auth);
+        if (cachedAuthInstance || cachedAuthPromise) {
+          const auth = await resolveFirebaseAuth();
+          if (auth) {
+            const [, { signOut: firebaseSignOut }] = await loadFirebaseModules();
+            await firebaseSignOut(auth);
+          }
         }
       } finally {
         syncUser(null);
@@ -214,6 +297,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [syncUser],
   );
 
+  const activate = useCallback(() => setRequested(true), []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -221,13 +306,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isSignedIn: Boolean(user),
       refreshSession,
       signOut,
+      activate,
     }),
-    [user, isLoading, refreshSession, signOut],
+    [user, isLoading, refreshSession, signOut, activate],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+/** Reading auth state starts Firebase for the page that asked for it. */
 export function useAuth(): AuthContextValue {
-  return useContext(AuthContext);
+  const value = useContext(AuthContext);
+  const { activate } = value;
+  useEffect(() => {
+    activate();
+  }, [activate]);
+  return value;
 }

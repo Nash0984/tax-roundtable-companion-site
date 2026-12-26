@@ -17,6 +17,7 @@ import { logger } from "./lib/logger";
 import { apiNotFoundHandler, errorHandler } from "./middlewares/error-handler";
 import { readCachedSiteTitle, writeCachedSiteTitle } from "./lib/site-title-cache";
 import { plainText, stripTrailingSlashes } from "./lib/text-utils";
+import { buildSitemapXml, sitemapOrigin, type SitemapEntry } from "./lib/sitemap";
 
 function escapeHtml(value: string): string {
   return value
@@ -178,10 +179,9 @@ app.use(
         styleSrc: [
           "'self'",
           "'unsafe-inline'",
-          "https://fonts.googleapis.com",
           "https://accounts.google.com/gsi/style",
         ],
-        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        fontSrc: ["'self'", "data:"],
         imgSrc: ["'self'", "data:", "https:"],
         connectSrc: [
           "'self'",
@@ -309,6 +309,48 @@ const staticDir = process.env["STATIC_PUBLIC_DIR"]?.trim();
 if (staticDir && fs.existsSync(staticDir)) {
   const resolvedStaticDir = path.resolve(staticDir);
   const indexHtmlPath = path.join(resolvedStaticDir, "index.html");
+  const indexablePathsFile = path.join(resolvedStaticDir, "__route-metadata", "indexable-paths.json");
+
+  app.get("/sitemap.xml", async (req, res) => {
+    const origin = sitemapOrigin(req.get("host"));
+    if (!origin) {
+      res.status(400).type("text/plain").send("Invalid host");
+      return;
+    }
+    try {
+      const staticPaths: unknown = fs.existsSync(indexablePathsFile)
+        ? JSON.parse(fs.readFileSync(indexablePathsFile, "utf8"))
+        : [];
+      const pool = getNeonPool();
+      const [guides, handouts] = await Promise.all([
+        pool.query(
+          `SELECT slug, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS last_modified
+           FROM guides WHERE status = 'published' ORDER BY slug`,
+        ),
+        pool.query(
+          `SELECT id, to_char(reviewed_on, 'YYYY-MM-DD') AS last_modified
+           FROM handouts WHERE is_active = true ORDER BY sort_order ASC, id ASC`,
+        ),
+      ]);
+      const entries: SitemapEntry[] = [
+        ...(Array.isArray(staticPaths) ? staticPaths.filter((p): p is string => typeof p === "string") : [])
+          .map((p) => ({ path: p })),
+        ...guides.rows.map((row) => ({
+          path: `/guides/${encodeURIComponent(String(row.slug))}`,
+          lastModified: row.last_modified ? String(row.last_modified) : null,
+        })),
+        ...handouts.rows.map((row) => ({
+          path: `/handouts/${encodeURIComponent(String(row.id))}`,
+          lastModified: row.last_modified ? String(row.last_modified) : null,
+        })),
+      ];
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      res.type("application/xml").send(buildSitemapXml(origin, entries));
+    } catch (error) {
+      logger.warn({ error }, "Could not build sitemap.xml");
+      res.status(503).type("text/plain").send("Sitemap is temporarily unavailable.");
+    }
+  });
 
   app.use(
     "/assets",

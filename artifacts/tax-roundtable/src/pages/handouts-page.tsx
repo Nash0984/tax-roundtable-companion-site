@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import {
@@ -53,49 +53,92 @@ function HandoutsGate({ children }: { children: (handouts: HandoutRecord[]) => R
 }
 
 export function HandoutsPage() {
+  const [audience, setAudience] = useState<HandoutRecord["audience"] | "">("");
   return (
     <HandoutsGate>
-      {(handouts) => (
-        <SiteShell section="guides">
-          <section className="section-intro">
-            <div className="wrap">
-              <Breadcrumbs
-                trail={[
-                  { label: "Home", href: "/" },
-                  { label: "Tax prep reference", href: "/guides/" },
-                  { label: "Handouts" },
-                ]}
-              />
-              <PrepReferenceSubnav active="handouts" />
-              <h1>Handouts</h1>
-              <p className="lead">
-                One-page sheets to print, for clients and for the tax site. Fill in any blanks by hand
-                after printing.
-              </p>
-            </div>
-          </section>
-          <div className="wrap page section-body">
-            {handouts.length === 0 ? (
-              <div className="empty-panel" role="status">
-                <h2>No handouts are published yet</h2>
+      {(handouts) => {
+        const audiences = (Object.keys(AUDIENCE_LABELS) as HandoutRecord["audience"][]).filter((key) =>
+          handouts.some((handout) => handout.audience === key),
+        );
+        const shown = audience ? handouts.filter((handout) => handout.audience === audience) : handouts;
+        return (
+          <SiteShell section="guides">
+            <section className="section-intro">
+              <div className="wrap">
+                <Breadcrumbs
+                  trail={[
+                    { label: "Home", href: "/" },
+                    { label: "Tax prep reference", href: "/guides/" },
+                    { label: "Handouts" },
+                  ]}
+                />
+                <PrepReferenceSubnav active="handouts" />
+                <h1>Handouts</h1>
+                <p className="lead">
+                  One-page sheets to print, for clients and for the tax site. Fill in any blanks by hand
+                  after printing.
+                </p>
               </div>
-            ) : (
-              <ul className="handout-grid">
-                {handouts.map((handout) => (
-                  <li className="card" key={handout.id} data-testid={`card-handout-${handout.id}`}>
-                    <Badge tone="b-gray">{AUDIENCE_LABELS[handout.audience]}</Badge>
-                    <h2>
-                      <Link href={`/handouts/${handout.id}/`}>{handout.title}</Link>
-                    </h2>
-                    <p>{handout.summary}</p>
-                    <p className="small muted">Reviewed {formatDate(handout.reviewedOn)}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </SiteShell>
-      )}
+            </section>
+            <div className="wrap page section-body">
+              {handouts.length === 0 ? (
+                <div className="empty-panel" role="status">
+                  <h2>No handouts are published yet</h2>
+                </div>
+              ) : (
+                <>
+                  {audiences.length > 1 && (
+                    <div role="group" aria-labelledby="handout-filter-label">
+                      <p className="label" id="handout-filter-label">Show handouts</p>
+                      <ul className="chips">
+                        <li>
+                          <button
+                            type="button"
+                            className="chip"
+                            aria-pressed={audience === ""}
+                            onClick={() => setAudience("")}
+                            data-testid="button-handout-filter-all"
+                          >
+                            All
+                          </button>
+                        </li>
+                        {audiences.map((key) => (
+                          <li key={key}>
+                            <button
+                              type="button"
+                              className="chip"
+                              aria-pressed={audience === key}
+                              onClick={() => setAudience(audience === key ? "" : key)}
+                              data-testid={`button-handout-filter-${key}`}
+                            >
+                              {AUDIENCE_LABELS[key]}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <p className="small muted" role="status" aria-live="polite">
+                    Showing {shown.length} of {handouts.length} handouts
+                  </p>
+                  <ul className="handout-grid">
+                    {shown.map((handout) => (
+                      <li className="card" key={handout.id} data-testid={`card-handout-${handout.id}`}>
+                        <Badge tone="b-gray">{AUDIENCE_LABELS[handout.audience]}</Badge>
+                        <h2>
+                          <Link href={`/handouts/${handout.id}/`}>{handout.title}</Link>
+                        </h2>
+                        <p>{handout.summary}</p>
+                        <p className="small muted">Reviewed {formatDate(handout.reviewedOn)}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          </SiteShell>
+        );
+      }}
     </HandoutsGate>
   );
 }

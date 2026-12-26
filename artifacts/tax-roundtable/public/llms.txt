@@ -1,18 +1,27 @@
 # Free Tax Prep Roundtable
 
-> Independent field reference, effective-dated tax-year figures, IRS publication corrections, and cited guidance for free community tax preparation volunteers (VITA, TCE, and partner programs).
+> Independent field reference for free community tax preparation volunteers (VITA, TCE, and partner programs): IRS-based how-to guides, tax numbers by tax year, IRS publication corrections, client handouts, and a tax law assistant that cites its sources. Never enter taxpayer names, SSNs, ITINs, emails, or phone numbers on this site.
 
-## Key Reference Sections
+## Tax prep reference
 
-- [Training](/training/): Volunteer certification and onboarding checklists.
-- [Tax Prep Reference Guides](/guides/): IRS-based how-to guides and field procedures.
-- [Tax Figures](/figures/): Effective-dated standard deductions, credits, and phaseout thresholds.
-- [IRS Letters and E-File Rejects](/letters-and-rejects/): What common IRS letters and reject codes mean, their deadlines and what to do.
-- [PRWORA & Refundable Credits](/prwora/): Zero-PII TY2026 eligibility check under Treasury Final Rule T.D. 10064.
-- [Volunteer Calculators](/tools/): Zero-PII NHTSA VIN assembly check, Substantial Presence Test, and Schedule 1-A estimator.
-- [Printable Handouts](/handouts/): One-page sheets for tax site clients.
-- [Forms, Publications & Desk Aids](/files/): Verified HTTPS links to official IRS publications and desk aids.
-- [Publication Corrections](/errata/): Reported and verified corrections to IRS materials.
-- [Site Operations](/site-ops/): Operational checklists and quality review workflows for free tax prep sites.
-- [IRS Dates & Partner Events](/calendar/): National IRS tax dates and partner learning events.
-- [Tax Law Assistant](/assistant/): Cited passage search and Q&A grounded in verified IRS and Roundtable references.
+- [Guides](/guides/): IRS-based how-to guides for common volunteer questions, with sources and scope notes.
+- [Tax numbers](/figures/): Standard deductions, credit amounts, and phaseout limits for each tax year, with IRS sources.
+- [IRS letters and rejects](/letters-and-rejects/): What common IRS letters and e-file reject codes mean, their deadlines, and what to do.
+- [Refundable credits check](/prwora/): Which refundable credits a filer may claim based on immigration status, without entering personal details.
+- [Calculators and checks](/tools/): Quick volunteer calculators and checks that run without personal details.
+- [Handouts](/handouts/): One-page printable sheets to give to clients or use at the tax site.
+- [Forms and checklists](/files/): Links to official IRS forms, publications, and volunteer checklists.
+- [Publication corrections](/errata/): Reported and verified corrections to IRS volunteer materials.
+
+## Volunteer support
+
+- [Training](/training/): Certification and onboarding steps for new and returning volunteers.
+- [Site operations](/site-ops/): Checklists and quality review steps for running a free tax site.
+- [Calendar](/calendar/): National IRS tax dates and partner training events (not local appointments).
+- [Tax law assistant](/assistant/): Answers grounded in IRS and Roundtable references, with citations.
+
+## About this site
+
+- [Privacy](/privacy/): What the site stores and the personal details it blocks.
+- [Accessibility](/accessibility/): How the site was checked for accessibility and how to report a problem.
+- [Sitemap](/sitemap.xml): Every public page, including each guide and handout.
