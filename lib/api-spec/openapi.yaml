@@ -3,22 +3,40 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Complete HTTP API specification for Free Tax Prep Roundtable.
+  license:
+    name: MIT
 servers:
   - url: /api
-    description: Base API path
+    description: Relative API path (local dev and same-origin web)
+  - url: https://tax-roundtable.cloud.run/api
+    description: Production API
 tags:
   - name: health
-    description: Health operations
+    description: Readiness and liveness checks
+  - name: auth
+    description: Client-side Firebase authentication configuration
+  - name: site
+    description: Public reference data, split page payloads, guides, parameters, handouts, and site settings
+  - name: search
+    description: Server-side full-text reference search
+  - name: tools
+    description: Privacy-preserving volunteer calculator helpers
+  - name: errata
+    description: IRS publication corrections, RSS feed, member reports, and guide helpfulness feedback
+  - name: calendar
+    description: National IRS tax dates and community partner training events
   - name: assistant
     description: Grounded tax and VITA assistant backed by rules, effective-dated parameters, and provider-neutral LLM adapters
+  - name: admin
+    description: Verified moderator endpoints requiring Firebase Bearer authentication
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
+      description: Returns server and PostgreSQL readiness status
       responses:
         "200":
           description: Healthy
@@ -26,6 +44,849 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Database unavailable or unconfigured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /health:
+    get:
+      operationId: healthCheckAlias
+      tags: [health]
+      summary: Health check alias
+      description: Alias of /healthz returning server and PostgreSQL readiness status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Database unavailable or unconfigured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /auth/config:
+    get:
+      operationId: getAuthConfig
+      tags: [auth]
+      summary: Get public Firebase Web SDK config
+      description: Returns public Firebase client configuration used when sign-in pages load.
+      responses:
+        "200":
+          description: Public Firebase configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirebaseAuthConfig"
+        "503":
+          description: Firebase authentication is not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /site/shell:
+    get:
+      operationId: getSiteShell
+      tags: [site]
+      summary: Get lightweight initial site shell payload
+      description: Returns site chrome, tax seasons, topics, starter sets, files, guide summaries, visible corrections, links, prompts, and settings. Heavier slices load on demand.
+      responses:
+        "200":
+          description: Lightweight site shell payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteShellData"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /site/bootstrap:
+    get:
+      operationId: getSiteBootstrap
+      tags: [site]
+      summary: Get full public site bootstrap payload
+      description: Returns the complete public dataset including full guides, tax parameters, reject codes, IRS letters, search synonyms, and hot topics. Used by the mobile app and lazy client-side search.
+      responses:
+        "200":
+          description: Full site bootstrap payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteBootstrapData"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /site/training:
+    get:
+      operationId: getSiteTraining
+      tags: [site]
+      summary: Get volunteer training data
+      description: Returns training steps, role paths, and certification tracks.
+      responses:
+        "200":
+          description: Training payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteTrainingData"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /site/figures:
+    get:
+      operationId: getSiteFigures
+      tags: [site]
+      summary: Get tax numbers and search synonyms
+      description: Returns effective-dated active tax parameters and everyday search synonyms for the Tax Numbers page and front-desk triage tool.
+      responses:
+        "200":
+          description: Tax numbers payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteFiguresData"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /site/letters-and-rejects:
+    get:
+      operationId: getLettersAndRejects
+      tags: [site]
+      summary: Get IRS letters and e-file reject codes
+      description: Returns active IRS letters and TaxSlayer e-file reject code entries for the unified lookup page.
+      responses:
+        "200":
+          description: Letters and reject codes payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LettersAndRejectsData"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /guides/{slug}:
+    get:
+      operationId: getGuideBySlug
+      tags: [site]
+      summary: Get a single published guide
+      description: Returns a full published how-to guide including resolved sections, options, and primary sources.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 160
+      responses:
+        "200":
+          description: Published guide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuideDetailResponse"
+        "400":
+          description: Invalid guide slug
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Published guide not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /guides/{slug}/helpful:
+    post:
+      operationId: submitGuideHelpful
+      tags: [errata]
+      summary: Record anonymous guide helpfulness vote
+      description: Atomically increments helpful_yes or helpful_no for a published guide without storing IP addresses or identifiers.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 160
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpfulVoteInput"
+      responses:
+        "200":
+          description: Updated helpful counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpfulVoteResponse"
+        "400":
+          description: Invalid slug or body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Published guide not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /parameters:
+    get:
+      operationId: listTaxParameters
+      tags: [site]
+      summary: Query active tax parameters
+      description: Lists active effective-dated tax parameters with optional year, jurisdiction, and key filters.
+      parameters:
+        - name: tax_year
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        - name: jurisdiction
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+        - name: parameter_key
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+      responses:
+        "200":
+          description: Matching tax parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxParametersResponse"
+        "400":
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /reject-codes:
+    get:
+      operationId: listRejectCodes
+      tags: [site]
+      summary: List active e-file reject codes
+      description: Lists active TaxSlayer e-file reject codes with optional text and category filters.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Active reject codes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RejectCodesResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /handouts:
+    get:
+      operationId: listHandouts
+      tags: [site]
+      summary: List active printable handouts
+      description: Returns active one-page handouts for clients and tax sites in display order.
+      responses:
+        "200":
+          description: Active handouts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HandoutsResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /immigration-statuses:
+    get:
+      operationId: listImmigrationStatuses
+      tags: [site]
+      summary: List immigration statuses for refundable credits check
+      description: Returns active immigration statuses, document guidance, and refundable-credit eligibility outcomes.
+      responses:
+        "200":
+          description: Active immigration statuses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImmigrationStatusesResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /pages:
+    get:
+      operationId: listSitePages
+      tags: [site]
+      summary: List structured site information pages
+      description: Returns active database-backed static information pages such as privacy and accessibility.
+      responses:
+        "200":
+          description: Active site pages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitePagesResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /hot-topics:
+    get:
+      operationId: listHotTopics
+      tags: [site]
+      summary: List recent community discussion topics
+      description: Returns aggregated Groups.io topic signals across recent months.
+      responses:
+        "200":
+          description: Recent topic signals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotTopicsResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /site/settings:
+    get:
+      operationId: getSiteSettings
+      tags: [site]
+      security:
+        - bearerAuth: []
+      summary: Get editable site settings
+      description: Returns the authoritative site settings to a signed-in, verified moderator.
+      responses:
+        "200":
+          description: Current site settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSettings"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updateSiteSettings
+      tags: [site]
+      security:
+        - bearerAuth: []
+      summary: Update editable site settings
+      description: Updates all authoritative site settings for a signed-in, verified moderator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteSettings"
+      responses:
+        "200":
+          description: Updated site settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSettings"
+        "400":
+          description: Invalid site settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /site/moderator:
+    get:
+      operationId: getModeratorData
+      tags: [site]
+      security:
+        - bearerAuth: []
+      summary: Get moderator desk data
+      description: Returns published guides, drafts, guides needing review, all corrections, homepage tasks, topic signals, guide suggestions, and sync state.
+      responses:
+        "200":
+          description: Moderator desk dataset
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModeratorDataResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /search:
+    get:
+      operationId: searchReferences
+      tags: [search]
+      summary: Search published references
+      description: Searches published guides, visible corrections, active reject codes, and active tax parameters. Blocks queries containing taxpayer-ID, email, or phone patterns.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        "200":
+          description: Grouped search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponse"
+        "400":
+          description: Query too long or contains personal details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Search database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /tools/vin-decode:
+    post:
+      operationId: decodeVin
+      tags: [tools]
+      summary: Decode a vehicle VIN via NHTSA vPIC
+      description: Accepts a 17-character VIN in the POST body (never in URL logs) and returns final assembly location from NHTSA vPIC.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VinDecodeInput"
+      responses:
+        "200":
+          description: Decoded VIN assembly details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VinDecodeResult"
+        "400":
+          description: Invalid 17-character VIN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Upstream NHTSA vPIC error or unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /errata:
+    get:
+      operationId: listErrata
+      tags: [errata]
+      summary: List visible IRS publication corrections
+      description: Returns public IRS publication corrections filtered optionally by tax year and status.
+      parameters:
+        - name: taxYear
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Visible corrections
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrataListResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /errata/feed.xml:
+    get:
+      operationId: getErrataFeed
+      tags: [errata]
+      summary: RSS feed of visible IRS publication corrections
+      description: Returns an RSS 2.0 XML feed of visible publication corrections.
+      responses:
+        "200":
+          description: RSS 2.0 XML feed
+          content:
+            application/rss+xml:
+              schema:
+                type: string
+        "503":
+          description: Database unavailable
+          content:
+            text/plain:
+              schema:
+                type: string
+  /errata/reports:
+    post:
+      operationId: submitErrataReport
+      tags: [errata]
+      summary: Submit an IRS publication correction report
+      description: Saves a member-reported correction to the moderator queue. Rejects submissions containing taxpayer-ID, email, or phone patterns.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ErrataReportInput"
+      responses:
+        "201":
+          description: Report saved for moderator review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrataReportResponse"
+        "400":
+          description: Invalid report fields or personal details blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /calendar:
+    get:
+      operationId: getCalendar
+      tags: [calendar]
+      summary: Get national IRS dates and approved partner events
+      description: Returns tax seasons with active national IRS milestones, approved partner training events, and the official IRS site locator URL.
+      responses:
+        "200":
+          description: Calendar data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /partner-events/access:
+    get:
+      operationId: getPartnerEventAccess
+      tags: [calendar]
+      summary: Check current user's partner verification and role
+      description: Checks the optional Bearer token against Groups.io membership and the moderators table.
+      responses:
+        "200":
+          description: Partner access status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerAccessResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /partner-events/mine:
+    get:
+      operationId: listMyPartnerEvents
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      summary: List events submitted by the signed-in partner
+      description: Returns all partner training events submitted by the authenticated, verified partner.
+      responses:
+        "200":
+          description: Submitter's partner events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PartnerEvent"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Verified partner membership required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /partner-events:
+    post:
+      operationId: submitPartnerEvent
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      summary: Submit a partner training event for review
+      description: Creates a pending partner event after verifying membership, valid time zone, HTTPS URL, and privacy checks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerEventSubmissionInput"
+      responses:
+        "201":
+          description: Event submitted for moderator review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerEvent"
+        "400":
+          description: Invalid event submission or personal details blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Verified partner membership required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /assistant/status:
     get:
       operationId: getAssistantStatus
@@ -76,57 +937,84 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: Database unavailable
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-  /site/settings:
-    get:
-      operationId: getSiteSettings
-      tags: [site]
-      summary: Get editable site settings
-      description: Returns the authoritative site settings to a signed-in, verified moderator.
-      responses:
-        "200":
-          description: Current site settings
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SiteSettings"
-        "401":
-          description: Sign-in required
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Moderator access required
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-    put:
-      operationId: updateSiteSettings
-      tags: [site]
-      summary: Update editable site settings
-      description: Updates all authoritative site settings for a signed-in, verified moderator.
+  /assistant/ask/stream:
+    post:
+      operationId: streamAssistant
+      tags: [assistant]
+      summary: Stream a grounded tax or VITA answer (SSE)
+      description: Server-Sent Events stream emitting evidence, token deltas, and final verified answer payload. Supports optional short conversation history.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SiteSettings"
+              $ref: "#/components/schemas/StreamAssistantInput"
       responses:
         "200":
-          description: Updated site settings
+          description: SSE event stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "400":
+          description: Invalid question input
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SiteSettings"
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Question or history rejected because it appears to contain personal details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/home-tasks/order:
+    put:
+      operationId: updateHomeTaskOrder
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: Reorder active homepage tasks
+      description: Saves the display order for every active homepage task.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HomeTaskOrderInput"
+      responses:
+        "200":
+          description: Updated homepage task order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeTaskOrderResponse"
         "400":
-          description: Invalid site settings
+          description: Invalid or incomplete task ID list
           content:
             application/json:
               schema:
@@ -143,15 +1031,454 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /admin/reject-codes:
+    get:
+      operationId: listAdminRejectCodes
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: List all reject codes for moderators
+      description: Returns both active and inactive reject codes plus available tax years.
+      responses:
+        "200":
+          description: Admin reject code list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRejectCodesResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: createAdminRejectCode
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: Create a reject code entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectCodeInput"
+      responses:
+        "201":
+          description: Created reject code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRejectCode"
+        "400":
+          description: Invalid fields or personal details blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Reject code already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/reject-codes/{code}:
+    patch:
+      operationId: updateAdminRejectCode
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: Update an existing reject code entry
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 40
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectCodeInput"
+      responses:
+        "200":
+          description: Updated reject code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRejectCode"
+        "400":
+          description: Invalid fields or personal details blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Reject code not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/reject-codes/{code}/deactivate:
+    post:
+      operationId: deactivateAdminRejectCode
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: Hide a reject code from public lookup
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 40
+      responses:
+        "200":
+          description: Deactivated reject code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRejectCode"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Reject code not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/sync/groupsio:
+    post:
+      operationId: syncGroupsIo
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: Trigger Groups.io topic signal sync
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GroupsIoSyncInput"
+      responses:
+        "200":
+          description: Sync summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupsIoSyncResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/irs-calendar-milestones:
+    get:
+      operationId: listAdminCalendarMilestones
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: List all IRS calendar milestones for moderators
+      responses:
+        "200":
+          description: All IRS calendar milestones and tax years
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCalendarMilestonesResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: createAdminCalendarMilestone
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: Create an IRS calendar milestone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalendarMilestoneInput"
+      responses:
+        "201":
+          description: Created milestone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCalendarMilestone"
+        "400":
+          description: Invalid milestone fields or non-IRS URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/irs-calendar-milestones/{id}:
+    patch:
+      operationId: updateAdminCalendarMilestone
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: Update an IRS calendar milestone
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalendarMilestoneInput"
+      responses:
+        "200":
+          description: Updated milestone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCalendarMilestone"
+        "400":
+          description: Invalid milestone identifier or fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Milestone not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/irs-calendar-milestones/{id}/deactivate:
+    post:
+      operationId: deactivateAdminCalendarMilestone
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: Hide an IRS calendar milestone
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+      responses:
+        "200":
+          description: Deactivated milestone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCalendarMilestone"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Milestone not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/partner-events:
+    get:
+      operationId: listAdminPartnerEvents
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: List all partner event submissions
+      responses:
+        "200":
+          description: Partner event review queue
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PartnerEvent"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/partner-events/{id}/review:
+    post:
+      operationId: reviewAdminPartnerEvent
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: Approve or reject a partner event submission
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerEventReviewInput"
+      responses:
+        "200":
+          description: Reviewed partner event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerEvent"
+        "400":
+          description: Invalid event ID or review payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
     HealthStatus:
       type: object
+      required:
+        - status
       properties:
         status:
           type: string
-      required:
-        - status
+        database:
+          type: string
+        dbLatencyMs:
+          type: integer
+        uptimeSeconds:
+          type: integer
     ErrorResponse:
       type: object
       required:
@@ -160,6 +1487,28 @@ components:
         error:
           type: string
         code:
+          type: string
+    FirebaseAuthConfig:
+      type: object
+      required:
+        - apiKey
+        - authDomain
+        - projectId
+        - storageBucket
+        - messagingSenderId
+        - appId
+      properties:
+        apiKey:
+          type: string
+        authDomain:
+          type: string
+        projectId:
+          type: string
+        storageBucket:
+          type: string
+        messagingSenderId:
+          type: string
+        appId:
           type: string
     SiteSettings:
       type: object
@@ -195,6 +1544,1950 @@ components:
         groups_io_label:
           type: string
           maxLength: 160
+    TaxSeason:
+      type: object
+      required:
+        - taxYear
+        - filingSeasonYear
+        - isActive
+        - seasonOpensOn
+        - filingDeadlineOn
+        - annualReviewOn
+        - notes
+      properties:
+        taxYear:
+          type: integer
+        filingSeasonYear:
+          type: integer
+        isActive:
+          type: boolean
+        seasonOpensOn:
+          type: string
+        filingDeadlineOn:
+          type: string
+        annualReviewOn:
+          type: string
+        notes:
+          type: string
+    TopicArea:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - section
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        section:
+          type: string
+    StarterSet:
+      type: object
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+    HelpfulTally:
+      type: object
+      required:
+        - yes
+        - no
+      properties:
+        yes:
+          type: integer
+        no:
+          type: integer
+    GuideSummary:
+      type: object
+      required:
+        - slug
+        - title
+        - topicArea
+        - taxYear
+        - status
+        - summary
+        - references
+        - starterSets
+        - keywords
+        - lastReviewedOn
+        - nextReviewOn
+        - reviewDue
+        - sourceChangedUrls
+        - helpful
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        topicArea:
+          type: string
+        taxYear:
+          type: integer
+        status:
+          type: string
+        summary:
+          type: string
+        references:
+          type: array
+          items:
+            type: string
+        starterSets:
+          type: array
+          items:
+            type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        lastReviewedOn:
+          type: string
+        nextReviewOn:
+          type: string
+        reviewDue:
+          type: boolean
+        sourceChangedUrls:
+          type: array
+          items:
+            type: string
+        helpful:
+          $ref: "#/components/schemas/HelpfulTally"
+    Guide:
+      type: object
+      required:
+        - slug
+        - title
+        - topicArea
+        - taxYear
+        - status
+        - summary
+        - shortAnswer
+        - scope
+        - sourceLine
+        - atYourSite
+        - options
+        - sections
+        - sources
+        - references
+        - starterSets
+        - keywords
+        - lastReviewedOn
+        - nextReviewOn
+        - reviewTrigger
+        - reviewDue
+        - sourceChangedUrls
+        - helpful
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        topicArea:
+          type: string
+        taxYear:
+          type: integer
+        status:
+          type: string
+        summary:
+          type: string
+        shortAnswer:
+          type: string
+        scope:
+          type: string
+        sourceLine:
+          type: string
+        atYourSite:
+          type: string
+        optionsHeading:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuideOption"
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuideSection"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabeledSource"
+        references:
+          type: array
+          items:
+            type: string
+        starterSets:
+          type: array
+          items:
+            type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        lastReviewedOn:
+          type: string
+        nextReviewOn:
+          type: string
+        reviewTrigger:
+          type: string
+        reviewDue:
+          type: boolean
+        sourceChangedUrls:
+          type: array
+          items:
+            type: string
+        helpful:
+          $ref: "#/components/schemas/HelpfulTally"
+    GuideDetailResponse:
+      type: object
+      required:
+        - guide
+      properties:
+        guide:
+          $ref: "#/components/schemas/Guide"
+    LabeledSource:
+      type: object
+      required:
+        - label
+        - url
+      properties:
+        label:
+          type: string
+        url:
+          type: string
+        why:
+          type: string
+    TaxParameter:
+      type: object
+      required:
+        - id
+        - parameterKey
+        - label
+        - jurisdiction
+        - taxYear
+        - effectiveFrom
+        - effectiveTo
+        - valueType
+        - valueNumeric
+        - valueText
+        - unit
+        - authorityCitation
+        - authorityUrl
+        - status
+        - verifiedOn
+        - notes
+        - topic
+        - sortOrder
+      properties:
+        id:
+          type: string
+        parameterKey:
+          type: string
+        label:
+          type: string
+        jurisdiction:
+          type: string
+        taxYear:
+          type: integer
+        effectiveFrom:
+          type: string
+        effectiveTo:
+          type: ["string", "null"]
+        valueType:
+          type: string
+        valueNumeric:
+          type: ["number", "null"]
+        valueText:
+          type: string
+        unit:
+          type: string
+        authorityCitation:
+          type: string
+        authorityUrl:
+          type: string
+        status:
+          type: string
+        verifiedOn:
+          type: string
+        notes:
+          type: string
+        topic:
+          type: string
+        sortOrder:
+          type: integer
+    TaxParametersResponse:
+      type: object
+      required:
+        - parameters
+      properties:
+        parameters:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxParameter"
+    SearchSynonym:
+      type: object
+      required:
+        - phrase
+        - means
+      properties:
+        phrase:
+          type: string
+        means:
+          type: array
+          items:
+            type: string
+    SiteFiguresData:
+      type: object
+      required:
+        - parameters
+        - searchSynonyms
+      properties:
+        parameters:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxParameter"
+        searchSynonyms:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchSynonym"
+    RejectCode:
+      type: object
+      required:
+        - code
+        - title
+        - category
+        - severity
+        - summary
+        - fixSteps
+        - taxslayerPath
+        - authorityCitation
+        - authorityUrl
+        - relatedForms
+        - taxYear
+        - verifiedOn
+      properties:
+        code:
+          type: string
+        title:
+          type: string
+        category:
+          type: string
+        severity:
+          type: string
+        summary:
+          type: string
+        fixSteps:
+          type: array
+          items:
+            type: string
+        taxslayerPath:
+          type: string
+        authorityCitation:
+          type: string
+        authorityUrl:
+          type: string
+        relatedForms:
+          type: array
+          items:
+            type: string
+        taxYear:
+          type: integer
+        verifiedOn:
+          type: string
+    AdminRejectCode:
+      allOf:
+        - $ref: "#/components/schemas/RejectCode"
+        - type: object
+          required:
+            - isActive
+            - updatedAt
+          properties:
+            isActive:
+              type: boolean
+            updatedAt:
+              type: ["string", "null"]
+    RejectCodeInput:
+      type: object
+      required:
+        - code
+        - title
+        - category
+        - summary
+        - fixSteps
+        - authorityCitation
+        - taxYear
+        - verifiedOn
+      properties:
+        code:
+          type: string
+          minLength: 2
+          maxLength: 40
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+        category:
+          type: string
+          minLength: 2
+          maxLength: 80
+        severity:
+          type: string
+          enum: [very-common, common, situational]
+        summary:
+          type: string
+          minLength: 5
+          maxLength: 1200
+        fixSteps:
+          type: array
+          minItems: 1
+          maxItems: 15
+          items:
+            type: string
+        taxslayerPath:
+          type: string
+          maxLength: 300
+        authorityCitation:
+          type: string
+          minLength: 2
+          maxLength: 200
+        authorityUrl:
+          type: string
+          maxLength: 1000
+        relatedForms:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+        taxYear:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+        verifiedOn:
+          type: string
+        isActive:
+          type: boolean
+    RejectCodesResponse:
+      type: object
+      required:
+        - rejectCodes
+      properties:
+        rejectCodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RejectCode"
+    AdminRejectCodesResponse:
+      type: object
+      required:
+        - taxYears
+        - rejectCodes
+      properties:
+        taxYears:
+          type: array
+          items:
+            type: integer
+        rejectCodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminRejectCode"
+    IrsLetter:
+      type: object
+      required:
+        - id
+        - codes
+        - title
+        - summary
+        - replyNeeded
+        - deadline
+        - steps
+        - papers
+        - siteNote
+        - keywords
+        - sources
+        - verifiedOn
+      properties:
+        id:
+          type: string
+        codes:
+          type: array
+          items:
+            type: string
+        title:
+          type: string
+        summary:
+          type: string
+        replyNeeded:
+          type: boolean
+        deadline:
+          type: string
+        steps:
+          type: array
+          items:
+            type: string
+        papers:
+          type: array
+          items:
+            type: string
+        siteNote:
+          type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabeledSource"
+        verifiedOn:
+          type: string
+    LettersAndRejectsData:
+      type: object
+      required:
+        - letters
+        - rejectCodes
+      properties:
+        letters:
+          type: array
+          items:
+            $ref: "#/components/schemas/IrsLetter"
+        rejectCodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RejectCode"
+    SharedFile:
+      type: object
+      required:
+        - id
+        - title
+        - tag
+        - note
+        - hasDownload
+        - externalUrl
+        - contentType
+        - sizeBytes
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        tag:
+          type: string
+        note:
+          type: string
+        hasDownload:
+          type: boolean
+        externalUrl:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+        pubCode:
+          type: string
+        taxYear:
+          type: ["integer", "null"]
+        revisionLabel:
+          type: string
+        publishedOn:
+          type: string
+        isCurrent:
+          type: boolean
+    Correction:
+      type: object
+      required:
+        - id
+        - publication
+        - taxYear
+        - page
+        - alsoAffects
+        - whatIsWrong
+        - whatToDoInstead
+        - relatedGuideSlug
+        - status
+        - showOnSite
+        - verifiedOn
+        - primarySources
+        - reportedBy
+      properties:
+        id:
+          type: string
+        publicationId:
+          type: ["string", "null"]
+        publication:
+          type: string
+        taxYear:
+          type: integer
+        page:
+          type: string
+        alsoAffects:
+          type: string
+        whatIsWrong:
+          type: string
+        whatToDoInstead:
+          type: string
+        relatedGuideSlug:
+          type: string
+        status:
+          type: string
+        showOnSite:
+          type: boolean
+        verifiedOn:
+          type: string
+        primarySources:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabeledSource"
+        reportedBy:
+          type: string
+        reportedOn:
+          type: string
+        updatedAt:
+          type: ["string", "null"]
+    CorrectionsSyncStatus:
+      type: object
+      required:
+        - lastSuccessAt
+        - lastAttemptAt
+        - lastAttemptSucceeded
+      properties:
+        lastSuccessAt:
+          type: ["string", "null"]
+        lastAttemptAt:
+          type: ["string", "null"]
+        lastAttemptSucceeded:
+          type: boolean
+    SiteLink:
+      type: object
+      required:
+        - id
+        - kind
+        - title
+        - url
+        - description
+        - sourceType
+        - sourceLabel
+        - topic
+        - taxYear
+        - isCoreTrainingReference
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+        description:
+          type: string
+        sourceType:
+          type: string
+        sourceLabel:
+          type: string
+        topic:
+          type: string
+        taxYear:
+          type: ["integer", "null"]
+        isCoreTrainingReference:
+          type: boolean
+    TrainingRoleOption:
+      type: object
+      required:
+        - id
+        - title
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+    SitePrompt:
+      type: object
+      required:
+        - id
+        - placement
+        - label
+        - href
+        - iconName
+        - sortOrder
+      properties:
+        id:
+          type: string
+        placement:
+          type: string
+        label:
+          type: string
+        href:
+          type: string
+        iconName:
+          type: string
+        sortOrder:
+          type: integer
+    HotTopic:
+      type: object
+      required:
+        - topicAreaId
+        - topicName
+        - topicDescription
+        - latestMonth
+        - messagesCount
+        - possibleErrorsCount
+        - topSubTags
+        - namedReferences
+      properties:
+        topicAreaId:
+          type: string
+        topicName:
+          type: string
+        topicDescription:
+          type: string
+        latestMonth:
+          type: string
+        messagesCount:
+          type: integer
+        possibleErrorsCount:
+          type: integer
+        topSubTags:
+          type: array
+          items:
+            type: string
+        namedReferences:
+          type: array
+          items:
+            type: string
+    HotTopicsResponse:
+      type: object
+      required:
+        - hotTopics
+      properties:
+        hotTopics:
+          type: array
+          items:
+            $ref: "#/components/schemas/HotTopic"
+    SiteShellData:
+      type: object
+      required:
+        - isSample
+        - source
+        - contentAsOf
+        - activeTaxYear
+        - taxSeasons
+        - topics
+        - starterSets
+        - files
+        - guides
+        - corrections
+        - correctionsSync
+        - links
+        - trainingRoleOptions
+        - prompts
+        - settings
+      properties:
+        isSample:
+          type: boolean
+        source:
+          type: string
+        contentAsOf:
+          type: string
+        activeTaxYear:
+          type: integer
+        taxSeasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxSeason"
+        topics:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopicArea"
+        starterSets:
+          type: array
+          items:
+            $ref: "#/components/schemas/StarterSet"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/SharedFile"
+        guides:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuideSummary"
+        corrections:
+          type: array
+          items:
+            $ref: "#/components/schemas/Correction"
+        correctionsSync:
+          $ref: "#/components/schemas/CorrectionsSyncStatus"
+        links:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteLink"
+        trainingRoleOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingRoleOption"
+        prompts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SitePrompt"
+        settings:
+          type: object
+          additionalProperties:
+            type: string
+    SiteBootstrapData:
+      type: object
+      required:
+        - isSample
+        - source
+        - contentAsOf
+        - activeTaxYear
+        - taxSeasons
+        - topics
+        - starterSets
+        - parameters
+        - files
+        - guides
+        - corrections
+        - correctionsSync
+        - links
+        - trainingRoleOptions
+        - prompts
+        - settings
+        - rejectCodes
+        - letters
+        - searchSynonyms
+        - hotTopics
+      properties:
+        isSample:
+          type: boolean
+        source:
+          type: string
+        contentAsOf:
+          type: string
+        activeTaxYear:
+          type: integer
+        taxSeasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxSeason"
+        topics:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopicArea"
+        starterSets:
+          type: array
+          items:
+            $ref: "#/components/schemas/StarterSet"
+        parameters:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxParameter"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/SharedFile"
+        guides:
+          type: array
+          items:
+            $ref: "#/components/schemas/Guide"
+        corrections:
+          type: array
+          items:
+            $ref: "#/components/schemas/Correction"
+        correctionsSync:
+          $ref: "#/components/schemas/CorrectionsSyncStatus"
+        links:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteLink"
+        trainingRoleOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingRoleOption"
+        prompts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SitePrompt"
+        settings:
+          type: object
+          additionalProperties:
+            type: string
+        rejectCodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RejectCode"
+        letters:
+          type: array
+          items:
+            $ref: "#/components/schemas/IrsLetter"
+        searchSynonyms:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchSynonym"
+        hotTopics:
+          type: array
+          items:
+            $ref: "#/components/schemas/HotTopic"
+    GuideOption:
+      type: object
+      required:
+        - title
+        - bestFor
+        - whatToDo
+        - downside
+      properties:
+        title:
+          type: string
+        bestFor:
+          type: string
+        whatToDo:
+          type: string
+        downside:
+          type: string
+    GuideBlock:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum: [paragraph, table, steps, bullets]
+        text:
+          type: string
+        caption:
+          type: string
+        columns:
+          type: array
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        items:
+          type: array
+          items:
+            type: string
+    GuideSection:
+      type: object
+      required:
+        - heading
+        - blocks
+      properties:
+        heading:
+          type: string
+        blocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuideBlock"
+    TrainingResource:
+      type: object
+      required:
+        - id
+        - title
+        - url
+        - description
+        - sourceType
+        - sourceLabel
+        - topic
+        - taxYear
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+        description:
+          type: string
+        sourceType:
+          type: string
+        sourceLabel:
+          type: string
+        topic:
+          type: string
+        taxYear:
+          type: ["integer", "null"]
+    TrainingStep:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - topic
+        - stage
+        - stageLabel
+        - isUniversal
+        - taxYear
+        - resources
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        topic:
+          type: string
+        stage:
+          type: string
+        stageLabel:
+          type: string
+        isUniversal:
+          type: boolean
+        taxYear:
+          type: ["integer", "null"]
+        resources:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingResource"
+    TrainingRole:
+      type: object
+      required:
+        - id
+        - title
+        - duties
+        - certificationGuidance
+        - guideLabel
+        - guideHref
+        - steps
+        - resources
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        duties:
+          type: string
+        certificationGuidance:
+          type: string
+        guideLabel:
+          type: string
+        guideHref:
+          type: string
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingStep"
+        resources:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingResource"
+    TrainingTrack:
+      type: object
+      required:
+        - id
+        - kicker
+        - title
+        - description
+        - guideLabel
+        - guideHref
+      properties:
+        id:
+          type: string
+        kicker:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        guideLabel:
+          type: string
+        guideHref:
+          type: string
+    SiteTrainingData:
+      type: object
+      required:
+        - trainingSteps
+        - trainingReady
+        - trainingRoles
+        - trainingTracks
+      properties:
+        trainingSteps:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingStep"
+        trainingReady:
+          type: boolean
+        trainingRoles:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingRole"
+        trainingTracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingTrack"
+    Handout:
+      type: object
+      required:
+        - id
+        - title
+        - audience
+        - summary
+        - volunteerNote
+        - intro
+        - sections
+        - sources
+        - reviewedOn
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        audience:
+          type: string
+          enum: [client, letter, site]
+        summary:
+          type: string
+        volunteerNote:
+          type: string
+        intro:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/HandoutSection"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabeledSource"
+        reviewedOn:
+          type: string
+    HandoutSection:
+      type: object
+      required:
+        - heading
+        - kind
+      properties:
+        heading:
+          type: string
+        kind:
+          type: string
+          enum: [steps, bullets, checklist, fields, table]
+        items:
+          type: array
+          items:
+            type: string
+        columns:
+          type: array
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+    HandoutsResponse:
+      type: object
+      required:
+        - handouts
+      properties:
+        handouts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Handout"
+    ImmigrationStatus:
+      type: object
+      required:
+        - id
+        - name
+        - documents
+        - codes
+        - codeFamilies
+        - refundedPart
+        - note
+        - authorityCitation
+        - authorityUrl
+        - verifiedOn
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        documents:
+          type: string
+        codes:
+          type: array
+          items:
+            type: string
+        codeFamilies:
+          type: array
+          items:
+            type: string
+        refundedPart:
+          type: string
+        note:
+          type: string
+        authorityCitation:
+          type: string
+        authorityUrl:
+          type: string
+        verifiedOn:
+          type: string
+    ImmigrationStatusesResponse:
+      type: object
+      required:
+        - statuses
+      properties:
+        statuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImmigrationStatus"
+    SitePage:
+      type: object
+      required:
+        - id
+        - title
+        - intro
+        - sections
+        - updatedOn
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        intro:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuideSection"
+        updatedOn:
+          type: string
+    SitePagesResponse:
+      type: object
+      required:
+        - pages
+      properties:
+        pages:
+          type: array
+          items:
+            $ref: "#/components/schemas/SitePage"
+    HelpfulVoteInput:
+      type: object
+      required:
+        - helpful
+      properties:
+        helpful:
+          type: boolean
+    HelpfulVoteResponse:
+      type: object
+      required:
+        - slug
+        - helpful
+      properties:
+        slug:
+          type: string
+        helpful:
+          $ref: "#/components/schemas/HelpfulTally"
+    ErrataItem:
+      type: object
+      required:
+        - id
+        - publication
+        - taxYear
+        - page
+        - alsoAffects
+        - whatIsWrong
+        - whatToDoInstead
+        - relatedGuideSlug
+        - status
+        - verifiedOn
+        - primarySources
+        - reportedBy
+        - updatedAt
+      properties:
+        id:
+          type: string
+        publication:
+          type: string
+        taxYear:
+          type: integer
+        page:
+          type: string
+        alsoAffects:
+          type: string
+        whatIsWrong:
+          type: string
+        whatToDoInstead:
+          type: string
+        relatedGuideSlug:
+          type: string
+        status:
+          type: string
+        verifiedOn:
+          type: ["string", "null"]
+        primarySources:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabeledSource"
+        reportedBy:
+          type: string
+        updatedAt:
+          type: ["string", "null"]
+    ErrataListResponse:
+      type: object
+      required:
+        - count
+        - items
+      properties:
+        count:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrataItem"
+    ErrataReportInput:
+      type: object
+      required:
+        - publication
+        - whatIsWrong
+      properties:
+        publication:
+          type: string
+          minLength: 2
+          maxLength: 120
+        page:
+          type: string
+          maxLength: 40
+        whatIsWrong:
+          type: string
+          minLength: 5
+          maxLength: 1500
+        primarySourceUrl:
+          type: string
+          maxLength: 500
+    ErrataReportResponse:
+      type: object
+      required:
+        - id
+        - status
+        - message
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        message:
+          type: string
+    SearchGuideHit:
+      type: object
+      required:
+        - slug
+        - title
+        - topicArea
+        - taxYear
+        - summary
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        topicArea:
+          type: string
+        taxYear:
+          type: integer
+        summary:
+          type: string
+    SearchCorrectionHit:
+      type: object
+      required:
+        - id
+        - publicationLabel
+        - taxYear
+        - page
+        - whatIsWrong
+        - whatToDoInstead
+        - relatedGuideSlug
+      properties:
+        id:
+          type: string
+        publicationLabel:
+          type: string
+        taxYear:
+          type: integer
+        page:
+          type: string
+        whatIsWrong:
+          type: string
+        whatToDoInstead:
+          type: string
+        relatedGuideSlug:
+          type: string
+    SearchRejectHit:
+      type: object
+      required:
+        - code
+        - title
+        - category
+        - severity
+        - summary
+        - taxslayerPath
+      properties:
+        code:
+          type: string
+        title:
+          type: string
+        category:
+          type: string
+        severity:
+          type: string
+        summary:
+          type: string
+        taxslayerPath:
+          type: string
+    SearchParameterHit:
+      type: object
+      required:
+        - parameterKey
+        - label
+        - taxYear
+        - valueText
+        - authorityCitation
+      properties:
+        parameterKey:
+          type: string
+        label:
+          type: string
+        taxYear:
+          type: integer
+        valueText:
+          type: string
+        authorityCitation:
+          type: string
+    SearchResponse:
+      type: object
+      required:
+        - query
+        - total
+        - guides
+        - corrections
+        - rejectCodes
+        - parameters
+      properties:
+        query:
+          type: string
+        total:
+          type: integer
+        guides:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchGuideHit"
+        corrections:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchCorrectionHit"
+        rejectCodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchRejectHit"
+        parameters:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchParameterHit"
+    VinDecodeInput:
+      type: object
+      required:
+        - vin
+      properties:
+        vin:
+          type: string
+          minLength: 17
+          maxLength: 17
+    VinDecodeResult:
+      type: object
+      required:
+        - vin
+        - make
+        - model
+        - modelYear
+        - plantCountry
+        - plantCity
+        - plantState
+        - isUsAssembled
+      properties:
+        vin:
+          type: string
+        make:
+          type: string
+        model:
+          type: string
+        modelYear:
+          type: string
+        plantCountry:
+          type: string
+        plantCity:
+          type: string
+        plantState:
+          type: string
+        isUsAssembled:
+          type: boolean
+    CalendarMilestone:
+      type: object
+      required:
+        - id
+        - taxYear
+        - title
+        - milestoneDate
+        - dateDisplay
+        - category
+        - description
+        - sourceLabel
+        - sourceUrl
+        - verifiedOn
+      properties:
+        id:
+          type: string
+        taxYear:
+          type: integer
+        title:
+          type: string
+        milestoneDate:
+          type: string
+        dateDisplay:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        sourceLabel:
+          type: string
+        sourceUrl:
+          type: string
+        verifiedOn:
+          type: string
+    AdminCalendarMilestone:
+      allOf:
+        - $ref: "#/components/schemas/CalendarMilestone"
+        - type: object
+          required:
+            - sortOrder
+            - isActive
+          properties:
+            sortOrder:
+              type: integer
+            isActive:
+              type: boolean
+    CalendarMilestoneInput:
+      type: object
+      required:
+        - taxYear
+        - title
+        - milestoneDate
+        - dateDisplay
+        - category
+        - description
+        - sourceLabel
+        - sourceUrl
+        - verifiedOn
+        - sortOrder
+        - isActive
+      properties:
+        taxYear:
+          type: integer
+          minimum: 1900
+          maximum: 2200
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        milestoneDate:
+          type: ["string", "null"]
+        dateDisplay:
+          type: string
+          maxLength: 120
+        category:
+          type: string
+          enum: [filing_window, information_returns, refund_rule, deadline, support, review]
+        description:
+          type: string
+          maxLength: 2000
+        sourceLabel:
+          type: string
+          minLength: 1
+          maxLength: 160
+        sourceUrl:
+          type: string
+          maxLength: 1000
+        verifiedOn:
+          type: string
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        isActive:
+          type: boolean
+    AdminCalendarMilestonesResponse:
+      type: object
+      required:
+        - taxYears
+        - milestones
+      properties:
+        taxYears:
+          type: array
+          items:
+            type: integer
+        milestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminCalendarMilestone"
+    PartnerEvent:
+      type: object
+      required:
+        - id
+        - title
+        - organizationName
+        - organizationDomain
+        - description
+        - startsAt
+        - endsAt
+        - timeZone
+        - format
+        - location
+        - eventUrl
+        - intendedRoles
+        - status
+        - createdAt
+        - reviewedAt
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        organizationName:
+          type: string
+        organizationDomain:
+          type: string
+        description:
+          type: string
+        startsAt:
+          type: string
+        endsAt:
+          type: string
+        timeZone:
+          type: string
+        format:
+          type: string
+          enum: [online, in_person, hybrid]
+        location:
+          type: ["string", "null"]
+        eventUrl:
+          type: string
+        intendedRoles:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        reviewReason:
+          type: string
+        createdAt:
+          type: string
+        reviewedAt:
+          type: ["string", "null"]
+    PartnerEventSubmissionInput:
+      type: object
+      required:
+        - title
+        - organizationName
+        - description
+        - startsAt
+        - endsAt
+        - timeZone
+        - format
+        - eventUrl
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 160
+        organizationName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        description:
+          type: string
+          minLength: 20
+          maxLength: 2500
+        startsAt:
+          type: string
+        endsAt:
+          type: string
+        timeZone:
+          type: string
+          minLength: 1
+          maxLength: 80
+        format:
+          type: string
+          enum: [online, in_person, hybrid]
+        location:
+          type: string
+          maxLength: 200
+        eventUrl:
+          type: string
+          maxLength: 500
+        intendedRoleIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+    PartnerEventReviewInput:
+      type: object
+      required:
+        - decision
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        reason:
+          type: string
+          maxLength: 1000
+    PartnerAccessResponse:
+      type: object
+      required:
+        - verifiedMember
+        - role
+        - organizationDomain
+        - message
+      properties:
+        verifiedMember:
+          type: boolean
+        role:
+          type: ["string", "null"]
+        organizationDomain:
+          type: ["string", "null"]
+        message:
+          type: string
+    CalendarSeason:
+      allOf:
+        - $ref: "#/components/schemas/TaxSeason"
+        - type: object
+          required:
+            - milestones
+          properties:
+            milestones:
+              type: array
+              items:
+                $ref: "#/components/schemas/CalendarMilestone"
+    CalendarResponse:
+      type: object
+      required:
+        - taxSeasons
+        - partnerEvents
+        - locatorUrl
+      properties:
+        taxSeasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarSeason"
+        partnerEvents:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerEvent"
+        locatorUrl:
+          type: ["string", "null"]
+    HomeTask:
+      type: object
+      required:
+        - id
+        - label
+        - href
+        - iconName
+        - sortOrder
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        href:
+          type: string
+        iconName:
+          type: string
+        sortOrder:
+          type: integer
+    HomeTaskOrderInput:
+      type: object
+      required:
+        - taskIds
+      properties:
+        taskIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+    HomeTaskOrderResponse:
+      type: object
+      required:
+        - homeTasks
+      properties:
+        homeTasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeTask"
+    GroupsIoSyncInput:
+      type: object
+      properties:
+        maxPages:
+          type: integer
+          minimum: 1
+          maximum: 50
+    GroupsIoSyncResponse:
+      type: object
+      required:
+        - ok
+        - summary
+      properties:
+        ok:
+          type: boolean
+        summary:
+          type: object
+          additionalProperties: true
+    ModeratorDataResponse:
+      type: object
+      required:
+        - isSample
+        - source
+        - publishedGuides
+        - drafts
+        - guidesNeedingReview
+        - corrections
+        - homeTasks
+        - topicSignals
+        - suggestions
+        - syncState
+      properties:
+        isSample:
+          type: boolean
+        source:
+          type: string
+        publishedGuides:
+          type: array
+          items:
+            $ref: "#/components/schemas/Guide"
+        drafts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Guide"
+        guidesNeedingReview:
+          type: array
+          items:
+            $ref: "#/components/schemas/Guide"
+        corrections:
+          type: array
+          items:
+            $ref: "#/components/schemas/Correction"
+        homeTasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeTask"
+        topicSignals:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopicSignal"
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuideSuggestion"
+        syncState:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncState"
+    TopicSignal:
+      type: object
+      required:
+        - month
+        - topicArea
+        - subgroupName
+        - messages
+        - formsAndPublicationsNamed
+        - possibleGuideErrors
+        - topSubTags
+      properties:
+        month:
+          type: string
+        topicArea:
+          type: string
+        subgroupName:
+          type: string
+        messages:
+          type: integer
+        formsAndPublicationsNamed:
+          type: integer
+        possibleGuideErrors:
+          type: integer
+        topSubTags:
+          type: array
+          items:
+            type: string
+    GuideSuggestion:
+      type: object
+      required:
+        - id
+        - month
+        - topicArea
+        - messageCount
+        - topSubTags
+        - namedReferences
+        - status
+        - draftOutline
+        - createdAt
+      properties:
+        id:
+          type: string
+        month:
+          type: string
+        topicArea:
+          type: string
+        messageCount:
+          type: integer
+        topSubTags:
+          type: array
+          items:
+            type: string
+        namedReferences:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+        draftOutline:
+          type: string
+        createdAt:
+          type: string
+    SyncState:
+      type: object
+      required:
+        - sourceKey
+        - sourceType
+        - targetUrl
+        - lastAttemptAt
+        - lastSuccessAt
+        - lastStatus
+        - lastError
+      properties:
+        sourceKey:
+          type: string
+        sourceType:
+          type: string
+        targetUrl:
+          type: string
+        lastAttemptAt:
+          type: ["string", "null"]
+        lastSuccessAt:
+          type: ["string", "null"]
+        lastStatus:
+          type: string
+        lastError:
+          type: string
     AssistantStatus:
       type: object
       required:
@@ -250,6 +3543,38 @@ components:
           type: integer
           minimum: 2020
           maximum: 2035
+    StreamHistoryTurn:
+      type: object
+      required:
+        - question
+        - answer
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 400
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 1200
+    StreamAssistantInput:
+      type: object
+      required:
+        - question
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 1500
+        taxYear:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+        history:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/StreamHistoryTurn"
     AssistantPrimarySource:
       type: object
       required:
@@ -364,4 +3689,3 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AssistantEvidenceItem"
-

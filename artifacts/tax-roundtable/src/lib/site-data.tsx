@@ -179,6 +179,24 @@ export interface LiveCorrection extends Correction {
   taxYear: number;
 }
 
+export type LiveGuideSummary = Pick<
+  Guide,
+  | "slug"
+  | "title"
+  | "topicArea"
+  | "taxYear"
+  | "status"
+  | "summary"
+  | "references"
+  | "starterSets"
+  | "keywords"
+  | "lastReviewedOn"
+  | "nextReviewOn"
+  | "reviewDue"
+  | "sourceChangedUrls"
+  | "helpful"
+>;
+
 export interface LiveGuide extends Guide {
   reviewTrigger?: string;
 }
@@ -297,6 +315,34 @@ export interface SiteBootstrapData {
   /** Everyday words, and the site's words for the same thing. */
   searchSynonyms: { phrase: string; means: string[] }[];
   hotTopics?: HotTopicRecord[];
+}
+
+export interface SiteShellData {
+  isSample: boolean;
+  source: string;
+  contentAsOf: string;
+  activeTaxYear: number;
+  taxSeasons: TaxSeasonRecord[];
+  topics: TopicAreaRecord[];
+  starterSets: StarterSetRecord[];
+  files: LiveSharedFile[];
+  guides: LiveGuideSummary[];
+  corrections: LiveCorrection[];
+  correctionsSync: CorrectionsSyncStatus;
+  links: SiteLink[];
+  trainingRoleOptions: { id: string; title: string }[];
+  prompts: SitePromptRecord[];
+  settings: Record<string, string>;
+}
+
+export interface SiteFiguresData {
+  parameters: TaxParameterRecord[];
+  searchSynonyms: { phrase: string; means: string[] }[];
+}
+
+export interface LettersAndRejectsData {
+  letters: IrsLetterRecord[];
+  rejectCodes: RejectCodeRecord[];
 }
 
 export interface SiteTrainingData {
@@ -732,7 +778,7 @@ export const queryClient = new QueryClient({
 });
 
 type SiteDataContextValue = {
-  data: SiteBootstrapData | undefined;
+  data: SiteShellData | undefined;
   isLoading: boolean;
   error: Error | null;
   refetch: () => void;
@@ -741,9 +787,9 @@ type SiteDataContextValue = {
 const SiteDataContext = createContext<SiteDataContextValue | null>(null);
 
 function SiteDataInner({ children }: { children: ReactNode }) {
-  const query = useQuery<SiteBootstrapData, Error>({
-    queryKey: ["site-bootstrap"],
-    queryFn: () => fetchJson<SiteBootstrapData>("api/site/bootstrap"),
+  const query = useQuery<SiteShellData, Error>({
+    queryKey: ["site-shell"],
+    queryFn: () => fetchJson<SiteShellData>("api/site/shell"),
   });
 
   return (
@@ -776,6 +822,38 @@ export function useSiteData(): SiteDataContextValue {
     throw new Error("useSiteData must be used inside SiteDataProvider");
   }
   return ctx;
+}
+
+export function useFullSiteBootstrap(enabled = true) {
+  return useQuery<SiteBootstrapData, Error>({
+    enabled,
+    queryKey: ["site-bootstrap"],
+    queryFn: () => fetchJson<SiteBootstrapData>("api/site/bootstrap"),
+  });
+}
+
+export function useGuide(slug: string | undefined, enabled = true) {
+  return useQuery<{ guide: LiveGuide }, Error>({
+    enabled: Boolean(enabled && slug),
+    queryKey: ["site-guide", slug],
+    queryFn: () => fetchJson<{ guide: LiveGuide }>(`api/guides/${encodeURIComponent(slug!)}`),
+  });
+}
+
+export function useSiteFigures(enabled = true) {
+  return useQuery<SiteFiguresData, Error>({
+    enabled,
+    queryKey: ["site-figures"],
+    queryFn: () => fetchJson<SiteFiguresData>("api/site/figures"),
+  });
+}
+
+export function useLettersAndRejects(enabled = true) {
+  return useQuery<LettersAndRejectsData, Error>({
+    enabled,
+    queryKey: ["site-letters-and-rejects"],
+    queryFn: () => fetchJson<LettersAndRejectsData>("api/site/letters-and-rejects"),
+  });
 }
 
 export function useTrainingData(enabled = true) {

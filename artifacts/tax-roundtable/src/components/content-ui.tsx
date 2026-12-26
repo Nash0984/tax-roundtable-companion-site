@@ -13,7 +13,8 @@ import {
   plain,
   useSiteData,
   type LiveGuide,
-  type SiteBootstrapData,
+  type LiveGuideSummary,
+  type SiteShellData,
 } from "@/lib/site-data";
 
 export function SiteShell({ children, section = "none" }: { children: ReactNode; section?: string }) {
@@ -228,7 +229,7 @@ export function SiteDataGate({
   children,
 }: {
   section?: string;
-  children: (data: SiteBootstrapData) => ReactNode;
+  children: (data: SiteShellData) => ReactNode;
 }) {
   const { data, isLoading, error, refetch } = useSiteData();
 
@@ -461,7 +462,7 @@ export function Status({ status }: { status: string }) {
   );
 }
 
-export function GuideCard({ guide }: { guide: LiveGuide }) {
+export function GuideCard({ guide }: { guide: LiveGuideSummary }) {
   return (
     <li>
       <article className="card gcard">

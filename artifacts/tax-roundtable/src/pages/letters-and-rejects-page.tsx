@@ -13,7 +13,13 @@ import {
 } from "@/components/content-ui";
 import { CopyNoteButton } from "@/components/copy-note-button";
 import { useAssistantChat } from "@/lib/assistant-context";
-import { buildReportCorrectionHref, formatDate, type SiteBootstrapData } from "@/lib/site-data";
+import {
+  buildReportCorrectionHref,
+  formatApiError,
+  formatDate,
+  useLettersAndRejects,
+  type LettersAndRejectsData,
+} from "@/lib/site-data";
 import {
   findLettersAndRejects,
   lookupEntries,
@@ -171,7 +177,7 @@ function PrintSheet({ entry }: { entry: LookupEntry }) {
   );
 }
 
-function LookupContent({ data }: { data: SiteBootstrapData }) {
+function LookupContent({ data }: { data: LettersAndRejectsData }) {
   const [query, setQuery] = useState(new URLSearchParams(useSearch()).get("q") ?? "");
   const [kind, setKind] = useState<LookupKind | "all">("all");
   const [printing, setPrinting] = useState<LookupEntry | null>(null);
@@ -290,6 +296,35 @@ function LookupContent({ data }: { data: SiteBootstrapData }) {
   );
 }
 
+function LettersAndRejectsGate() {
+  const lookup = useLettersAndRejects();
+  if (lookup.data) return <LookupContent data={lookup.data} />;
+
+  const apiError = lookup.error ? formatApiError(lookup.error, "bootstrap") : null;
+  return (
+    <SiteShell section="guides">
+      <div className="wrap page">
+        {apiError ? (
+          <>
+            <div className="alert alert-warn" role="alert" data-testid="status-letters-rejects-error">
+              <strong>{apiError.title}.</strong> {apiError.message}
+            </div>
+            <p className="stack-gap">
+              <button type="button" className="btn btn-outline" onClick={() => void lookup.refetch()}>
+                Retry
+              </button>
+            </p>
+          </>
+        ) : (
+          <div className="card" role="status" aria-live="polite">
+            <p>Loading IRS letters and e-file rejects…</p>
+          </div>
+        )}
+      </div>
+    </SiteShell>
+  );
+}
+
 export function LettersAndRejectsPage() {
-  return <SiteDataGate section="guides">{(data) => <LookupContent data={data} />}</SiteDataGate>;
+  return <SiteDataGate section="guides">{() => <LettersAndRejectsGate />}</SiteDataGate>;
 }

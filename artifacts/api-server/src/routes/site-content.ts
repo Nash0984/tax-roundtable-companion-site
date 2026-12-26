@@ -17,9 +17,15 @@ import { publicWriteRateLimit } from "../middlewares/rate-limit";
 
 const BOOTSTRAP_CACHE_TTL_MS = 30_000;
 
+type SitePayloadKey = "bootstrap" | "training" | "shell" | "figures" | "lettersAndRejects";
+
 interface SitePayloads {
   bootstrap: Record<string, unknown>;
   training: Record<string, unknown>;
+  shell: Record<string, unknown>;
+  figures: Record<string, unknown>;
+  lettersAndRejects: Record<string, unknown>;
+  guidesBySlug: Map<string, Record<string, unknown>>;
 }
 
 interface BootstrapCacheEntry {
@@ -237,6 +243,25 @@ function mapGuideRow(row: Record<string, unknown>) {
       yes: Number(row.helpful_yes ?? 0),
       no: Number(row.helpful_no ?? 0),
     },
+  };
+}
+
+function toGuideSummary(guide: ReturnType<typeof mapGuideRow>) {
+  return {
+    slug: guide.slug,
+    title: guide.title,
+    topicArea: guide.topicArea,
+    taxYear: guide.taxYear,
+    status: guide.status,
+    summary: guide.summary,
+    references: guide.references,
+    starterSets: guide.starterSets,
+    keywords: guide.keywords,
+    lastReviewedOn: guide.lastReviewedOn,
+    nextReviewOn: guide.nextReviewOn,
+    reviewDue: guide.reviewDue,
+    sourceChangedUrls: guide.sourceChangedUrls,
+    helpful: guide.helpful,
   };
 }
 
@@ -850,69 +875,113 @@ async function loadSitePayloads(
     })),
   };
 
+  const topics = topicsRes.rows.map((row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    description: String(row.description ?? ""),
+    section: String(row.section ?? "tax_prep_reference"),
+  }));
+  const starterSets = starterSetsRes.rows.map((row) => ({
+    id: String(row.id),
+    label: String(row.label),
+  }));
+  const files = publicationsRes.rows.map(mapPublicationRow);
+  const correctionsSync = {
+    lastSuccessAt: toIsoTimestamp(sheetSync?.last_success_at),
+    lastAttemptAt: toIsoTimestamp(sheetSync?.last_attempt_at),
+    lastAttemptSucceeded: sheetSync?.last_status === "ok",
+  };
+  const links = linksRes.rows.map((row) => ({
+    id: String(row.id),
+    kind: String(row.kind),
+    title: String(row.title),
+    url: String(row.url),
+    description: String(row.description ?? ""),
+    sourceType: String(row.source_type ?? "other"),
+    sourceLabel: String(row.source_label ?? row.source_type ?? "other"),
+    topic: String(row.topic ?? "general"),
+    taxYear: row.tax_year !== null && row.tax_year !== undefined ? Number(row.tax_year) : null,
+    isCoreTrainingReference: Boolean(row.is_core_training_reference),
+  }));
+  const trainingRoleOptions = trainingRolesRes.rows.map((row) => ({
+    id: String(row.id),
+    title: String(row.title),
+  }));
+  const rejectCodes = rejectCodesRes.rows.map(mapRejectCodeRow);
+  const letters = lettersRes.rows.map((row) => ({
+    id: String(row.id),
+    codes: row.codes,
+    title: String(row.title),
+    summary: String(row.summary),
+    replyNeeded: Boolean(row.reply_needed),
+    deadline: String(row.deadline),
+    steps: row.steps,
+    papers: row.papers,
+    siteNote: String(row.site_note),
+    keywords: row.keywords,
+    sources: row.sources,
+    verifiedOn: toIsoDate(row.verified_on),
+  }));
+  const searchSynonyms = synonymsRes.rows.map((row) => ({
+    phrase: String(row.phrase),
+    means: row.means,
+  }));
+  const hotTopics = hotTopicsRes.rows.map(mapHotTopicRow);
+
   const bootstrap = {
     isSample: false,
     source: "neon",
     contentAsOf,
     activeTaxYear,
     taxSeasons,
-    topics: topicsRes.rows.map((row) => ({
-      id: String(row.id),
-      name: String(row.name),
-      description: String(row.description ?? ""),
-      section: String(row.section ?? "tax_prep_reference"),
-    })),
-    starterSets: starterSetsRes.rows.map((row) => ({
-      id: String(row.id),
-      label: String(row.label),
-    })),
+    topics,
+    starterSets,
     parameters: mappedParameters,
-    files: publicationsRes.rows.map(mapPublicationRow),
+    files,
     guides: resolvedGuides,
     corrections: resolvedCorrections,
-    correctionsSync: {
-      lastSuccessAt: toIsoTimestamp(sheetSync?.last_success_at),
-      lastAttemptAt: toIsoTimestamp(sheetSync?.last_attempt_at),
-      lastAttemptSucceeded: sheetSync?.last_status === "ok",
-    },
-    links: linksRes.rows.map((row) => ({
-      id: String(row.id),
-      kind: String(row.kind),
-      title: String(row.title),
-      url: String(row.url),
-      description: String(row.description ?? ""),
-      sourceType: String(row.source_type ?? "other"),
-      sourceLabel: String(row.source_label ?? row.source_type ?? "other"),
-      topic: String(row.topic ?? "general"),
-      taxYear: row.tax_year !== null && row.tax_year !== undefined ? Number(row.tax_year) : null,
-      isCoreTrainingReference: Boolean(row.is_core_training_reference),
-    })),
-    trainingRoleOptions: trainingRolesRes.rows.map((row) => ({
-      id: String(row.id),
-      title: String(row.title),
-    })),
+    correctionsSync,
+    links,
+    trainingRoleOptions,
     prompts: resolvedPrompts,
     settings,
-    rejectCodes: rejectCodesRes.rows.map(mapRejectCodeRow),
-    letters: lettersRes.rows.map((row) => ({
-      id: String(row.id),
-      codes: row.codes,
-      title: String(row.title),
-      summary: String(row.summary),
-      replyNeeded: Boolean(row.reply_needed),
-      deadline: String(row.deadline),
-      steps: row.steps,
-      papers: row.papers,
-      siteNote: String(row.site_note),
-      keywords: row.keywords,
-      sources: row.sources,
-      verifiedOn: toIsoDate(row.verified_on),
-    })),
-    searchSynonyms: synonymsRes.rows.map((row) => ({ phrase: String(row.phrase), means: row.means })),
-    hotTopics: hotTopicsRes.rows.map(mapHotTopicRow),
+    rejectCodes,
+    letters,
+    searchSynonyms,
+    hotTopics,
   };
 
-  return { bootstrap, training };
+  const shell = {
+    isSample: false,
+    source: "neon",
+    contentAsOf,
+    activeTaxYear,
+    taxSeasons,
+    topics,
+    starterSets,
+    files,
+    guides: resolvedGuides.map(toGuideSummary),
+    corrections: resolvedCorrections,
+    correctionsSync,
+    links,
+    trainingRoleOptions,
+    prompts: resolvedPrompts,
+    settings,
+  };
+
+  const figures = {
+    parameters: mappedParameters,
+    searchSynonyms,
+  };
+
+  const lettersAndRejects = {
+    letters,
+    rejectCodes,
+  };
+
+  const guidesBySlug = new Map(resolvedGuides.map((guide) => [guide.slug, guide]));
+
+  return { bootstrap, training, shell, figures, lettersAndRejects, guidesBySlug };
 }
 
 async function getSitePayloads(pool: ReturnType<typeof getNeonPool>): Promise<SitePayloads> {
@@ -944,7 +1013,7 @@ export function createSiteContentRouter(deps: SiteContentRouterDeps = {}): IRout
   const router: IRouter = Router();
   const resolvePool = () => (deps.getPool ? deps.getPool() : getNeonPool());
 
-async function sendSitePayload(res: Response, part: keyof SitePayloads): Promise<void> {
+async function sendSitePayload(res: Response, part: SitePayloadKey): Promise<void> {
   try {
     const pool = resolvePool();
     const payloads = await getSitePayloads(pool);
@@ -957,8 +1026,39 @@ async function sendSitePayload(res: Response, part: keyof SitePayloads): Promise
 
 router.get("/site/bootstrap", (_req, res) => sendSitePayload(res, "bootstrap"));
 
+// Lightweight initial payload for the web app; heavier slices load on demand from the same cache.
+router.get("/site/shell", (_req, res) => sendSitePayload(res, "shell"));
+router.get("/site/figures", (_req, res) => sendSitePayload(res, "figures"));
+router.get("/site/letters-and-rejects", (_req, res) => sendSitePayload(res, "lettersAndRejects"));
+
 // Training steps and role paths are large and only the training page needs them.
 router.get("/site/training", (_req, res) => sendSitePayload(res, "training"));
+
+router.get("/guides/:slug", async (req, res) => {
+  const slug = String(req.params.slug ?? "").trim();
+  if (!slug || slug.length > 160) {
+    res.status(400).json({
+      error: "Invalid guide slug.",
+      code: "INVALID_GUIDE_SLUG",
+    });
+    return;
+  }
+  try {
+    const payloads = await getSitePayloads(resolvePool());
+    const guide = payloads.guidesBySlug.get(slug);
+    if (!guide) {
+      res.status(404).json({
+        error: "Published guide not found.",
+        code: "GUIDE_NOT_FOUND",
+      });
+      return;
+    }
+    res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
+    res.json({ guide });
+  } catch (err) {
+    handleDbError(res, err, "GET /api/guides/:slug");
+  }
+});
 
 router.get("/reject-codes", async (req, res) => {
   try {

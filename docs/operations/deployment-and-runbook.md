@@ -65,3 +65,25 @@ If the database is unreachable at startup, the server still starts, returns HTTP
     - `corrections-sync`: `*/15 * * * *` (every 15 minutes)
     - `daily-checks`: `0 5 * * *` (`America/New_York`)
 11. **Request-log privacy filter**: In addition to application-level query stripping in `pino-http`, configure a Cloud Logging exclusion filter for request logs whose URL contains `/search/?q=` so no-JS search submissions never enter infrastructure logs.
+
+## Monitoring & Alerts (`tax-roundtable-prod`)
+
+Production alerting uses Google Cloud Monitoring (`app=tax-roundtable`, `env=prod`, `managed_by=gcloud`) with an email notification channel (`Roundtable Site Alerts (Email)`) and 30-minute auto-close on recovery.
+
+- **Uptime check**: `Roundtable Health Check (/api/healthz)` polls `https://tax-roundtable.cloud.run/api/healthz` every 5 minutes (10s timeout, SSL validation on) from `USA_VIRGINIA`, `USA_IOWA`, and `USA_OREGON`, requiring HTTP `200` and `"database":"connected"`.
+
+| Policy | Severity | Signal & Threshold | Triage |
+| --- | --- | --- | --- |
+| `Roundtable — Site & Database Uptime Check Failing` | `CRITICAL` | Availability: >1 US region failing for 5m | Check Cloud Run warnings/errors and Cloud SQL status; roll back if tied to a recent deploy. |
+| `Roundtable — Cloud Run 5xx Error Spike` | `CRITICAL` | Errors: >5 HTTP `5xx` responses in 5m | Inspect 5xx/ERROR logs for DB, Secret Manager, or upstream failures. |
+| `Roundtable — Cloud Run High Memory or CPU Saturation` | `WARNING` | Saturation: p95 memory or CPU >85% for 5m | Confirm >=1 GiB memory; lower concurrency or raise limits during peak season. |
+| `Roundtable — Cloud SQL High CPU, Memory, or Disk Utilization` | `WARNING` | DB saturation: CPU >80%, memory >85%, or disk >85% for 5m | Check slow queries / pgvector jobs; scale tier above `db-f1-micro` if sustained. |
+| `Roundtable — Cloud Run High Tail Latency (p95 > 15s)` | `WARNING` | Latency: p95 request latency >15s for 10m | Check `/api/healthz` `dbLatencyMs`, upstream APIs, and consider `--min-instances=1` in season. |
+
+Each alert policy embeds the exact diagnostic `gcloud logging read` command in its notification markdown. To inspect live state:
+
+```bash
+gcloud monitoring uptime list-configs --project=tax-roundtable-prod --limit=20 --quiet
+gcloud monitoring policies list --project=tax-roundtable-prod --limit=20 --quiet
+```
+

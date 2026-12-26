@@ -19,7 +19,7 @@ import {
   fetchAssistantStatus,
   useSiteData,
   type AssistantEvidenceItemData,
-  type SiteBootstrapData,
+  type SiteShellData,
 } from "@/lib/site-data";
 
 const EVIDENCE_KIND_LABEL: Record<AssistantEvidenceItemData["kind"], string> = {
@@ -133,7 +133,7 @@ export function AssistantChat({
   data,
 }: {
   variant: "page" | "drawer";
-  data: SiteBootstrapData;
+  data: SiteShellData;
 }) {
   const {
     turns,

@@ -19,7 +19,7 @@ import {
   plain,
   useSiteData,
   useTrainingData,
-  type SiteBootstrapData,
+  type SiteShellData,
   type SiteTrainingData,
   type TrainingRoleRecord,
   type TrainingStepRecord,
@@ -206,7 +206,7 @@ function RolePath({
   );
 }
 
-function TrainingPageContent({ data }: { data: SiteBootstrapData & SiteTrainingData }) {
+function TrainingPageContent({ data }: { data: SiteShellData & SiteTrainingData }) {
   const activeSeason = data.taxSeasons.find((season) => season.isActive);
   const allSteps = useMemo(() => {
     const map = new Map<string, TrainingStepRecord>();

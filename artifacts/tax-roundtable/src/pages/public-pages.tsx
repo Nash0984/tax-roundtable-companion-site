@@ -32,6 +32,7 @@ import {
   SiteShell,
   Status,
 } from "@/components/content-ui";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   buildReportCorrectionHref,
   formatApiError,
@@ -41,8 +42,9 @@ import {
   submitErrataReport,
   submitGuideHelpful,
   topicNameFromList,
+  useGuide,
   type LiveGuide,
-  type SiteBootstrapData,
+  type SiteShellData,
 } from "@/lib/site-data";
 import {
   containsPersonalDetails,
@@ -118,7 +120,7 @@ export function SearchForm({
   );
 }
 
-function HomePageContent({ data }: { data: SiteBootstrapData }) {
+function HomePageContent({ data }: { data: SiteShellData }) {
   const newest = [...data.guides]
     .sort((a, b) => b.lastReviewedOn.localeCompare(a.lastReviewedOn))
     .slice(0, 4);
@@ -272,7 +274,7 @@ export function HomePage() {
   return <SiteDataGate section="home">{(data) => <HomePageContent data={data} />}</SiteDataGate>;
 }
 
-function GuideIndexPageContent({ data }: { data: SiteBootstrapData }) {
+function GuideIndexPageContent({ data }: { data: SiteShellData }) {
   const [, setLocation] = useLocation();
   const search = useSearch();
   const params = new URLSearchParams(search);
@@ -468,9 +470,11 @@ export function GuideIndexPage() {
   );
 }
 
-function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
+function GuideDetailPageContent({ data }: { data: SiteShellData }) {
   const [, params] = useRoute("/guides/:slug/");
-  const guide = data.guides.find((item) => item.slug === params?.slug);
+  const summary = data.guides.find((item) => item.slug === params?.slug);
+  const guideQuery = useGuide(summary?.slug);
+  const queryClient = useQueryClient();
   const [feedbackStatus, setFeedbackStatus] = useState<{
     kind: "success" | "error";
     title?: string;
@@ -482,7 +486,33 @@ function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
   const groupsIoUrl = safeHttpsHref(data.settings.groups_io_url || "");
   const groupsIoLabel = data.settings.groups_io_label || groupsIoUrl;
 
-  if (!guide) return <NotFoundPage />;
+  if (!summary) return <NotFoundPage />;
+  if (!guideQuery.data) {
+    const apiError = guideQuery.error ? formatApiError(guideQuery.error, "general") : null;
+    return (
+      <SiteShell section="guides">
+        <div className="wrap page">
+          {apiError ? (
+            <>
+              <div className="alert alert-warn" role="alert" data-testid="status-guide-error">
+                <strong>{apiError.title}.</strong> {apiError.message}
+              </div>
+              <p className="stack-gap">
+                <button type="button" className="btn btn-outline" onClick={() => void guideQuery.refetch()}>
+                  Retry
+                </button>
+              </p>
+            </>
+          ) : (
+            <div className="card" role="status" aria-live="polite">
+              <p>Loading guide…</p>
+            </div>
+          )}
+        </div>
+      </SiteShell>
+    );
+  }
+  const guide = guideQuery.data.guide;
   const currentGuide = guide;
 
   const displayCounts = counts ?? currentGuide.helpful;
@@ -497,6 +527,8 @@ function GuideDetailPageContent({ data }: { data: SiteBootstrapData }) {
         kind: "success",
         message: "Thank you — your feedback was saved.",
       });
+      void queryClient.invalidateQueries({ queryKey: ["site-guide", currentGuide.slug] });
+      void queryClient.invalidateQueries({ queryKey: ["site-shell"] });
     } catch (err) {
       const apiError = formatApiError(err, "helpful");
       setFeedbackStatus({
@@ -632,10 +664,37 @@ export function GuideDetailPage() {
   );
 }
 
-function PrintGuidePageContent({ data }: { data: SiteBootstrapData }) {
+function PrintGuidePageContent({ data }: { data: SiteShellData }) {
   const [, params] = useRoute("/guides/:slug/print/");
-  const guide = data.guides.find((item) => item.slug === params?.slug);
-  if (!guide) return <NotFoundPage />;
+  const summary = data.guides.find((item) => item.slug === params?.slug);
+  const guideQuery = useGuide(summary?.slug);
+  if (!summary) return <NotFoundPage />;
+  if (!guideQuery.data) {
+    const apiError = guideQuery.error ? formatApiError(guideQuery.error, "general") : null;
+    return (
+      <SiteShell section="guides">
+        <div className="wrap page">
+          {apiError ? (
+            <>
+              <div className="alert alert-warn" role="alert" data-testid="status-print-guide-error">
+                <strong>{apiError.title}.</strong> {apiError.message}
+              </div>
+              <p className="stack-gap">
+                <button type="button" className="btn btn-outline" onClick={() => void guideQuery.refetch()}>
+                  Retry
+                </button>
+              </p>
+            </>
+          ) : (
+            <div className="card" role="status" aria-live="polite">
+              <p>Loading printable guide…</p>
+            </div>
+          )}
+        </div>
+      </SiteShell>
+    );
+  }
+  const guide = guideQuery.data.guide;
   type Block =
     | { kind: "paragraph"; text: string }
     | { kind: "steps"; items: string[] }
@@ -742,7 +801,7 @@ export function PrintGuidePage() {
   );
 }
 
-function ErrataPageContent({ data }: { data: SiteBootstrapData }) {
+function ErrataPageContent({ data }: { data: SiteShellData }) {
   const searchStr = useSearch();
   const [publication, setPublication] = useState("");
   const [page, setPage] = useState("");
@@ -1042,7 +1101,7 @@ export function ErrataPage() {
   );
 }
 
-function FilesPageContent({ data }: { data: SiteBootstrapData }) {
+function FilesPageContent({ data }: { data: SiteShellData }) {
   const [tag, setTag] = useState(new URLSearchParams(window.location.search).get("tag") ?? "");
   const [query, setQuery] = useState("");
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
@@ -1258,7 +1317,7 @@ const SITE_READINESS_ITEMS = [
   { id: "qsr-signage", label: "Put up Publication 4053 and the taxpayer rights sign. Have Form 14446 ready if you offer virtual or drop-off help" },
 ] as const;
 
-function SiteOpsPageContent({ data }: { data: SiteBootstrapData }) {
+function SiteOpsPageContent({ data }: { data: SiteShellData }) {
   const [guideFilter, setGuideFilter] = useState("");
   const [checkedOps, setCheckedOps] = useState<Record<string, boolean>>(() => {
     try {

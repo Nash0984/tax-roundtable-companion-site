@@ -1,87 +1,94 @@
 # API Endpoints
 
-All API routes are served by `artifacts/api-server/` under the `/api` mount path (`artifacts/api-server/src/app.ts`).
+All API routes are served by `artifacts/api-server/` under the `/api` mount path (`artifacts/api-server/src/app.ts`). Root `/healthz`, `/health`, and `/sitemap.xml` are also served directly.
 
-> **OpenAPI Specification**: `lib/api-spec/openapi.yaml` (registered in `gitbook-docs.yaml` as `tax-roundtable-api`) currently declares `/api/healthz`. The full set of live routes implemented in `artifacts/api-server/src/routes/` is documented below.
+> **OpenAPI 3.1 Specification**: [`lib/api-spec/openapi.yaml`](../../lib/api-spec/openapi.yaml) (registered in `gitbook-docs.yaml` as `tax-roundtable-api`) documents all **43 live `/api/*` operations**, schemas, security requirements, and rate-limit responses. Regenerate TypeScript/Zod clients via `pnpm --filter @workspace/api-spec run codegen`.
 
-## Health
+## Conventions
 
-### `GET /api/healthz`
-Returns server liveness status (`artifacts/api-server/src/routes/health.ts`).
+- **Error envelope**: `{ "error": string, "code": string, "details"?: object }`. Database unavailability returns HTTP `503` (never silent stale fallback).
+- **Correlation ID**: Every response includes `X-Request-Id`. Request logs strip query strings.
+- **Caching**: Public reference payloads use `Cache-Control: public, max-age=30, stale-while-revalidate=120` (RFC 5861).
+- **Authentication**: Protected routes require `Authorization: Bearer <firebase-id-token>` verified against Google's JWKS and matched against Groups.io / the `moderators` table.
+- **Rate limiting**: Public write and assistant routes return HTTP `429` when throttled.
+- **Taxpayer privacy**: Search, errata report, reject code, and assistant endpoints block SSN/ITIN/EIN, email, and phone patterns (`400 PII_BLOCKED` / `PERSONAL_DETAILS_BLOCKED`, or `422 PRIVACY_BLOCKED` on assistant endpoints).
 
-- **Response `200 OK`**:
-  ```json
-  { "status": "ok" }
-  ```
+## Health & Auth Config
+
+| Method & Path | Auth | Purpose |
+| --- | --- | --- |
+| `GET /api/healthz`, `GET /api/health` | Public | Server and PostgreSQL readiness check (`SELECT 1`), latency, and uptime (`200` / `503`). |
+| `GET /api/auth/config` | Public | Public Firebase Web SDK config loaded lazily on sign-in pages (`503` if unset). |
 
 ## Public Site Data
 
-### `GET /api/site/bootstrap`
-Fetches the full public dataset in parallel from Neon PostgreSQL (`artifacts/api-server/src/routes/site-content.ts`): active and historical `taxSeasons`, active `topics`, `starterSets`, active `parameters`, `files` (publications), published `guides` (with computed `reviewDue`), visible `corrections` (`show_on_site = true`), `correctionsSync` metadata, active `links`, active `prompts`, `trainingRoleOptions` (role `id` and `title` only), `settings`, `activeTaxYear`, and `contentAsOf`.
+The web app loads the lightweight shell on initial render and fetches heavier slices on demand. All split endpoints share a single 30-second server cache invalidated together on mutations.
 
-- **Response `200 OK`**: JSON payload with `source: "neon"` and `isSample: false`.
-- **Errors**: `503` (`DB_NOT_CONFIGURED`), `500` (`DB_ERROR`).
+| Method & Path | Purpose |
+| --- | --- |
+| `GET /api/site/shell` | Lightweight initial payload (~60 KB raw / ~12 KB brotli): chrome, tax seasons, topics, starter sets, files, guide summaries (no sections/sources), visible corrections, links, prompts, settings. |
+| `GET /api/site/bootstrap` | Full legacy/mobile/search dataset including complete guide bodies, tax parameters, reject codes, IRS letters, search synonyms, and hot topics. |
+| `GET /api/site/training` | Training steps, role paths, certification tracks, and `trainingReady`. |
+| `GET /api/site/figures` | Active effective-dated tax parameters and search synonyms for `/figures/` and the front-desk triage tool. |
+| `GET /api/site/letters-and-rejects` | Active IRS letters and TaxSlayer e-file reject codes for `/letters-and-rejects/`. |
+| `GET /api/guides/:slug` | Single published guide with resolved sections, options, and primary sources (`404 GUIDE_NOT_FOUND` if missing). |
+| `GET /api/parameters` | Filterable active tax parameters (`tax_year`, `jurisdiction`, `parameter_key`). |
+| `GET /api/reject-codes` | Filterable active reject codes (`q`, `category`). |
+| `GET /api/handouts` | Active printable handouts in display order (`steps`, `bullets`, `checklist`, `fields`, `table` sections). |
+| `GET /api/immigration-statuses` | Active immigration statuses and refundable-credit outcomes for `/prwora/`. |
+| `GET /api/pages` | Active structured information pages (`privacy`, `accessibility`). |
+| `GET /api/hot-topics` | Aggregated Groups.io discussion topic signals across recent months. |
 
-### `GET /api/site/training`
-Returns the training page data: `trainingSteps`, `trainingRoles` (with steps and resources), `trainingTracks`, and `trainingReady`. It is separate from the bootstrap payload because only `/training/` uses it. Both endpoints share one 30-second server cache.
+## Search & Tools
 
-- **Response `200 OK`**: JSON payload with the four training fields.
-- **Errors**: `503` (`DB_NOT_CONFIGURED`), `500` (`DB_ERROR`).
+| Method & Path | Purpose |
+| --- | --- |
+| `GET /api/search?q=...` | Server-side search across guides, corrections, reject codes, and tax parameters. Blocks queries >200 chars or containing personal details. |
+| `POST /api/tools/vin-decode` | Decodes a 17-character VIN via NHTSA vPIC (`POST` body keeps VINs out of URL logs). |
 
-### `GET /api/handouts`
-Returns active printable handouts from the `handouts` table (`migrations/0013-handouts.sql`), in display order. Section kinds are `steps`, `bullets`, `checklist`, `fields`, and `table`.
+## Errata & Feedback
 
-- **Response `200 OK`**: `{ "handouts": [ ... ] }`
-- **Errors**: `503` (`DB_NOT_CONFIGURED`), `500` (`DB_ERROR`).
+| Method & Path | Rate Limit | Purpose |
+| --- | --- | --- |
+| `GET /api/errata` | — | Visible IRS publication corrections (`taxYear`, `status` filters). |
+| `GET /api/errata/feed.xml` | — | RSS 2.0 XML feed of visible publication corrections. |
+| `POST /api/errata/reports` | `429` | Submit a correction report (`https://` source URLs only; privacy-filtered; queued as `Reported`). |
+| `POST /api/guides/:slug/helpful` | `429` | Atomically increment anonymous `helpful_yes` or `helpful_no` on a published guide. |
 
-### `GET /api/parameters`
-Queries active effective-dated tax parameters with optional filters.
+## Calendar & Partner Events
 
-- **Query Parameters** (all optional):
-  - `tax_year`: integer between `2000` and `2100`
-  - `jurisdiction`: string (1–32 chars, e.g., `US-FED`)
-  - `parameter_key`: string (1–120 chars)
-- **Response `200 OK`**: `{ "parameters": [ ... ] }`
-- **Errors**: `400` on invalid query parameters, `503` (`DB_NOT_CONFIGURED`), `500` (`DB_ERROR`).
+| Method & Path | Auth | Purpose |
+| --- | --- | --- |
+| `GET /api/calendar` | Public | National IRS tax dates/milestones, approved partner events, and IRS site locator URL. |
+| `GET /api/partner-events/access` | Optional Bearer | Returns partner verification status, role, and organization domain. |
+| `GET /api/partner-events/mine` | Verified Partner | Lists events submitted by the authenticated partner. |
+| `POST /api/partner-events` | Verified Partner (`429`) | Submits a pending partner event (IANA time zone, HTTPS URL, privacy-filtered). |
 
-## Public Feedback & Errata Submission
+## Tax Law Assistant
 
-### `POST /api/guides/:slug/helpful`
-Atomically increments `helpful_yes` or `helpful_no` on a published guide. Stores no IP address, cookie, or user identifier.
+| Method & Path | Rate Limit | Purpose |
+| --- | --- | --- |
+| `GET /api/assistant/status` | — | LLM provider configuration, corpus counts, and embedded chunk totals. |
+| `POST /api/assistant/ask` | `429` | Grounded single-turn Q&A with deterministic figure and citation verification (`422` on PII). |
+| `POST /api/assistant/ask/stream` | `429` | Server-Sent Events (`text/event-stream`) streaming evidence, token deltas, and final verified answer (supports up to 3 history turns). |
 
-- **Path Parameter**: `slug` (1–160 chars)
-- **Request Body**:
-  ```json
-  { "helpful": true }
-  ```
-- **Response `200 OK`**:
-  ```json
-  { "slug": "example-guide", "helpful": { "yes": 12, "no": 1 } }
-  ```
-- **Errors**: `400` on invalid slug or body, `404` if no published guide matches `slug`, `503` (`DB_NOT_CONFIGURED`).
+## Moderator & Admin Endpoints
 
-### `POST /api/errata/reports`
-Submits a member-reported IRS publication correction to the moderator queue (`status = 'Reported'`, `show_on_site = false`, `reported_by = 'Member form'`).
+All routes below require a verified moderator or admin Firebase Bearer JWT (`401 UNAUTHORIZED` / `403 MODERATOR_REQUIRED`):
 
-- **Request Body**:
-  - `publication` (string, required, 2–120 chars)
-  - `page` (string, optional, max 40 chars; defaults to `"Not specified"`)
-  - `whatIsWrong` (string, required, 5–1500 chars)
-  - `primarySourceUrl` (string, optional, max 500 chars; if present, must be a valid `https://` URL)
-- **Privacy Check**: Rejects the request with HTTP `400` and `code: "PII_BLOCKED"` if any field contains an SSN, ITIN, EIN, email address, or phone number.
-- **Response `201 Created`**:
-  ```json
-  {
-    "id": "report-a1b2c3d4e5f6",
-    "status": "Reported",
-    "message": "Report saved to the moderator queue for verification. It will appear on the public page only after a moderator checks the IRS source."
-  }
-  ```
-
-## Moderator Desk Data
-
-### `GET /api/site/moderator`
-Returns operational data for the moderator desk (`/admin/`): `publishedGuides`, `drafts`, `guidesNeedingReview` (where `reviewDue` is true or `sourceChangedUrls` is non-empty), all `corrections`, `topicSignals`, `suggestions`, and `syncState`.
-
-- **Response `200 OK`**: JSON payload with `source: "neon"` and `isSample: false`.
-- **Errors**: `503` (`DB_NOT_CONFIGURED`), `500` (`DB_ERROR`).
+| Method & Path | Purpose |
+| --- | --- |
+| `GET /api/site/settings`, `PUT /api/site/settings` | Read and update authoritative site text and HTTPS Groups.io link. |
+| `GET /api/site/moderator` | Operational desk dataset: guides, drafts, review queue, all corrections, home tasks, topic signals, suggestions, sync state. |
+| `PUT /api/admin/home-tasks/order` | Save exact display order of active homepage tasks. |
+| `GET /api/admin/reject-codes` | List active and inactive reject codes plus tax years. |
+| `POST /api/admin/reject-codes` | Create a reject code (`409` on duplicate). |
+| `PATCH /api/admin/reject-codes/:code` | Update an existing reject code. |
+| `POST /api/admin/reject-codes/:code/deactivate` | Hide a reject code from public lookup. |
+| `POST /api/admin/sync/groupsio` | Trigger Groups.io topic signal sync (`maxPages` 1–50). |
+| `GET /api/admin/irs-calendar-milestones` | List all IRS calendar milestones and tax years. |
+| `POST /api/admin/irs-calendar-milestones` | Create an IRS calendar milestone (official `irs.gov` HTTPS URL required). |
+| `PATCH /api/admin/irs-calendar-milestones/:id` | Update an IRS calendar milestone. |
+| `POST /api/admin/irs-calendar-milestones/:id/deactivate` | Hide an IRS calendar milestone. |
+| `GET /api/admin/partner-events` | List partner event review queue (`pending`, `approved`, `rejected`). |
+| `POST /api/admin/partner-events/:id/review` | Approve or reject a partner event submission (`reason` required on reject). |

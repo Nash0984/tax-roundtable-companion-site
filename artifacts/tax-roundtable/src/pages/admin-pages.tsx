@@ -23,7 +23,7 @@ import {
   useAdminRejectCodes,
   type AdminRejectCodeRecord,
   type RejectCodeInput,
-  type SiteBootstrapData,
+  type SiteShellData,
 } from "@/lib/site-data";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -98,6 +98,7 @@ function HomeTaskOrderManager({
       setDraftTasks(result.homeTasks);
       setStatusMessage("Homepage task order saved. The homepage now reflects this order.");
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["site-shell"] }),
         queryClient.invalidateQueries({ queryKey: ["site-bootstrap"] }),
         queryClient.invalidateQueries({ queryKey: ["site-moderator"] }),
       ]);
@@ -841,6 +842,7 @@ function RejectCodeManager() {
     onSuccess: async (saved) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["admin-reject-codes"] }),
+        qc.invalidateQueries({ queryKey: ["site-letters-and-rejects"] }),
         qc.invalidateQueries({ queryKey: ["site-bootstrap"] }),
       ]);
       setNotice(`Reject code ${saved.code} was saved and is live on both web and mobile.`);
@@ -855,6 +857,7 @@ function RejectCodeManager() {
     onSuccess: async (saved) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["admin-reject-codes"] }),
+        qc.invalidateQueries({ queryKey: ["site-letters-and-rejects"] }),
         qc.invalidateQueries({ queryKey: ["site-bootstrap"] }),
       ]);
       setNotice(`Reject code ${saved.code} was hidden from the public lookup.`);
@@ -1367,9 +1370,10 @@ function SiteSettingsEditor() {
         onSuccess: (saved) => {
           form.reset(saved);
           queryClient.setQueryData(getGetSiteSettingsQueryKey(), saved);
-          queryClient.setQueryData<SiteBootstrapData>(["site-bootstrap"], (current) =>
+          queryClient.setQueryData<SiteShellData>(["site-shell"], (current) =>
             current ? { ...current, settings: { ...current.settings, ...saved } } : current,
           );
+          void queryClient.invalidateQueries({ queryKey: ["site-shell"] });
           void queryClient.invalidateQueries({ queryKey: ["site-bootstrap"] });
           setNotice("Site settings saved. Public pages now use the updated values.");
         },

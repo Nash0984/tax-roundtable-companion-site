@@ -1,6 +1,6 @@
 import { Link, useSearch } from "wouter";
 import { Badge, Breadcrumbs, External, SiteDataGate, SiteShell } from "@/components/content-ui";
-import { plain, type SiteBootstrapData } from "@/lib/site-data";
+import { formatApiError, plain, type SiteShellData } from "@/lib/site-data";
 import { useSearchIndex } from "@/lib/use-search-index";
 import { SearchForm } from "@/pages/public-pages";
 import { groupHits, searchSite, type SearchHit } from "@/tools/site-search";
@@ -42,20 +42,21 @@ function HitGroups({ hits }: { hits: SearchHit[] }) {
   ));
 }
 
-function SearchContent({ data }: { data: SiteBootstrapData }) {
+function SearchContent({ data }: { data: SiteShellData }) {
   const params = new URLSearchParams(useSearch());
   const q = (params.get("q") ?? "").trim();
   const requested = Number(params.get("year"));
   const allYears = params.get("year") === "all";
   const taxYear = data.taxSeasons.some((season) => season.taxYear === requested) ? requested : data.activeTaxYear;
-  const { index, loading, incomplete } = useSearchIndex(data, Boolean(q));
-  const options = { synonyms: data.searchSynonyms, taxYear: allYears ? undefined : taxYear };
-  const hits = q ? searchSite(index, q, options) : [];
+  const { index, synonyms, loading, incomplete, error, refetch } = useSearchIndex(data, Boolean(q));
+  const searchError = q && error ? formatApiError(error, "bootstrap") : null;
+  const options = { synonyms, taxYear: allYears ? undefined : taxYear };
+  const hits = q && !searchError ? searchSite(index, q, options) : [];
   const full = hits.filter((hit) => !hit.partial);
   const close = hits.filter((hit) => hit.partial);
   const otherYears =
-    q && !allYears
-      ? searchSite(index, q, { synonyms: data.searchSynonyms }).filter((hit) => !hit.partial).length - full.length
+    q && !allYears && !searchError
+      ? searchSite(index, q, { synonyms }).filter((hit) => !hit.partial).length - full.length
       : 0;
 
   return (
@@ -70,7 +71,17 @@ function SearchContent({ data }: { data: SiteBootstrapData }) {
             defaultValue={q}
           />
         </div>
-        {q && (
+        {searchError && (
+          <div className="alert alert-warn stack-gap" role="alert" data-testid="status-search-load-error">
+            <p>
+              <strong>{searchError.title}.</strong> {searchError.message}
+            </p>
+            <button type="button" className="btn btn-outline" onClick={refetch}>
+              Retry
+            </button>
+          </div>
+        )}
+        {q && !searchError && (
           <p className="stack-gap" role="status" data-testid="status-search-results">
             {loading
               ? "Searching…"
@@ -82,11 +93,11 @@ function SearchContent({ data }: { data: SiteBootstrapData }) {
             )}
           </p>
         )}
-        {incomplete && (
+        {incomplete && !searchError && (
           <p className="alert alert-warn">Handouts or training could not be loaded, so some results may be missing.</p>
         )}
         <HitGroups hits={full} />
-        {!loading && close.length > 0 && (
+        {!loading && !searchError && close.length > 0 && (
           <div className="stack-gap" data-testid="close-matches">
             <p className="lead">
               {full.length === 0
@@ -96,7 +107,7 @@ function SearchContent({ data }: { data: SiteBootstrapData }) {
             <HitGroups hits={close} />
           </div>
         )}
-        {q && !loading && full.length === 0 && (
+        {q && !loading && !searchError && full.length === 0 && (
           <>
             {close.length === 0 && (
               <p className="lead">

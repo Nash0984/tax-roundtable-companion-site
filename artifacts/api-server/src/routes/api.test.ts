@@ -622,6 +622,59 @@ describe("API server endpoints", () => {
       assert.equal(body.settings.groups_io_url, "https://taxroundtable.groups.io/g/main");
       assert.equal(body.settings.peer_bar_text, "Independent volunteer resource.");
       assert.equal(body.settings.footer_disclaimer, "Not an official IRS website.");
+
+      const shellRes = await fetch(`${baseUrl}/api/site/shell`);
+      assert.equal(shellRes.status, 200);
+      const shell = (await shellRes.json()) as Record<string, unknown> & {
+        guides: Record<string, unknown>[];
+      };
+      for (const omitted of ["parameters", "letters", "rejectCodes", "searchSynonyms", "hotTopics"]) {
+        assert.equal(omitted in shell, false, `${omitted} should not be in /api/site/shell`);
+      }
+      assert.equal(shell.guides[0]?.slug, "qualifying-relative");
+      assert.equal(shell.guides[0]?.title, "Qualifying Relative (2026)");
+      assert.equal(shell.guides[0]?.summary, "Limit is $5,300 (prior 2025: $5,200).");
+      for (const omittedGuideField of ["sections", "sources", "shortAnswer", "options", "scope", "sourceLine", "atYourSite", "reviewTrigger"]) {
+        assert.equal(
+          omittedGuideField in (shell.guides[0] ?? {}),
+          false,
+          `${omittedGuideField} should not be in shell guide summaries`,
+        );
+      }
+
+      const figuresRes = await fetch(`${baseUrl}/api/site/figures`);
+      assert.equal(figuresRes.status, 200);
+      const figures = (await figuresRes.json()) as {
+        parameters: unknown[];
+        searchSynonyms: unknown[];
+      };
+      assert.equal(Array.isArray(figures.parameters), true);
+      assert.ok(figures.parameters.length > 0);
+      assert.equal(Array.isArray(figures.searchSynonyms), true);
+
+      const lookupRes = await fetch(`${baseUrl}/api/site/letters-and-rejects`);
+      assert.equal(lookupRes.status, 200);
+      const lookup = (await lookupRes.json()) as {
+        letters: unknown[];
+        rejectCodes: unknown[];
+      };
+      assert.equal(Array.isArray(lookup.letters), true);
+      assert.equal(Array.isArray(lookup.rejectCodes), true);
+
+      const guideRes = await fetch(`${baseUrl}/api/guides/qualifying-relative`);
+      assert.equal(guideRes.status, 200);
+      const guideBody = (await guideRes.json()) as {
+        guide: { slug: string; shortAnswer: string; sections: unknown[]; sources: unknown[] };
+      };
+      assert.equal(guideBody.guide.slug, "qualifying-relative");
+      assert.equal(guideBody.guide.shortAnswer, "Active year 2026 limit: $5,300.");
+      assert.equal(Array.isArray(guideBody.guide.sections), true);
+      assert.equal(Array.isArray(guideBody.guide.sources), true);
+
+      const missingGuideRes = await fetch(`${baseUrl}/api/guides/missing-guide`);
+      assert.equal(missingGuideRes.status, 404);
+      const missingGuideBody = (await missingGuideRes.json()) as { code: string };
+      assert.equal(missingGuideBody.code, "GUIDE_NOT_FOUND");
     });
 
     it("does not map legacy site_settings alias keys onto authoritative keys", async () => {

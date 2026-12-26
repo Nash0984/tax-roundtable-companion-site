@@ -11,7 +11,14 @@ import {
 } from "@/components/content-ui";
 import { CopyNoteButton } from "@/components/copy-note-button";
 import { exportFiguresToGoogleSheet, WorkspaceConfirmDialog } from "@/components/workspace-export";
-import { buildReportCorrectionHref, formatDate, type SiteBootstrapData } from "@/lib/site-data";
+import {
+  buildReportCorrectionHref,
+  formatApiError,
+  formatDate,
+  useSiteFigures,
+  type SiteFiguresData,
+  type SiteShellData,
+} from "@/lib/site-data";
 import { indexDocuments, searchSite, taxNumberDocuments } from "@/tools/site-search";
 import { taxNumberTopics, type TaxNumberRow } from "@/tools/tax-number-table";
 
@@ -49,27 +56,27 @@ function NumberRow({ row, year }: { row: TaxNumberRow; year: number }) {
   );
 }
 
-function TaxNumbers({ data }: { data: SiteBootstrapData }) {
+function TaxNumbers({ data, figures }: { data: SiteShellData; figures: SiteFiguresData }) {
   const [filter, setFilter] = useState(new URLSearchParams(useSearch()).get("q") ?? "");
   const [exportOpen, setExportOpen] = useState(false);
   const year = data.activeTaxYear;
-  const index = useMemo(() => indexDocuments(taxNumberDocuments(data.parameters)), [data.parameters]);
+  const index = useMemo(() => indexDocuments(taxNumberDocuments(figures.parameters)), [figures.parameters]);
   const topics = useMemo(() => {
     const query = filter.trim();
-    if (!query) return taxNumberTopics(data.parameters, year);
-    const hits = searchSite(index, query, { synonyms: data.searchSynonyms });
+    if (!query) return taxNumberTopics(figures.parameters, year);
+    const hits = searchSite(index, query, { synonyms: figures.searchSynonyms });
     // Numbers that match every word, or the closest ones when none does.
     const full = hits.filter((hit) => !hit.partial);
     const found = new Set((full.length > 0 ? full : hits).map((hit) => hit.numberKey));
     return taxNumberTopics(
-      data.parameters.filter((item) => found.has(item.parameterKey)),
+      figures.parameters.filter((item) => found.has(item.parameterKey)),
       year,
     );
-  }, [data.parameters, data.searchSynonyms, filter, index, year]);
+  }, [figures.parameters, figures.searchSynonyms, filter, index, year]);
   const rows = topics.flatMap((topic) => topic.rows);
   const countLabel = `${rows.length} ${rows.length === 1 ? "number" : "numbers"}`;
   const sheetTitle = `Free Tax Prep Roundtable, ${year} tax numbers`;
-  const checkedOn = data.parameters.map((item) => item.verifiedOn).toSorted().at(-1) ?? "";
+  const checkedOn = figures.parameters.map((item) => item.verifiedOn).toSorted().at(-1) ?? "";
 
   return (
     <SiteShell section="guides">
@@ -224,6 +231,35 @@ function TaxNumbers({ data }: { data: SiteBootstrapData }) {
   );
 }
 
+function FiguresContent({ data }: { data: SiteShellData }) {
+  const figures = useSiteFigures();
+  if (figures.data) return <TaxNumbers data={data} figures={figures.data} />;
+
+  const apiError = figures.error ? formatApiError(figures.error, "bootstrap") : null;
+  return (
+    <SiteShell section="guides">
+      <div className="wrap page">
+        {apiError ? (
+          <>
+            <div className="alert alert-warn" role="alert" data-testid="status-figures-error">
+              <strong>{apiError.title}.</strong> {apiError.message}
+            </div>
+            <p className="stack-gap">
+              <button type="button" className="btn btn-outline" onClick={() => void figures.refetch()}>
+                Retry
+              </button>
+            </p>
+          </>
+        ) : (
+          <div className="card" role="status" aria-live="polite">
+            <p>Loading tax numbers…</p>
+          </div>
+        )}
+      </div>
+    </SiteShell>
+  );
+}
+
 export function FiguresPage() {
-  return <SiteDataGate section="guides">{(data) => <TaxNumbers data={data} />}</SiteDataGate>;
+  return <SiteDataGate section="guides">{(data) => <FiguresContent data={data} />}</SiteDataGate>;
 }

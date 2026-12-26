@@ -87,11 +87,12 @@ export function CommandPalette({
   const trimmed = query.trim();
   const hasPrivacyBlock = trimmed.length > 0 && containsPersonalDetails(trimmed);
 
-  const { index } = useSearchIndex(data, open);
+  const { index, synonyms, loading, error } = useSearchIndex(data, open);
   const items = useMemo<PaletteItem[]>(() => {
     if (!data || hasPrivacyBlock) return [];
     if (!trimmed) return START;
-    const hits = searchSite(index, trimmed, { synonyms: data.searchSynonyms, taxYear: data.activeTaxYear });
+    if (error) return [];
+    const hits = searchSite(index, trimmed, { synonyms, taxYear: data.activeTaxYear });
     const found = groupHits(hits.slice(0, SHOWN)).flatMap(({ hits: group }) =>
       group.map<PaletteItem>((hit) => ({ ...hit, subtitle: hit.summary })),
     );
@@ -117,7 +118,7 @@ export function CommandPalette({
         assistantQuestion: trimmed,
       },
     ];
-  }, [data, hasPrivacyBlock, index, trimmed]);
+  }, [data, error, hasPrivacyBlock, index, synonyms, trimmed]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -209,6 +210,14 @@ export function CommandPalette({
           {hasPrivacyBlock ? (
             <p className="cmdk-empty" role="alert">
               A taxpayer ID, email or phone pattern was detected. Remove personal details before searching.
+            </p>
+          ) : trimmed && error ? (
+            <p className="cmdk-empty" role="alert">
+              Search data could not be loaded right now. Try again shortly.
+            </p>
+          ) : trimmed && loading && index.length === 0 ? (
+            <p className="cmdk-empty" role="status">
+              Loading search index…
             </p>
           ) : items.length === 0 ? (
             <p className="cmdk-empty">Nothing matches. Try fewer words or a form number.</p>

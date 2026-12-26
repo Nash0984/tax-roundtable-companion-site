@@ -20,7 +20,7 @@ import {
   SiteShell,
 } from "@/components/content-ui";
 import { CopyNoteButton } from "@/components/copy-note-button";
-import { formatDate, type SiteBootstrapData } from "@/lib/site-data";
+import { formatApiError, formatDate, useSiteFigures, type SiteShellData } from "@/lib/site-data";
 import { freeFilingOptions, type FilingQuestions } from "@/tools/free-filing-options";
 import { priorTaxYears, refundDeadline } from "@/tools/refund-deadlines";
 import { schedule1ADeductions, type Schedule1AFilingStatus } from "@/tools/schedule-1a-deductions";
@@ -501,16 +501,18 @@ function ChildAccountTool() {
   );
 }
 
-function FreeFilingTool({ data }: { data: SiteBootstrapData }) {
+function FreeFilingTool({ data }: { data: SiteShellData }) {
+  const figures = useSiteFigures();
   const [income, setIncome] = useState("");
   const [scope, setScope] = useState<"yes" | "no" | null>(null);
   const [mustFile, setMustFile] = useState<"yes" | "no" | null>(null);
   const [home, setHome] = useState<FilingQuestions["home"]>("elsewhere");
 
   const limit = (key: string) =>
-    data.parameters.find((p) => p.parameterKey === key && p.taxYear === data.activeTaxYear);
+    figures.data?.parameters.find((p) => p.parameterKey === key && p.taxYear === data.activeTaxYear);
   const vita = limit("vita_general_income_guideline");
   const irsFreeFile = limit("irs_free_file_agi_limit");
+  const figuresError = figures.error && !figures.data ? formatApiError(figures.error, "bootstrap") : null;
 
   const ready = scope === "yes" || (scope === "no" && Number.isFinite(parseFloat(income)) && mustFile !== null);
   const options =
@@ -581,6 +583,17 @@ function FreeFilingTool({ data }: { data: SiteBootstrapData }) {
       )}
 
       <div role="status" aria-live="polite">
+        {ready && figuresError && (
+          <div className="alert alert-warn" role="alert" data-testid="status-triage-figures-error">
+            <p>
+              <strong>{figuresError.title}.</strong> {figuresError.message}
+            </p>
+            <button type="button" className="btn btn-outline" onClick={() => void figures.refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
+        {ready && !figuresError && !figures.data && <p>Loading income limits…</p>}
         {options.length > 0 && (
           <div className="check-result is-eligible">
             <div className="check-result-bar">
@@ -722,7 +735,7 @@ const TOOL_TABS: Array<{ id: ToolTab; label: string; Icon: typeof Car }> = [
   { id: "530a", label: "Child account and $1,000", Icon: Baby },
 ];
 
-function ToolsPageContent({ data }: { data: SiteBootstrapData }) {
+function ToolsPageContent({ data }: { data: SiteShellData }) {
   const [activeTab, setActiveTab] = useState<ToolTab>(() => {
     const param = new URLSearchParams(window.location.search).get("tab");
     return TOOL_TABS.find((tab) => tab.id === param)?.id ?? "triage";
