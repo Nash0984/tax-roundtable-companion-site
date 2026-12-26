@@ -8,6 +8,7 @@ WORKDIR /app
 
 FROM base AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json tsconfig.json ./
+COPY patches ./patches
 COPY lib ./lib
 COPY scripts ./scripts
 COPY artifacts/api-server ./artifacts/api-server

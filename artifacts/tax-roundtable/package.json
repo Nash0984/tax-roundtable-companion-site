@@ -44,6 +44,7 @@
     "@fontsource/roboto-mono": "^5.3.1",
     "@fontsource/source-serif-4": "^5.3.2",
     "@uswds/uswds": "3.14.0",
+    "ableplayer": "5.1.0",
     "firebase": "^11.10.0"
   }
 }

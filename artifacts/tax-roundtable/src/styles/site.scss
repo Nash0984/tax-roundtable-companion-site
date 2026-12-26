@@ -3393,3 +3393,103 @@ html, body {
   .handout-fields { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
   .handout-sheet .sh-foot { margin-top: 12px; }
 }
+
+/* Accessible walkthrough disclosure & Able Player overrides */
+.tools-video { margin: 1rem 0 0; }
+.tools-video > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  color: var(--blue);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.tools-video > summary::-webkit-details-marker { display: none; }
+.tools-video > summary::before {
+  content: "";
+  flex: none;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0.4rem 0 0.4rem 0.65rem;
+  border-color: transparent transparent transparent currentColor;
+}
+.tools-video[open] > summary::before {
+  border-width: 0.65rem 0.4rem 0 0.4rem;
+  border-color: currentColor transparent transparent transparent;
+}
+.tools-video > summary:hover {
+  color: var(--blueh);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.tools-video > summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.tools-recording {
+  margin: 0.75rem 0 0;
+  max-width: 54rem;
+}
+.tool-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-sm);
+  background: var(--navy);
+}
+.tool-video-note {
+  margin: 0.65rem 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink2);
+  max-width: 72ch;
+}
+.tool-video-transcript {
+  margin: 0.4rem 0 0;
+}
+.tool-video-transcript a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.tool-video-loading {
+  margin: 0.5rem 0 0;
+}
+.training-walkthrough-wrap {
+  margin: 0 0 24px;
+  padding: 4px 18px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.training-walkthrough-wrap .tools-video { margin-top: 0; }
+.able-wrapper { max-width: 100% !important; }
+.able-modal-dialog { --able-focus-outline: var(--focus); }
+@media (max-width: 48em), (pointer: coarse) {
+  .able-controller .able-left-controls,
+  .able-controller .able-right-controls {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .able-controller button {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0.35rem;
+    margin: 0.1rem;
+  }
+}
+@media print {
+  .tools-video,
+  .training-walkthrough-wrap {
+    display: none !important;
+  }
+}
+

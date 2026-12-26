@@ -177,3 +177,8 @@ overrides:
   "plist@<5.0.1": "^5.0.1"
   # Patch moderate selector parsing advisories in react-native-svg -> css-select -> css-what
   "css-what@<8.1.0": "^8.1.0"
+  # Patch advisories in ableplayer's dompurify dependency
+  "dompurify@^3": "^3.5.1"
+
+patchedDependencies:
+  ableplayer@5.1.0: patches/ableplayer@5.1.0.patch

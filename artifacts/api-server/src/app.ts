@@ -183,6 +183,7 @@ app.use(
         ],
         fontSrc: ["'self'", "data:"],
         imgSrc: ["'self'", "data:", "https:"],
+        mediaSrc: ["'self'"],
         connectSrc: [
           "'self'",
           "https://accounts.google.com/gsi/",

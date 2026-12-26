@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { RefundableCreditsCheck } from "@/components/refundable-credits-check";
+import { SiteWalkthrough } from "@/components/site-walkthrough";
 import { WorkstationPrivacyCheck } from "@/components/workstation-privacy-check";
 import {
   Badge,
@@ -255,6 +256,7 @@ function HomePageContent({ data }: { data: SiteShellData }) {
                 Verified.
               </li>
             </ul>
+            <SiteWalkthrough siteTitle={data.settings.site_title} surface="home" />
           </section>
         </div>
         <p className="ask">

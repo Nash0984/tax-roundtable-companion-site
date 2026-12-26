@@ -15,6 +15,7 @@ import {
   SiteShell,
   safeHttpsHref,
 } from "@/components/content-ui";
+import { SiteWalkthrough } from "@/components/site-walkthrough";
 import {
   plain,
   useSiteData,
@@ -319,12 +320,17 @@ function TrainingPageContent({ data }: { data: SiteShellData & SiteTrainingData 
 
             <nav className="training-jump-nav" aria-label="On this page">
               <span>On this page</span>
+              <a href="#site-walkthrough">Site tour</a>
               <a href="#universal-heading">Start here</a>
               <a href="#roles-heading">Pick roles</a>
               <a href="#paths-heading">Your steps</a>
               <a href="#sources-heading">IRS links</a>
               {data.trainingTracks.length > 0 && <a href="#tracks-heading">Certifications</a>}
             </nav>
+
+            <div className="training-walkthrough-wrap">
+              <SiteWalkthrough siteTitle={data.settings.site_title} surface="training" />
+            </div>
 
             <section className="training-section" aria-labelledby="universal-heading">
               <div className="training-section-heading">
