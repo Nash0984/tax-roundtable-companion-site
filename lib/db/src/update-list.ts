@@ -372,4 +372,5 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "seeds/0030-correct-tips-and-marketplace-guides.sql" },
   { file: "seeds/0031-add-reject-codes-cp59-and-search-words.sql" },
   { file: "seeds/0032-add-2025-values-and-dependent-care-correction.sql" },
+  { file: "seeds/0033-separate-credit-rule-form-and-lawsuits.sql" },
 ];

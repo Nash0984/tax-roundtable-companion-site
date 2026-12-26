@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
 import { ChoiceGroup } from "@/components/choice-group";
-import { External, safeHttpsHref } from "@/components/content-ui";
+import { External, InlineText, safeHttpsHref } from "@/components/content-ui";
 import { CopyNoteButton } from "@/components/copy-note-button";
 import {
   formatApiError,
@@ -166,7 +166,7 @@ const VERDICTS = {
   yes: {
     tone: "is-eligible",
     title: "The refunded part can be paid",
-    text: "Someone on the return is a U.S. citizen, U.S. national or qualified alien. They say so on Schedule 3-A (Form 1040), under penalty of perjury. The other rules for each credit still apply.",
+    text: "Someone on the return is a U.S. citizen, U.S. national or qualified alien. They say so themselves on Schedule 3-A (Form 1040), under penalty of perjury. Check where the form stands, below, before you file. The other rules for each credit still apply.",
   },
   no: {
     tone: "is-restricted",
@@ -180,7 +180,42 @@ const VERDICTS = {
   },
 } as const;
 
-function CreditsForm({ statuses, ruleStatus }: { statuses: ImmigrationStatusRecord[]; ruleStatus?: string }) {
+/** The rule, its form and the lawsuits change on different days, so each has its own setting. */
+const RULE_PARTS = [
+  { term: "The rule", key: "credits_check_rule_status" },
+  { term: "The form", key: "credits_check_form_status" },
+  { term: "The lawsuits", key: "credits_check_lawsuit_status" },
+] as const;
+
+function RuleStatus({ settings }: { settings: Record<string, string | undefined> }) {
+  const parts = RULE_PARTS.filter(({ key }) => settings[key]);
+  if (parts.length === 0) return null;
+  return (
+    <section className="credits-rule-status" aria-labelledby="credits-rule-heading" data-testid="credits-rule-status">
+      <h3 id="credits-rule-heading">Where the rule stands</h3>
+      <dl>
+        {parts.map(({ term, key }) => (
+          <div key={key}>
+            <dt>{term}</dt>
+            <dd>
+              <InlineText text={settings[key]!} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function CreditsForm({
+  statuses,
+  settings,
+  embedded,
+}: {
+  statuses: ImmigrationStatusRecord[];
+  settings: Record<string, string | undefined>;
+  embedded: boolean;
+}) {
   const [filing, setFiling] = useState<CreditFiling | null>(null);
   const [apart, setApart] = useState<"yes" | "no" | null>(null);
   const [taxpayer, setTaxpayer] = useState(BLANK);
@@ -305,19 +340,43 @@ function CreditsForm({ statuses, ruleStatus }: { statuses: ImmigrationStatusReco
         </div>
       )}
       {result}
-      {ruleStatus && (
-        <p className="credits-rule-status">
-          <strong>Status of the rule.</strong> {ruleStatus}
-        </p>
+      <RuleStatus settings={settings} />
+      {/* The guide that embeds this check says the same in its own section. */}
+      {!embedded && (
+        <section className="credits-who" aria-labelledby="credits-who-heading">
+          <h3 id="credits-who-heading">Who does what</h3>
+          <ul className="credits-reminders">
+            <li>
+              <strong>The filer certifies.</strong> They answer for themselves on the return, under penalty of perjury.
+            </li>
+            <li>
+              <strong>The volunteer prepares the return.</strong> The rule does not ask a preparer to check immigration
+              papers. The papers listed here help a person find their own status.
+            </li>
+            <li>
+              <strong>The IRS can ask later.</strong> If it does, the filer gets a chance to send papers.
+            </li>
+          </ul>
+        </section>
       )}
-      <ul className="credits-reminders">
-        <li>The Premium Tax Credit and 530A accounts are outside this rule.</li>
-        <li>
-          If the EITC, Child Tax Credit or American Opportunity Credit was denied in an earlier year, the return may
-          need <External href="https://www.irs.gov/forms-pubs/about-form-8862">Form 8862</External>.
-        </li>
-        <li>Volunteers do not decide immigration status or give legal advice.</li>
-      </ul>
+      <section className="credits-who" aria-labelledby="credits-remember-heading">
+        <h3 id="credits-remember-heading">Also remember</h3>
+        <ul className="credits-reminders">
+          <li>
+            A refund that includes the EITC or the Additional Child Tax Credit{" "}
+            <External href="https://www.irs.gov/credits-deductions/individuals/earned-income-tax-credit/when-to-expect-your-refund-if-you-claimed-the-earned-income-tax-credit-or-additional-child-tax-credit">
+              cannot go out before February 15
+            </External>
+            . The hold covers the whole refund.
+          </li>
+          <li>The Premium Tax Credit and 530A accounts are outside this rule.</li>
+          <li>
+            If the EITC, Child Tax Credit or American Opportunity Credit was denied in an earlier year, the return may
+            need <External href="https://www.irs.gov/forms-pubs/about-form-8862">Form 8862</External>.
+          </li>
+          <li>Volunteers do not decide immigration status or give legal advice.</li>
+        </ul>
+      </section>
       <StatusList statuses={statuses} />
       <p className="small muted">Checked {formatDate(statuses[0]!.verifiedOn)}.</p>
     </>
@@ -340,7 +399,7 @@ export function RefundableCreditsCheck({ embedded = false }: { embedded?: boolea
       </h2>
       <p className="hint">Nothing you enter is saved or sent.</p>
       {data && data.statuses.length > 0 ? (
-        <CreditsForm statuses={data.statuses} ruleStatus={site?.settings["credits_check_rule_status"]} />
+        <CreditsForm statuses={data.statuses} settings={site?.settings ?? {}} embedded={embedded} />
       ) : apiError ? (
         <div className="alert alert-warn" role="alert">
           <p>

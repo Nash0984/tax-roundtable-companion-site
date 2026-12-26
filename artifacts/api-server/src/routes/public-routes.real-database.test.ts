@@ -154,7 +154,10 @@ describe(
         assert.equal(answers[id], "no", id);
       }
       const settings = (await getJson("/api/site/bootstrap")).settings;
-      assert.match(settings.credits_check_rule_status, /^As of /);
+      // Three facts that change on different days, each with its own date.
+      for (const [part, start] of [["rule", "Final"], ["form", "Draft"], ["lawsuit", "No court has paused the rule"]]) {
+        assert.match(settings[`credits_check_${part}_status`], new RegExp(`^${start}, as of `), part);
+      }
     });
 
     it("lists active handouts and tax figures only", async () => {
