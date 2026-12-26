@@ -34,6 +34,12 @@ describe("letter and reject lookup", () => {
     assert.deepEqual(find("reject IND-507-01"), ["IND-507-01"]);
   });
 
+  it("finds a code when only its last two digits have changed", () => {
+    assert.deepEqual(find("IND-517-01"), ["IND-517-02"]);
+    assert.deepEqual(find("why did I get reject ind-507-04"), ["IND-507-01"]);
+    assert.deepEqual(find("IND-518-01"), []);
+  });
+
   it("does not mix up CP79 and CP79A", () => {
     assert.deepEqual(find("CP79"), ["denied"]);
     assert.deepEqual(find("CP79A"), ["ban"]);

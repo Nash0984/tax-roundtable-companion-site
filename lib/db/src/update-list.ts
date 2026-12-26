@@ -378,4 +378,7 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "seeds/0036-add-family-change-guides.sql" },
   { file: "seeds/0037-add-site-security-and-emergency-plans.sql" },
   { file: "seeds/0038-add-credits-that-ended-or-start-guide.sql" },
+  { file: "seeds/0039-add-form-1040-citizenship-and-work-question.sql" },
+  { file: "seeds/0040-add-reject-codes-and-eitc-awareness-day.sql" },
+  { file: "seeds/0041-add-household-table-and-shorten-emergency-sheet.sql" },
 ];
