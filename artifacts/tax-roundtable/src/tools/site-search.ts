@@ -69,6 +69,14 @@ const PAGES: Array<Pick<SearchDocument, "id" | "title" | "summary" | "href" | "k
     keywords: "schedule 1-a tips overtime car loan interest 65 or older senior deduction calculator",
   },
   {
+    id: "page-tipped-jobs",
+    title: "Tipped jobs lookup (TTOC)",
+    summary: "Check the 71 IRS Treasury Tipped Occupation Codes for the Schedule 1-A qualified tips deduction.",
+    href: "/tools/?tab=tipped-jobs",
+    keywords:
+      "ttoc tipped occupations qualified tips box 14b schedule 1-a bartender wait staff server hairstylist barber rideshare delivery td 10044 1.224-1",
+  },
+  {
     id: "page-vin",
     title: "Where was this car built?",
     summary: "Checks a VIN for the car loan interest deduction.",

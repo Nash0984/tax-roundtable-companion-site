@@ -1148,6 +1148,34 @@ router.get("/immigration-statuses", async (_req, res) => {
   }
 });
 
+router.get("/tipped-occupations", async (_req, res) => {
+  try {
+    const result = await resolvePool().query(
+      `SELECT code, category, title, description, examples, soc_codes,
+              authority_citation, authority_url, verified_on
+       FROM tipped_occupations
+       WHERE is_active = true
+       ORDER BY sort_order ASC, code ASC`,
+    );
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.json({
+      occupations: result.rows.map((row) => ({
+        code: String(row.code),
+        category: String(row.category),
+        title: String(row.title),
+        description: String(row.description),
+        examples: String(row.examples ?? ""),
+        socCodes: String(row.soc_codes ?? ""),
+        authorityCitation: String(row.authority_citation),
+        authorityUrl: String(row.authority_url),
+        verifiedOn: toIsoDate(row.verified_on),
+      })),
+    });
+  } catch (err) {
+    handleDbError(res, err, "GET /api/tipped-occupations");
+  }
+});
+
 router.get("/pages", async (_req, res) => {
   try {
     const result = await resolvePool().query(

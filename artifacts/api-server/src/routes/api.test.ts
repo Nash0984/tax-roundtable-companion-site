@@ -1780,3 +1780,64 @@ describe("PUT /api/admin/home-tasks/order", () => {
     );
   });
 });
+
+describe("GET /api/tipped-occupations", () => {
+  afterEach(async () => {
+    mock.restoreAll();
+    await closeNeonPool();
+    delete process.env.NEON_DATABASE_URL;
+  });
+
+  it("returns 503 when database is not configured", async () => {
+    const savedDb = process.env.DATABASE_URL;
+    const savedNeon = process.env.NEON_DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    delete process.env.NEON_DATABASE_URL;
+    await closeNeonPool();
+    const { server, baseUrl } = await startServer(app);
+    try {
+      const res = await fetch(`${baseUrl}/api/tipped-occupations`);
+      assert.equal(res.status, 503);
+      const body = (await res.json()) as { code?: string };
+      assert.equal(body.code, "DB_NOT_CONFIGURED");
+    } finally {
+      await stopServer(server);
+      if (savedDb !== undefined) process.env.DATABASE_URL = savedDb;
+      if (savedNeon !== undefined) process.env.NEON_DATABASE_URL = savedNeon;
+    }
+  });
+
+  it("returns mapped TTOC rows with Cache-Control header", async () => {
+    stubNeonQueries(() => ({
+      rows: [
+        {
+          code: "101",
+          category: "Beverage and food service",
+          title: "Bartenders",
+          description: "Mix and serve drinks or other refreshments to patrons.",
+          examples: "Barkeep, mixologist",
+          soc_codes: "35-3011",
+          authority_citation: "26 CFR 1.224-1 (T.D. 10044)",
+          authority_url:
+            "https://www.irs.gov/forms-pubs/occupations-that-customarily-and-regularly-received-tips-on-or-before-dec-31-2024",
+          verified_on: "2026-12-27",
+        },
+      ],
+    }));
+    const { server, baseUrl } = await startServer(app);
+    try {
+      const res = await fetch(`${baseUrl}/api/tipped-occupations`);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get("cache-control"), "public, max-age=300");
+      const body = (await res.json()) as {
+        occupations: Array<{ code: string; socCodes: string; verifiedOn: string }>;
+      };
+      assert.equal(body.occupations.length, 1);
+      assert.equal(body.occupations[0]?.code, "101");
+      assert.equal(body.occupations[0]?.socCodes, "35-3011");
+      assert.equal(body.occupations[0]?.verifiedOn, "2026-12-27");
+    } finally {
+      await stopServer(server);
+    }
+  });
+});

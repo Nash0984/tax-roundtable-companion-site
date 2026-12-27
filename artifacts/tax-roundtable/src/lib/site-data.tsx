@@ -381,6 +381,18 @@ export interface ImmigrationStatusRecord {
   verifiedOn: string;
 }
 
+export interface TippedOccupationRecord {
+  code: string;
+  category: string;
+  title: string;
+  description: string;
+  examples: string;
+  socCodes: string;
+  authorityCitation: string;
+  authorityUrl: string;
+  verifiedOn: string;
+}
+
 export interface SitePageRecord {
   id: string;
   title: string;
@@ -876,6 +888,13 @@ export function useImmigrationStatuses() {
   return useQuery<{ statuses: ImmigrationStatusRecord[] }, Error>({
     queryKey: ["immigration-statuses"],
     queryFn: () => fetchJson<{ statuses: ImmigrationStatusRecord[] }>("api/immigration-statuses"),
+  });
+}
+
+export function useTippedOccupations() {
+  return useQuery<{ occupations: TippedOccupationRecord[] }, Error>({
+    queryKey: ["tipped-occupations"],
+    queryFn: () => fetchJson<{ occupations: TippedOccupationRecord[] }>("api/tipped-occupations"),
   });
 }
 

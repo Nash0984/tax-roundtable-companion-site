@@ -37,6 +37,7 @@ The web app loads the lightweight shell on initial render and fetches heavier sl
 | `GET /api/reject-codes` | Filterable active reject codes (`q`, `category`). |
 | `GET /api/handouts` | Active printable handouts in display order (`steps`, `bullets`, `checklist`, `fields`, `table` sections). |
 | `GET /api/immigration-statuses` | Active immigration statuses and refundable-credit outcomes for `/prwora/`. |
+| `GET /api/tipped-occupations` | Active IRS Treasury Tipped Occupation Codes (TTOC, 26 CFR 1.224-1) for `/tools/?tab=tipped-jobs`. |
 | `GET /api/pages` | Active structured information pages (`privacy`, `accessibility`). |
 | `GET /api/hot-topics` | Aggregated Groups.io discussion topic signals across recent months. |
 

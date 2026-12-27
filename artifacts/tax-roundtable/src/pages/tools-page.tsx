@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import {
   AlertCircle,
   Baby,
+  Briefcase,
   Calculator,
   Car,
   CheckCircle2,
@@ -22,7 +23,17 @@ import {
   SiteShell,
 } from "@/components/content-ui";
 import { CopyNoteButton } from "@/components/copy-note-button";
-import { formatApiError, formatDate, useSiteFigures, type SiteShellData } from "@/lib/site-data";
+import {
+  formatApiError,
+  formatDate,
+  useSiteFigures,
+  useTippedOccupations,
+  type SiteShellData,
+} from "@/lib/site-data";
+import {
+  containsPersonalDetails,
+  TAXPAYER_ID_SEARCH_MESSAGE,
+} from "@/privacy/find-taxpayer-id-numbers";
 import {
   EMPTY_DEPENDENT_ANSWERS,
   evaluateDependent,
@@ -43,6 +54,10 @@ import {
   type AnnuityStartPeriod,
 } from "@/tools/simplified-method";
 import { substantialPresence } from "@/tools/substantial-presence";
+import {
+  filterTippedOccupations,
+  tippedOccupationCategories,
+} from "@/tools/tipped-occupations";
 import { typedNumber } from "@/tools/typed-number";
 import { cleanVin, vinProblem } from "@/tools/vin";
 
@@ -50,6 +65,7 @@ type ToolTab =
   | "vin"
   | "spt"
   | "obbba"
+  | "tipped-jobs"
   | "530a"
   | "triage"
   | "refund-cutoff"
@@ -317,7 +333,13 @@ function SubstantialPresenceTool({ taxYear }: { taxYear: number }) {
   );
 }
 
-function Schedule1AEstimator({ taxYear }: { taxYear: number }) {
+function Schedule1AEstimator({
+  taxYear,
+  onSelectTab,
+}: {
+  taxYear: number;
+  onSelectTab: (tab: ToolTab) => void;
+}) {
   const blank = { modifiedAgi: "", tips: "", overtimePremium: "", carLoanInterest: "" };
   const [filingStatus, setFilingStatus] = useState<Schedule1AFilingStatus | null>(null);
   const [entries, setEntries] = useState(blank);
@@ -460,7 +482,14 @@ function Schedule1AEstimator({ taxYear }: { taxYear: number }) {
 
       <p className="hint">
         Source: <External href="https://www.irs.gov/pub/irs-pdf/f1040s1a.pdf">IRS Schedule 1-A</External> ·{" "}
-        <Link href="/guides/working-families-tax-cuts-schedule-1a/">Guide to these deductions</Link>
+        <Link href="/guides/working-families-tax-cuts-schedule-1a/">Guide to these deductions</Link> ·{" "}
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => onSelectTab("tipped-jobs")}
+        >
+          Check which jobs qualify for tips (TTOC)
+        </button>
       </p>
     </div>
   );
@@ -1299,11 +1328,221 @@ function SimplifiedMethodTool() {
   );
 }
 
+function TippedOccupationsTool() {
+  const searchId = useId();
+  const hintId = useId();
+  const queryState = useTippedOccupations();
+  const [searchText, setSearchText] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+
+  const occupations = queryState.data?.occupations ?? [];
+  const categories = tippedOccupationCategories(occupations);
+  const privacyFlagged = containsPersonalDetails(searchText);
+  const matches = privacyFlagged
+    ? []
+    : filterTippedOccupations(occupations, searchText, selectedCategory);
+  const apiError =
+    queryState.error && !queryState.data
+      ? formatApiError(queryState.error, "bootstrap")
+      : null;
+
+  const firstAuthority = occupations[0];
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>Tipped jobs lookup (Treasury Tipped Occupation Codes)</h2>
+        <p className="hint">
+          Check whether a worker&rsquo;s job is on the IRS list of occupations that customarily and
+          regularly received tips on or before December 31, 2024 (26 CFR 1.224-1, T.D. 10044).
+        </p>
+      </div>
+
+      <div className="alert alert-info">
+        <p>
+          <strong>Qualified tips scope (Schedule 1-A):</strong> Voluntary tips only &mdash;
+          mandatory service charges or automatic gratuities the customer cannot remove do not
+          qualify. Tips must be reported on Form W-2, 1099-NEC, 1099-MISC, 1099-K, or Form 4137.
+          Specified Service Trades or Businesses (SSTBs) under IRC &sect; 199A(d)(2) are excluded.
+        </p>
+      </div>
+
+      {apiError && (
+        <div className="alert alert-warn" role="alert" data-testid="status-ttoc-error">
+          <p>
+            <strong>{apiError.title}.</strong> {apiError.message}
+          </p>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => void queryState.refetch()}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {!apiError && queryState.isLoading && <p role="status">Loading IRS tipped occupations…</p>}
+
+      {!apiError && queryState.data && (
+        <>
+          <search>
+            <div className="tools-field">
+              <label htmlFor={searchId}>Search by job title, TTOC code, example, or SOC code</label>
+              <small id={hintId}>
+                Examples: bartender, 101, mixologist, barber, rideshare, delivery. Never enter a
+                taxpayer&rsquo;s name or Social Security number.
+              </small>
+              <input
+                id={searchId}
+                type="search"
+                className="tools-input"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-describedby={hintId}
+                value={searchText}
+                onChange={(event) => setSearchText(event.target.value)}
+              />
+            </div>
+
+            {categories.length > 0 && (
+              <div className="ttoc-filters">
+                <p className="label" id="ttoc-category-label">
+                  Filter by category
+                </p>
+                <ul className="chips" aria-labelledby="ttoc-category-label">
+                  <li>
+                    <button
+                      type="button"
+                      className="chip"
+                      aria-pressed={selectedCategory === null}
+                      onClick={() => setSelectedCategory(null)}
+                    >
+                      All ({occupations.length})
+                    </button>
+                  </li>
+                  {categories.map((category) => (
+                    <li key={category}>
+                      <button
+                        type="button"
+                        className="chip"
+                        aria-pressed={selectedCategory === category}
+                        onClick={() =>
+                          setSelectedCategory(selectedCategory === category ? null : category)
+                        }
+                      >
+                        {category}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </search>
+
+          {privacyFlagged && (
+            <div className="alert alert-warn" role="alert" data-testid="status-ttoc-privacy">
+              <p>{TAXPAYER_ID_SEARCH_MESSAGE}</p>
+            </div>
+          )}
+
+          {!privacyFlagged && (
+            <div role="status" aria-live="polite">
+              <p className="hint">
+                Showing <strong>{matches.length}</strong> of {occupations.length} IRS-listed
+                occupations
+                {selectedCategory ? ` in ${selectedCategory}` : ""}.
+                {(searchText.trim() !== "" || selectedCategory !== null) && (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => {
+                        setSearchText("");
+                        setSelectedCategory(null);
+                      }}
+                    >
+                      Clear filter
+                    </button>
+                  </>
+                )}
+              </p>
+
+              {matches.length === 0 ? (
+                <div className="check-result is-restricted">
+                  <div className="check-result-title">
+                    <AlertCircle size={20} aria-hidden="true" />
+                    <strong>No matching occupation found</strong>
+                  </div>
+                  <p className="check-result-text">
+                    Try a shorter keyword or another word for the job. If the worker&rsquo;s
+                    occupation is not on the IRS list (26 CFR 1.224-1), tips from that job do not
+                    qualify for the Schedule 1-A qualified tips deduction.
+                  </p>
+                </div>
+              ) : (
+                <ul className="ttoc-list">
+                  {matches.map((item) => (
+                    <li key={item.code} className="ttoc-item">
+                      <div className="check-result-bar">
+                        <div className="check-result-title">
+                          <span className="check-pill is-ok">TTOC {item.code}</span>
+                          <strong>{item.title}</strong>
+                        </div>
+                        <CopyNoteButton
+                          text={`TTOC ${item.code} — ${item.title} (${item.category})`}
+                        />
+                      </div>
+                      <p className="hint ttoc-meta">
+                        {item.category}
+                        {item.socCodes ? ` · SOC ${item.socCodes}` : ""}
+                      </p>
+                      <p className="check-result-text">{item.description}</p>
+                      {item.examples && (
+                        <p className="hint">
+                          <strong>Examples:</strong> {item.examples}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      <p className="hint">
+        Source:{" "}
+        <External
+          href={
+            firstAuthority?.authorityUrl ??
+            "https://www.irs.gov/forms-pubs/occupations-that-customarily-and-regularly-received-tips-on-or-before-dec-31-2024"
+          }
+        >
+          IRS list of tipped occupations ({firstAuthority?.authorityCitation ?? "26 CFR 1.224-1"})
+        </External>{" "}
+        · <Link href="/guides/working-families-tax-cuts-schedule-1a/">Schedule 1-A guide</Link>
+        {firstAuthority && (
+          <>
+            {" "}
+            · Checked {formatDate(firstAuthority.verifiedOn)}.
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 const TOOL_TABS: Array<{ id: ToolTab; label: string; Icon: typeof Car }> = [
   { id: "triage", label: "Can we prepare it?", Icon: Compass },
   { id: "dependent", label: "Can they claim a dependent?", Icon: Users },
   { id: "1099r", label: "Pension tax-free part (1099-R)", Icon: Landmark },
   { id: "obbba", label: "Tips, overtime, age 65", Icon: Calculator },
+  { id: "tipped-jobs", label: "Tipped jobs (TTOC)", Icon: Briefcase },
   { id: "vin", label: "Car assembly check", Icon: Car },
   { id: "refund-cutoff", label: "Old refund deadline", Icon: Clock },
   { id: "spt", label: "1040 or 1040-NR", Icon: Globe2 },
@@ -1316,6 +1555,13 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
     return TOOL_TABS.find((tab) => tab.id === param)?.id ?? "triage";
   });
 
+  function selectTab(tab: ToolTab) {
+    setActiveTab(tab);
+    const button = document.getElementById(`tool-tab-${tab}`);
+    button?.focus();
+    button?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }
+
   function handleTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const currentIndex = TOOL_TABS.findIndex((t) => t.id === activeTab);
     let nextIndex = -1;
@@ -1325,9 +1571,7 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
     else if (event.key === "End") nextIndex = TOOL_TABS.length - 1;
     if (nextIndex >= 0) {
       event.preventDefault();
-      const nextTab = TOOL_TABS[nextIndex];
-      setActiveTab(nextTab.id);
-      document.getElementById(`tool-tab-${nextTab.id}`)?.focus();
+      selectTab(TOOL_TABS[nextIndex].id);
     }
   }
 
@@ -1378,7 +1622,13 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
             { id: "triage", node: <FreeFilingTool data={data} /> },
             { id: "dependent", node: <DependentQualifierTool data={data} /> },
             { id: "1099r", node: <SimplifiedMethodTool /> },
-            { id: "obbba", node: <Schedule1AEstimator taxYear={data.activeTaxYear} /> },
+            {
+              id: "obbba",
+              node: (
+                <Schedule1AEstimator taxYear={data.activeTaxYear} onSelectTab={selectTab} />
+              ),
+            },
+            { id: "tipped-jobs", node: <TippedOccupationsTool /> },
             { id: "vin", node: <VinDecoderTool /> },
             { id: "refund-cutoff", node: <RefundDeadlineTool activeTaxYear={data.activeTaxYear} /> },
             { id: "spt", node: <SubstantialPresenceTool taxYear={data.activeTaxYear} /> },

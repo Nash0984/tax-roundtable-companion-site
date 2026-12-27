@@ -467,6 +467,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /tipped-occupations:
+    get:
+      operationId: listTippedOccupations
+      tags: [site]
+      summary: List IRS Treasury Tipped Occupation Codes (TTOC)
+      description: Returns active Treasury Tipped Occupation Codes from 26 CFR 1.224-1 (T.D. 10044) for Schedule 1-A qualified tips verification.
+      responses:
+        "200":
+          description: Active tipped occupations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TippedOccupationsResponse"
+        "500":
+          description: Database query error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /pages:
     get:
       operationId: listSitePages
@@ -2753,6 +2778,46 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ImmigrationStatus"
+    TippedOccupation:
+      type: object
+      required:
+        - code
+        - category
+        - title
+        - description
+        - examples
+        - socCodes
+        - authorityCitation
+        - authorityUrl
+        - verifiedOn
+      properties:
+        code:
+          type: string
+        category:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        examples:
+          type: string
+        socCodes:
+          type: string
+        authorityCitation:
+          type: string
+        authorityUrl:
+          type: string
+        verifiedOn:
+          type: string
+    TippedOccupationsResponse:
+      type: object
+      required:
+        - occupations
+      properties:
+        occupations:
+          type: array
+          items:
+            $ref: "#/components/schemas/TippedOccupation"
     SitePage:
       type: object
       required:
