@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Compass,
+  FileSpreadsheet,
   Globe2,
   Landmark,
   RotateCcw,
@@ -60,12 +61,14 @@ import {
 } from "@/tools/tipped-occupations";
 import { typedNumber } from "@/tools/typed-number";
 import { cleanVin, vinProblem } from "@/tools/vin";
+import { calculateW4Step3 } from "@/tools/w4-step3-credits";
 
 type ToolTab =
   | "vin"
   | "spt"
   | "obbba"
   | "tipped-jobs"
+  | "w4-step3"
   | "530a"
   | "triage"
   | "refund-cutoff"
@@ -1537,12 +1540,193 @@ function TippedOccupationsTool() {
   );
 }
 
+function W4Step3Tool() {
+  const figures = useSiteFigures();
+  const [joint, setJoint] = useState<"no" | "yes">("no");
+  const [income, setIncome] = useState("");
+  const [children, setChildren] = useState("0");
+  const [otherDeps, setOtherDeps] = useState("0");
+  const [otherCredits, setOtherCredits] = useState("0");
+
+  const paramFor2027 = (key: string) =>
+    figures.data?.parameters.find((p) => p.parameterKey === key && p.taxYear === 2027);
+  const ctc2027 = paramFor2027("child_tax_credit_max");
+  const odc2027 = paramFor2027("credit_for_other_dependents_max");
+  const figuresError =
+    figures.error && !figures.data ? formatApiError(figures.error, "bootstrap") : null;
+
+  const ready =
+    income.trim() !== "" &&
+    Number.isFinite(parseFloat(income)) &&
+    typeof ctc2027?.valueNumeric === "number" &&
+    typeof odc2027?.valueNumeric === "number";
+
+  const result = ready
+    ? calculateW4Step3({
+        isJointReturn: joint === "yes",
+        totalIncome: Number(income),
+        qualifyingChildrenUnder17: Number(children),
+        otherDependents: Number(otherDeps),
+        childTaxCreditPerChild: ctc2027.valueNumeric!,
+        otherDependentCredit: odc2027.valueNumeric!,
+        otherCredits: Number(otherCredits),
+      })
+    : null;
+
+  const reset = () => {
+    setJoint("no");
+    setIncome("");
+    setChildren("0");
+    setOtherDeps("0");
+    setOtherCredits("0");
+  };
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>2027 Form W-4 Step 3 (Credits)</h2>
+        <p className="hint">
+          Helps workers estimate Step 3 on the 8-page 2027 Form W-4. Nothing entered here leaves
+          your browser.
+        </p>
+      </div>
+
+      <div className="alert alert-info">
+        <p>
+          <strong>PRWORA &amp; SSN caution:</strong> Under T.D. 10064 (91 FR 85197), Treasury
+          declined a blanket &sect; 6654 penalty waiver. Workers uncertain about SSN or
+          citizenship/qualified-alien eligibility for EITC, CTC/ACTC, AOTC, or Adoption Credit
+          should use conservative Step 3 amounts.
+        </p>
+      </div>
+
+      {figuresError && (
+        <div className="alert alert-warn" role="alert" data-testid="status-w4-figures-error">
+          <p>
+            <strong>{figuresError.title}.</strong> {figuresError.message}
+          </p>
+          <button type="button" className="btn btn-outline" onClick={() => void figures.refetch()}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      <ChoiceGroup<"no" | "yes">
+        legend="Will the worker file Married Filing Jointly?"
+        choices={[
+          { value: "no", label: "No (Single, HoH, or MFS — $200,000 limit)" },
+          { value: "yes", label: "Yes (Married Filing Jointly — $400,000 limit)" },
+        ]}
+        value={joint}
+        onChange={setJoint}
+      />
+
+      <div className="tools-num-grid">
+        <NumberField
+          label="Expected 2027 total income ($)"
+          value={income}
+          onChange={setIncome}
+        />
+        <NumberField
+          label="Qualifying children under age 17"
+          hint={
+            ctc2027
+              ? `${dollars(ctc2027.valueNumeric ?? 0)} per child on 2027 Form W-4 Step 3(a).`
+              : "Loading 2027 amount…"
+          }
+          value={children}
+          onChange={setChildren}
+        />
+        <NumberField
+          label="Other dependents"
+          hint={
+            odc2027
+              ? `${dollars(odc2027.valueNumeric ?? 0)} per dependent on 2027 Form W-4 Step 3(b).`
+              : "Loading 2027 amount…"
+          }
+          value={otherDeps}
+          onChange={setOtherDeps}
+        />
+        <NumberField
+          label="Other credits from Step 3 Credits Worksheet ($)"
+          hint="EITC, AOTC/LLC, Child & Dependent Care, Adoption Credit, FSTC, Foreign Tax Credit."
+          value={otherCredits}
+          onChange={setOtherCredits}
+        />
+      </div>
+
+      <div role="status" aria-live="polite">
+        {!figuresError && !figures.data && <p>Loading 2027 credit amounts…</p>}
+        {result && (
+          <div className="check-result is-eligible">
+            <div className="check-result-bar">
+              <div className="check-result-title">
+                <FileSpreadsheet size={20} aria-hidden="true" />
+                <strong>Enter on Form W-4, Step 3: {dollars(result.step3Total)}</strong>
+              </div>
+              <div className="figures-row-actions">
+                <CopyNoteButton
+                  text={[
+                    `2027 Form W-4 Step 3 total: ${dollars(result.step3Total)}`,
+                    `Step 3(a) children: ${dollars(result.step3a)}`,
+                    `Step 3(b) other dependents: ${dollars(result.step3b)}`,
+                    `Other worksheet credits: ${dollars(result.otherCredits)}`,
+                  ].join("\n")}
+                />
+                <StartOver onClick={reset} />
+              </div>
+            </div>
+            <dl className="tools-breakdown">
+              <div>
+                <dt>Step 3(a) Qualifying children</dt>
+                <dd>{dollars(result.step3a)}</dd>
+              </div>
+              <div>
+                <dt>Step 3(b) Other dependents</dt>
+                <dd>{dollars(result.step3b)}</dd>
+              </div>
+              <div>
+                <dt>Other credits (pages 5–6 worksheet)</dt>
+                <dd>{dollars(result.otherCredits)}</dd>
+              </div>
+              <div>
+                <dt>Total for Form W-4, line 3</dt>
+                <dd>
+                  <strong>{dollars(result.step3Total)}</strong>
+                </dd>
+              </div>
+            </dl>
+            {result.overIncomeThreshold && (
+              <p className="check-result-text">
+                Total income is over {dollars(result.incomeThreshold)}, so Step 3(a) and Step 3(b)
+                are $0.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <p className="hint">
+        Source: <External href="https://www.irs.gov/pub/irs-pdf/fw4.pdf">IRS Form W-4 (2027)</External>{" "}
+        · <Link href="/guides/form-w4-2027-withholding-and-credits-worksheet/">2027 Form W-4 guide</Link>
+        {ctc2027 && (
+          <>
+            {" "}
+            · Checked {formatDate(ctc2027.verifiedOn)}.
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 const TOOL_TABS: Array<{ id: ToolTab; label: string; Icon: typeof Car }> = [
   { id: "triage", label: "Can we prepare it?", Icon: Compass },
   { id: "dependent", label: "Can they claim a dependent?", Icon: Users },
   { id: "1099r", label: "Pension tax-free part (1099-R)", Icon: Landmark },
   { id: "obbba", label: "Tips, overtime, age 65", Icon: Calculator },
   { id: "tipped-jobs", label: "Tipped jobs (TTOC)", Icon: Briefcase },
+  { id: "w4-step3", label: "2027 W-4 Step 3", Icon: FileSpreadsheet },
   { id: "vin", label: "Car assembly check", Icon: Car },
   { id: "refund-cutoff", label: "Old refund deadline", Icon: Clock },
   { id: "spt", label: "1040 or 1040-NR", Icon: Globe2 },
@@ -1629,6 +1813,7 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
               ),
             },
             { id: "tipped-jobs", node: <TippedOccupationsTool /> },
+            { id: "w4-step3", node: <W4Step3Tool /> },
             { id: "vin", node: <VinDecoderTool /> },
             { id: "refund-cutoff", node: <RefundDeadlineTool activeTaxYear={data.activeTaxYear} /> },
             { id: "spt", node: <SubstantialPresenceTool taxYear={data.activeTaxYear} /> },

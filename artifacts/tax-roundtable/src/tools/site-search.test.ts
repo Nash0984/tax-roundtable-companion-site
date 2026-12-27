@@ -143,5 +143,6 @@ describe("site search", () => {
     assert.equal(searchSite(builtIndex, "qualifying relative gross income")[0]?.id, "page-dependent");
     assert.equal(searchSite(builtIndex, "1099-r simplified method box 9b")[0]?.id, "page-1099r");
     assert.equal(searchSite(builtIndex, "ttoc box 14b tipped occupation")[0]?.id, "page-tipped-jobs");
+    assert.equal(searchSite(builtIndex, "2027 w4 step 3 credits")[0]?.id, "page-w4-step3");
   });
 });

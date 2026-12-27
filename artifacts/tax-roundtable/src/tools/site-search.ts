@@ -77,6 +77,13 @@ const PAGES: Array<Pick<SearchDocument, "id" | "title" | "summary" | "href" | "k
       "ttoc tipped occupations qualified tips box 14b schedule 1-a bartender wait staff server hairstylist barber rideshare delivery td 10044 1.224-1",
   },
   {
+    id: "page-w4-step3",
+    title: "2027 Form W-4 Step 3 Credits",
+    summary: "Estimate Step 3 paycheck withholding credits using the 2027 Form W-4 amounts.",
+    href: "/tools/?tab=w4-step3",
+    keywords: "w-4 w4 2027 step 3 credits worksheet withholding paycheck 2300 child tax credit",
+  },
+  {
     id: "page-vin",
     title: "Where was this car built?",
     summary: "Checks a VIN for the car loan interest deduction.",

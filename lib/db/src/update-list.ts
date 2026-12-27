@@ -384,4 +384,5 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "seeds/0042-put-eitc-awareness-day-in-date-order.sql" },
   { file: "migrations/0019-tipped-occupations.sql" },
   { file: "seeds/0043-seed-tipped-occupations.sql" },
+  { file: "seeds/0044-seed-2027-w4-parameters.sql" },
 ];
