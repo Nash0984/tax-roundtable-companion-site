@@ -11,4 +11,4 @@ This space covers how Free Tax Prep Roundtable runs behind the scenes: scheduled
 ## Contents
 
 - [Automation Jobs](automation-jobs.md) — Schedules, workflows, and data boundaries for `topic-reader`, `corrections-sync`, `daily-checks`, `irs-source-watcher`, and `review-check`.
-- [Deployment & Runbook](deployment-and-runbook.md) — Going-live checklist, Neon/Firestore storage options, Cloud Run sizing, and Cloud Logging exclusions.
+- [Deployment & Runbook](deployment-and-runbook.md) — Going-live checklist, Cloud SQL and legacy storage options, Cloud Run sizing, and Cloud Logging exclusions.

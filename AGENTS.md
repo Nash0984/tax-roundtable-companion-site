@@ -4,14 +4,14 @@ description: Architecture, database, privacy, product scope, and verification ru
 
 # Free Tax Prep Roundtable (`tax-roundtable-companion-site`)
 
-A live, Neon PostgreSQL-backed reference site for VITA and TCE volunteers, providing IRS-based how-to guides, publication corrections, forms and desk aids, effective-dated tax year parameters, and guide passage search.
+A live, PostgreSQL-backed reference site for VITA and TCE volunteers, providing IRS-based how-to guides, publication corrections, forms and desk aids, effective-dated tax year parameters, and guide passage search.
 
 ## Monorepo Layout
 
 - `artifacts/api-server` (`@workspace/api-server`) — Express 5 API server (`pg` Pool via `@workspace/db/neon`, Zod validation, Pino logging, port `8080`).
 - `artifacts/tax-roundtable` (`@workspace/tax-roundtable`) — React 19 + Vite 7 + TanStack Query + Wouter + Tailwind CSS v4 + USWDS web app (port `20756`).
 - `artifacts/tax-roundtable-mobile` (`@workspace/tax-roundtable-mobile`) — Expo / React Native mobile companion app.
-- `lib/db` (`@workspace/db`) — Neon connection pool (`src/neon.ts`), SQL migrations (`migrations/`), and seeds (`seeds/`).
+- `lib/db` (`@workspace/db`) — PostgreSQL connection pool (`src/neon.ts`), SQL migrations (`migrations/`), and seeds (`seeds/`).
 - `lib/api-spec`, `lib/api-zod`, `lib/api-client-react` — shared API schema, Zod validators, and React Query client.
 - `scripts` (`@workspace/scripts`) — maintenance and validation scripts (`validate:gitbook`, `export:sample-guides`).
 - `.migration-backup/` — original imported Next.js/Vercel source (**read-only reference; never edit**).

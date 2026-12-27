@@ -1,4 +1,4 @@
-modules = ["nodejs-26"]
+modules = ["nodejs-24"]
 
 [[ports]]
 localPort = 8080

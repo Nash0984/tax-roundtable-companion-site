@@ -4,7 +4,7 @@
 
 - **Node.js 24**
 - **pnpm** (enforced by the root `preinstall` script; `npm` and `yarn` are blocked)
-- **PostgreSQL / Neon connection string** (`NEON_DATABASE_URL`) for live API and database queries
+- **PostgreSQL connection string** (`DATABASE_URL`, or legacy `NEON_DATABASE_URL` fallback) for live API and database queries
 
 ## Workspace Commands
 
@@ -24,7 +24,7 @@ Run all commands from the repository root:
 | --- | --- | --- |
 | `PORT` | Web dev/preview & API servers | Port the server binds to (injected automatically by managed workflows; not required for `vite build`) |
 | `BASE_PATH` | Web build (`vite build`) | Base URL prefix for path-based routing (for example `/`) |
-| `NEON_DATABASE_URL` | API server (`lib/db/src/neon.ts`) | PostgreSQL connection string for Neon. When unset, database endpoints return HTTP `503` with code `DB_NOT_CONFIGURED` |
+| `DATABASE_URL` | API server (`lib/db/src/neon.ts`) | Primary PostgreSQL connection string (Google Cloud SQL for PostgreSQL 16 in production, or TCP PostgreSQL locally). Legacy `NEON_DATABASE_URL` is still read as a fallback. When both are unset, database endpoints return HTTP `503` with code `DB_NOT_CONFIGURED` |
 | `SESSION_SECRET` | Session signing | Secret managed via workspace secrets (never committed to Git) |
 
 ## Database Migrations & Seeds

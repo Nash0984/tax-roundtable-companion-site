@@ -235,6 +235,17 @@ export default defineConfig(async ({ command }) => {
             if (id.includes('lucide-react')) {
               return 'ui-vendor';
             }
+            if (id.includes('/node_modules/ableplayer/')) {
+              return 'ableplayer-vendor';
+            }
+            if (
+              id.includes('/node_modules/jquery/') ||
+              id.includes('/node_modules/dompurify/') ||
+              id.includes('/node_modules/xml-js/') ||
+              id.includes('/node_modules/js-cookie/')
+            ) {
+              return 'walkthrough-vendor';
+            }
             return undefined;
           },
         },

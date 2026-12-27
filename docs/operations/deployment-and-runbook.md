@@ -44,9 +44,9 @@ gcloud run services logs read tax-roundtable --project tax-roundtable-prod --reg
 
 If the database is unreachable at startup, the server still starts, returns HTTP 503 and retries the updates every minute. Check the logs for `database unreachable` after a deploy.
 
-## Storage Options: Neon PostgreSQL vs. Cloud Firestore
+## Storage Options: Cloud SQL PostgreSQL vs. Legacy Stores
 
-- **Relational PostgreSQL on Neon (current monorepo)**: Uses `NEON_DATABASE_URL` with the 14-table relational schema in `lib/db/migrations/0002-relational-reference-schema.sql` and verified reference seed data in `lib/db/seeds/0002-seed-verified-reference-data.sql`. Database connections stay strictly server-side inside `artifacts/api-server/`.
+- **Relational PostgreSQL on Google Cloud SQL (current monorepo)**: Uses `DATABASE_URL` (with legacy `NEON_DATABASE_URL` fallback in `lib/db/src/neon.ts`) against Cloud SQL for PostgreSQL 16 (`tax-roundtable-prod:us-east1:tax-roundtable-db`, database `tax_roundtable`), with the relational schema starting in `lib/db/migrations/0002-relational-reference-schema.sql` and verified reference seed data starting in `lib/db/seeds/0002-seed-verified-reference-data.sql`. Database connections stay strictly server-side inside `artifacts/api-server/`.
 - **Legacy document store (`.migration-backup/`)**: Used either a single Postgres `documents` table on Neon (`DATABASE_URL`) or Cloud Firestore when `DATABASE_URL` was unset, with `firestore.rules` blocking all browser writes.
 
 ## Production Setup Checklist (Google Cloud + Integrations)

@@ -10,7 +10,7 @@ The project is a pnpm workspace monorepo using Node.js 24 and TypeScript 5.9:
 | --- | --- | --- |
 | `artifacts/tax-roundtable/` | Public web app and moderator desk | React 19, Vite 7, Wouter, TanStack Query, Tailwind CSS v4, USWDS-based styles |
 | `artifacts/api-server/` | Backend HTTP API | Express 5, Pino HTTP logging, Zod request validation, `pg` connection pool |
-| `lib/db/` | Database connection, SQL migrations, and verified reference seeds | PostgreSQL (Neon), Drizzle config, SQL migrations in `lib/db/migrations/` |
+| `lib/db/` | Database connection, SQL migrations, and verified reference seeds | Google Cloud SQL for PostgreSQL 16 (legacy Neon fallback), SQL migrations in `lib/db/migrations/` |
 | `lib/api-spec/` | OpenAPI 3.1 specification and Orval codegen config | OpenAPI 3.1.0 (`openapi.yaml`), Orval |
 | `lib/api-zod/` | Generated Zod schemas from OpenAPI | TypeScript, Zod |
 | `lib/api-client-react/` | Generated React Query API client | TypeScript, React Query |
