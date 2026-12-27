@@ -27,4 +27,4 @@ VALUES
    'IRS Form W-4 (2027), Step 3 Credits Worksheet', 'https://www.irs.gov/pub/irs-pdf/fw4.pdf', 'active', '2026-12-27', '2027 Form W-4 Step 3 Credits Worksheet maximum.'),
   ('federal_scholarship_tax_credit_max', 'Federal Scholarship Tax Credit, maximum per taxpayer', 'US-FED', 2027, '2027-01-01', '2027-12-31', 'currency', 1700, '$1,700', 'USD',
    'IRS Form W-4 (2027), Step 3 Credits Worksheet', 'https://www.irs.gov/pub/irs-pdf/fw4.pdf', 'active', '2026-12-27', '$1,700 per taxpayer ($3,400 MFJ) starting in 2027.')
-ON CONFLICT (parameter_key, jurisdiction, tax_year) DO NOTHING;
+ON CONFLICT DO NOTHING;
