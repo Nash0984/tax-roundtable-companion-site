@@ -9,10 +9,10 @@ import { resolveGuideTemplateTokens, stripMarkdownLinks, trimEdgeMarks } from ".
 
 /**
  * Server-side evidence retrieval across:
- * 1. Live Neon effective-dated tax_parameters
- * 2. Live Neon published guides (with {{param:...}} resolved against tax_parameters)
- * 3. Live Neon checked Pub corrections, IRS letters, e-file reject codes, handouts and immigration statuses
- * 4. Live Neon official IRS publication & VITA alert passages (rag_chunks: PostgreSQL FTS + pgvector hybrid RRF)
+ * 1. Live Cloud SQL PostgreSQL effective-dated tax_parameters
+ * 2. Live Cloud SQL PostgreSQL published guides (with {{param:...}} resolved against tax_parameters)
+ * 3. Live Cloud SQL PostgreSQL checked Pub corrections, IRS letters, e-file reject codes, handouts and immigration statuses
+ * 4. Live Cloud SQL PostgreSQL official IRS publication & VITA alert passages (rag_chunks: PostgreSQL FTS + pgvector hybrid RRF)
  * 5. Optional external benefit-and-tax-rules HTTP API (when RULES_API_BASE_URL is configured)
  */
 
@@ -362,8 +362,8 @@ export async function getAssistantCorpusSummary(): Promise<AssistantCorpusSummar
     embeddedChunksCount: Number(ragRes.rows[0]?.embedded_cnt ?? 0),
     rulesApiConnected: Boolean(rulesApiBase),
     rulesSource: rulesApiBase
-      ? "benefit_and_tax_rules_api+neon_tax_parameters+irs_rag_chunks"
-      : "neon_tax_parameters_guides_and_irs_rag_chunks",
+      ? "benefit_and_tax_rules_api+postgres_tax_parameters+irs_rag_chunks"
+      : "postgres_tax_parameters_guides_and_irs_rag_chunks",
   };
 }
 
