@@ -1,8 +1,8 @@
 -- 0044-seed-2027-w4-parameters.sql
 -- Official 2027 Form W-4 (Rev. 2027, released Dec. 21, 2026) withholding and credit parameters.
 
-INSERT INTO tax_seasons (tax_year, label, is_active, notes)
-VALUES (2027, 'Tax Year 2027 (W-4 withholding)', false, '2027 Form W-4 parameters for paycheck withholding.')
+INSERT INTO tax_seasons (tax_year, filing_season_year, is_active, notes)
+VALUES (2027, 2028, false, '2027 Form W-4 parameters for paycheck withholding.')
 ON CONFLICT (tax_year) DO NOTHING;
 
 INSERT INTO tax_parameters (
