@@ -455,6 +455,44 @@ function TrainingPageContent({ data }: { data: SiteShellData & SiteTrainingData 
               </CollapsibleNotice>
             </section>
 
+            <section className="training-section" aria-labelledby="practice-lab-heading">
+              <div className="training-section-heading">
+                <div>
+                  <p className="eyebrow">Software practice</p>
+                  <h2 id="practice-lab-heading">TaxSlayer Practice Lab onboarding</h2>
+                </div>
+              </div>
+              <div className="card">
+                <ul className="bullets">
+                  <li>
+                    <strong>Fictional information only:</strong> Use made-up names, dates of birth,
+                    and test SSNs. Never enter real taxpayer information in Practice Lab.
+                  </li>
+                  <li>
+                    <strong>Check the printed PDF, not just the summary screen:</strong> The
+                    on-screen summary can omit or round lines. Always open{" "}
+                    <strong>View / Print Return</strong> and check the actual Form 1040 PDF before
+                    answering certification questions.
+                  </li>
+                  <li>
+                    <strong>Compare against Pub. 4189 and active errata:</strong> Check the updated
+                    Pub. 4189 answer keys (including Scenarios 7–9) and{" "}
+                    <Link href="/errata/">publication corrections</Link> for any Link &amp; Learn
+                    scoring updates.
+                  </li>
+                </ul>
+                <p className="hint">
+                  <External href="https://vita.taxslayerpro.com/IRStraining/en/Account/Access">
+                    Open TaxSlayer Practice Lab <ExternalLink size={14} aria-hidden="true" />
+                  </External>{" "}
+                  ·{" "}
+                  <Link href="/guides/vita-tce-certification-and-form-13615/">
+                    Certification &amp; Form 13615 guide
+                  </Link>
+                </p>
+              </div>
+            </section>
+
             {data.trainingTracks.length > 0 && (
               <section className="training-section training-tracks" aria-labelledby="tracks-heading">
                 <div className="training-section-heading">
