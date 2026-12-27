@@ -74,7 +74,7 @@ const pages: Record<string, PageMetadata> = {
   "/tools": {
     title: "Calculators and checks | Tax prep reference",
     description:
-      "Quick checks for a tax site: can we prepare this return, tips and overtime deductions, where a car was built, old refund deadlines and more.",
+      "Quick checks for a tax site: dependents, 1099-R pension tax-free part, can we prepare this return, tips and overtime deductions, where a car was built, old refund deadlines and more.",
     noIndex: false,
   },
   "/privacy": {

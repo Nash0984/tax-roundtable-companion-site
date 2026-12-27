@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { expandQuery, groupHits, indexDocuments, searchSite, searchWords, type SearchDocument } from "./site-search";
+import {
+  buildSearchDocuments,
+  expandQuery,
+  groupHits,
+  indexDocuments,
+  searchSite,
+  searchWords,
+  type SearchDocument,
+} from "./site-search";
 
 const doc = (id: string, title: string, more: Partial<SearchDocument> = {}): SearchDocument => ({
   id, title, group: "Tax prep guides", summary: "", href: `/${id}/`, keywords: "", body: "", ...more,
@@ -108,5 +116,31 @@ describe("site search", () => {
   it("splits words the way people type them", () => {
     assert.deepEqual(searchWords("Form 1095-A, $1,234"), ["form", "1095", "a", "1095a", "1234"]);
     assert.deepEqual(expandQuery("What is the education credit?", synonyms)[1], ["american", "opportunity"]);
+  });
+
+  it("indexes the dependent qualifier and 1099-R Simplified Method calculators", () => {
+    const emptyBootstrap = {
+      activeTaxYear: 2026,
+      parameters: [],
+      letters: [],
+      rejectCodes: [],
+      guides: [],
+      corrections: [],
+      files: [],
+      links: [],
+      topics: [],
+      starterSets: [],
+      prompts: [],
+      taxSeasons: [],
+      trainingRoleOptions: [],
+      settings: {},
+      contentAsOf: "2026-12-27",
+      source: "neon",
+      isSample: false,
+      correctionsSync: { lastSuccessAt: null, lastAttemptAt: null, lastAttemptSucceeded: false },
+    } as unknown as Parameters<typeof buildSearchDocuments>[0];
+    const builtIndex = indexDocuments(buildSearchDocuments(emptyBootstrap));
+    assert.equal(searchSite(builtIndex, "qualifying relative gross income")[0]?.id, "page-dependent");
+    assert.equal(searchSite(builtIndex, "1099-r simplified method box 9b")[0]?.id, "page-1099r");
   });
 });

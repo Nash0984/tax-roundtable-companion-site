@@ -97,6 +97,22 @@ const PAGES: Array<Pick<SearchDocument, "id" | "title" | "summary" | "href" | "k
     keywords: "530a 4547 child account $1,000 deposit",
   },
   {
+    id: "page-dependent",
+    title: "Can they claim a dependent?",
+    summary: "Checks the qualifying child and qualifying relative tests, with the active year income limit.",
+    href: "/tools/?tab=dependent",
+    keywords:
+      "dependent qualifying child qualifying relative gross income test support test form 8332 form 2120 multiple support tie breaker pub 501 pub 4012 tab c",
+  },
+  {
+    id: "page-1099r",
+    title: "Pension tax-free part (1099-R)",
+    summary: "Simplified Method worksheet for qualified pensions and annuities, box 9b and Form 1040 line 5b.",
+    href: "/tools/?tab=1099r",
+    keywords:
+      "1099-r 1099r pension annuity simplified method worksheet box 9b box 2b taxable amount tax-free recovery pub 575 notice 98-2 table 1 table 2",
+  },
+  {
     id: "page-site-ops",
     title: "Site opening and laptop privacy checks",
     summary: "Checklists for opening a tax site and for shared laptops.",

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   AlertCircle,
   Baby,
@@ -8,7 +8,9 @@ import {
   Clock,
   Compass,
   Globe2,
+  Landmark,
   RotateCcw,
+  Users,
 } from "lucide-react";
 import { Link } from "wouter";
 import { ChoiceGroup } from "@/components/choice-group";
@@ -21,14 +23,38 @@ import {
 } from "@/components/content-ui";
 import { CopyNoteButton } from "@/components/copy-note-button";
 import { formatApiError, formatDate, useSiteFigures, type SiteShellData } from "@/lib/site-data";
+import {
+  EMPTY_DEPENDENT_ANSWERS,
+  evaluateDependent,
+  isQualifyingChildRuledOut,
+  prerequisitesPassed,
+  type ChildAgeAnswer,
+  type DependentAnswers,
+  type JointReturnAnswer,
+  type RelativeSupportAnswer,
+  type YesNo,
+} from "@/tools/dependent-qualifier";
 import { freeFilingOptions, type FilingQuestions } from "@/tools/free-filing-options";
 import { priorTaxYears, refundDeadline } from "@/tools/refund-deadlines";
 import { schedule1ADeductions, type Schedule1AFilingStatus } from "@/tools/schedule-1a-deductions";
+import {
+  calculateSimplifiedMethod,
+  type AnnuityPlanType,
+  type AnnuityStartPeriod,
+} from "@/tools/simplified-method";
 import { substantialPresence } from "@/tools/substantial-presence";
 import { typedNumber } from "@/tools/typed-number";
 import { cleanVin, vinProblem } from "@/tools/vin";
 
-type ToolTab = "vin" | "spt" | "obbba" | "530a" | "triage" | "refund-cutoff";
+type ToolTab =
+  | "vin"
+  | "spt"
+  | "obbba"
+  | "530a"
+  | "triage"
+  | "refund-cutoff"
+  | "dependent"
+  | "1099r";
 
 interface VinDecodeApiResponse {
   vin: string;
@@ -43,6 +69,11 @@ interface VinDecodeApiResponse {
 }
 
 const dollars = (value: number) => `$${Math.round(value).toLocaleString("en-US")}`;
+const currencyCents = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+});
+const cents = (value: number) => currencyCents.format(value);
 
 function NumberField({
   label,
@@ -55,19 +86,23 @@ function NumberField({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const inputId = useId();
+  const hintId = useId();
   return (
-    <label className="tools-field">
-      <span>{label}</span>
-      {hint && <small>{hint}</small>}
+    <div className="tools-field">
+      <label htmlFor={inputId}>{label}</label>
+      {hint && <small id={hintId}>{hint}</small>}
       <input
+        id={inputId}
         // A number box drops "17,000" without a word in some browsers, so this is a text box that cleans it.
         type="text"
         inputMode="decimal"
         autoComplete="off"
+        aria-describedby={hint ? hintId : undefined}
         value={value}
         onChange={(event) => onChange(typedNumber(event.target.value))}
       />
-    </label>
+    </div>
   );
 }
 
@@ -726,8 +761,548 @@ function RefundDeadlineTool({ activeTaxYear }: { activeTaxYear: number }) {
   );
 }
 
+function DependentQualifierTool({ data }: { data: SiteShellData }) {
+  const figures = useSiteFigures();
+  const [answers, setAnswers] = useState<DependentAnswers>(EMPTY_DEPENDENT_ANSWERS);
+  const [grossIncomeInput, setGrossIncomeInput] = useState("");
+
+  const paramFor = (key: string) =>
+    figures.data?.parameters.find((p) => p.parameterKey === key && p.taxYear === data.activeTaxYear);
+  const qrLimitParam = paramFor("qualifying_relative_gross_income_limit");
+  const ctcParam = paramFor("child_tax_credit_max");
+  const odcParam = paramFor("credit_for_other_dependents_max");
+  const figuresError = figures.error && !figures.data ? formatApiError(figures.error, "bootstrap") : null;
+
+  const setField = <K extends keyof DependentAnswers>(key: K, value: DependentAnswers[K]) =>
+    setAnswers((current) => ({ ...current, [key]: value }));
+
+  const parsedIncome =
+    grossIncomeInput.trim() !== "" && Number.isFinite(parseFloat(grossIncomeInput))
+      ? Number(grossIncomeInput)
+      : null;
+
+  const effectiveAnswers: DependentAnswers = {
+    ...answers,
+    grossIncome: parsedIncome,
+  };
+
+  const prereqsOk = prerequisitesPassed(effectiveAnswers);
+  const childRuledOut = prereqsOk && isQualifyingChildRuledOut(effectiveAnswers);
+  const needsFiguresNow =
+    childRuledOut &&
+    effectiveAnswers.isQualifyingChildOfAnother === "no" &&
+    effectiveAnswers.meetsRelativeOrHousehold === "yes";
+
+  const qrLimit = qrLimitParam?.valueNumeric;
+  const result =
+    typeof qrLimit === "number"
+      ? evaluateDependent(effectiveAnswers, {
+          taxYear: data.activeTaxYear,
+          qualifyingRelativeGrossIncomeLimit: qrLimit,
+          childTaxCreditMax: ctcParam?.valueNumeric ?? undefined,
+          creditForOtherDependentsMax: odcParam?.valueNumeric ?? undefined,
+        })
+      : null;
+
+  const missingQrLimitAfterLoad =
+    needsFiguresNow && figures.data && !figuresError && typeof qrLimit !== "number";
+
+  const reset = () => {
+    setAnswers(EMPTY_DEPENDENT_ANSWERS);
+    setGrossIncomeInput("");
+  };
+
+  const pillClass =
+    result?.status === "qualifying-child" || result?.status === "qualifying-relative"
+      ? "is-ok"
+      : result?.status === "needs-tie-breaker"
+        ? "is-warn"
+        : "is-no";
+  const pillText =
+    result?.status === "qualifying-child"
+      ? "Qualifying child"
+      : result?.status === "qualifying-relative"
+        ? "Qualifying relative"
+        : result?.status === "needs-tie-breaker"
+          ? "Tie-breaker needed"
+          : "Not a dependent";
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>Can they claim a dependent?</h2>
+        <p className="hint">
+          Walks through the Pub. 4012 Tab C qualifying child and qualifying relative tests for tax
+          year {data.activeTaxYear}. Nothing entered here leaves your browser.
+        </p>
+      </div>
+
+      {figuresError && (
+        <div className="alert alert-warn" role="alert" data-testid="status-dependent-figures-error">
+          <p>
+            <strong>{figuresError.title}.</strong> {figuresError.message}
+          </p>
+          <button type="button" className="btn btn-outline" onClick={() => void figures.refetch()}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      <ChoiceGroup<YesNo>
+        legend="Can the taxpayer (or spouse on a joint return) be claimed as a dependent on someone else's return?"
+        choices={[
+          { value: "no", label: "No" },
+          { value: "yes", label: "Yes" },
+        ]}
+        value={answers.canFilerBeClaimed}
+        onChange={(value) => setField("canFilerBeClaimed", value)}
+      />
+
+      {answers.canFilerBeClaimed === "no" && (
+        <ChoiceGroup<JointReturnAnswer>
+          legend="Is the person married and filing a joint return?"
+          choices={[
+            { value: "no", label: "No, or not married" },
+            { value: "refund-only", label: "Yes, only to get a refund of withheld or estimated tax" },
+            { value: "yes", label: "Yes, filing jointly to claim credits or owe tax" },
+          ]}
+          value={answers.personFiledJointReturn}
+          onChange={(value) => setField("personFiledJointReturn", value)}
+        />
+      )}
+
+      {answers.canFilerBeClaimed === "no" &&
+        (answers.personFiledJointReturn === "no" || answers.personFiledJointReturn === "refund-only") && (
+          <ChoiceGroup<YesNo>
+            legend="Is the person a U.S. citizen, U.S. resident alien, U.S. national, or resident of Canada or Mexico?"
+            choices={[
+              { value: "yes", label: "Yes" },
+              { value: "no", label: "No" },
+            ]}
+            value={answers.personCitizenOrResident}
+            onChange={(value) => setField("personCitizenOrResident", value)}
+          />
+        )}
+
+      {prereqsOk && (
+        <ChoiceGroup<YesNo>
+          legend="Is the person the filer's child, stepchild, foster child, sibling, half-sibling, stepsibling, or a descendant of any of them?"
+          choices={[
+            { value: "yes", label: "Yes" },
+            { value: "no", label: "No" },
+          ]}
+          value={answers.meetsChildRelationship}
+          onChange={(value) => setField("meetsChildRelationship", value)}
+        />
+      )}
+
+      {prereqsOk && answers.meetsChildRelationship === "yes" && (
+        <>
+          <ChoiceGroup<ChildAgeAnswer>
+            legend={`What is the person's age at the end of ${data.activeTaxYear}?`}
+            choices={[
+              { value: "under-17", label: "Under 17" },
+              { value: "17-or-18", label: "17 or 18" },
+              { value: "student-under-24", label: "Full-time student under 24 (5+ months)" },
+              { value: "disabled", label: "Permanently and totally disabled (any age)" },
+              { value: "no", label: "None of the above" },
+            ]}
+            value={answers.meetsChildAge}
+            onChange={(value) => setField("meetsChildAge", value)}
+          />
+
+          {answers.meetsChildAge !== null && answers.meetsChildAge !== "no" && (
+            <ChoiceGroup<YesNo>
+              legend="Did the person live with the filer for more than half the year?"
+              hint="Temporary absences for school, medical care, vacation, or military service count as time lived together."
+              choices={[
+                { value: "yes", label: "Yes" },
+                { value: "no", label: "No" },
+              ]}
+              value={answers.livedWithFilerOverHalfYear}
+              onChange={(value) => setField("livedWithFilerOverHalfYear", value)}
+            />
+          )}
+
+          {answers.meetsChildAge !== null &&
+            answers.meetsChildAge !== "no" &&
+            answers.livedWithFilerOverHalfYear === "yes" && (
+              <ChoiceGroup<YesNo>
+                legend="Did the person provide more than half of their own support?"
+                choices={[
+                  { value: "no", label: "No" },
+                  { value: "yes", label: "Yes" },
+                ]}
+                value={answers.childProvidedOwnSupport}
+                onChange={(value) => setField("childProvidedOwnSupport", value)}
+              />
+            )}
+
+          {!childRuledOut &&
+            answers.meetsChildAge !== null &&
+            answers.livedWithFilerOverHalfYear === "yes" &&
+            answers.childProvidedOwnSupport === "no" && (
+              <ChoiceGroup<YesNo>
+                legend="Can more than one person claim this child as a qualifying child?"
+                choices={[
+                  { value: "no", label: "No" },
+                  { value: "yes", label: "Yes" },
+                ]}
+                value={answers.multiplePeopleCanClaimChild}
+                onChange={(value) => setField("multiplePeopleCanClaimChild", value)}
+              />
+            )}
+        </>
+      )}
+
+      {childRuledOut && (
+        <>
+          <ChoiceGroup<YesNo>
+            legend="Is the person another taxpayer's qualifying child?"
+            choices={[
+              { value: "no", label: "No" },
+              { value: "yes", label: "Yes" },
+            ]}
+            value={answers.isQualifyingChildOfAnother}
+            onChange={(value) => setField("isQualifyingChildOfAnother", value)}
+          />
+
+          {answers.isQualifyingChildOfAnother === "no" && (
+            <ChoiceGroup<YesNo>
+              legend="Is the person a listed relative, or did they live with the filer all year as a member of the household?"
+              hint="Listed relatives include parents, grandparents, aunts, uncles, nieces, nephews, siblings, and in-laws even if they did not live with the filer."
+              choices={[
+                { value: "yes", label: "Yes" },
+                { value: "no", label: "No" },
+              ]}
+              value={answers.meetsRelativeOrHousehold}
+              onChange={(value) => setField("meetsRelativeOrHousehold", value)}
+            />
+          )}
+
+          {needsFiguresNow && (
+            <div className="tools-num-grid">
+              <NumberField
+                label="Person's gross income for the year ($)"
+                hint={
+                  typeof qrLimit === "number"
+                    ? `Must be less than ${dollars(qrLimit)} for tax year ${data.activeTaxYear} (taxable income only).`
+                    : "Taxable gross income only (loading active year limit…)."
+                }
+                value={grossIncomeInput}
+                onChange={setGrossIncomeInput}
+              />
+            </div>
+          )}
+
+          {needsFiguresNow &&
+            parsedIncome !== null &&
+            typeof qrLimit === "number" &&
+            parsedIncome < qrLimit && (
+              <ChoiceGroup<RelativeSupportAnswer>
+                legend="Did the filer provide more than half of the person's total support?"
+                choices={[
+                  { value: "yes", label: "Yes, more than half" },
+                  { value: "multiple-support", label: "No, but a multiple support agreement applies (Form 2120)" },
+                  { value: "no", label: "No" },
+                ]}
+                value={answers.filerProvidedOverHalfSupport}
+                onChange={(value) => setField("filerProvidedOverHalfSupport", value)}
+              />
+            )}
+        </>
+      )}
+
+      <div role="status" aria-live="polite">
+        {missingQrLimitAfterLoad && (
+          <div className="alert alert-warn" role="alert">
+            <p>
+              <strong>Income limit unavailable.</strong> The {data.activeTaxYear} qualifying
+              relative gross income limit is missing from the site database.
+            </p>
+          </div>
+        )}
+        {needsFiguresNow && !figures.data && !figuresError && <p>Loading income limits…</p>}
+        {result && (
+          <div
+            className={`check-result ${
+              result.status === "qualifying-child" || result.status === "qualifying-relative"
+                ? "is-eligible"
+                : "is-restricted"
+            }`}
+          >
+            <div className="check-result-bar">
+              <div className="check-result-title">
+                {result.status === "qualifying-child" || result.status === "qualifying-relative" ? (
+                  <CheckCircle2 size={20} aria-hidden="true" />
+                ) : (
+                  <AlertCircle size={20} aria-hidden="true" />
+                )}
+                <strong>{result.headline}</strong>
+              </div>
+              <div className="figures-row-actions">
+                <span className={`check-pill ${pillClass}`}>{pillText}</span>
+                <CopyNoteButton
+                  text={[
+                    `Dependent check (${data.activeTaxYear}): ${result.headline}`,
+                    result.summary,
+                    result.creditNote,
+                    ...result.notes,
+                  ]
+                    .filter(Boolean)
+                    .join("\n")}
+                />
+                <StartOver onClick={reset} />
+              </div>
+            </div>
+            <p className="check-result-text">{result.summary}</p>
+            {result.creditNote && <p className="check-result-text">{result.creditNote}</p>}
+            {result.notes.length > 0 && (
+              <ul className="tools-options">
+                {result.notes.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+
+      <p className="hint">
+        Source: <External href="https://www.irs.gov/publications/p501">IRS Pub. 501</External> ·{" "}
+        <External href="https://www.irs.gov/pub/irs-pdf/p4012.pdf">Pub. 4012, Tab C</External> ·{" "}
+        <Link href="/guides/qualifying-relative-gross-income-test/">
+          Qualifying relative income limit guide
+        </Link>{" "}
+        · <Link href="/prwora/">Refundable credits check</Link>
+        {qrLimitParam && (
+          <>
+            {" "}
+            · Checked {formatDate(qrLimitParam.verifiedOn)}.
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function SimplifiedMethodTool() {
+  const [startPeriod, setStartPeriod] = useState<AnnuityStartPeriod>("after-1997");
+  const [planType, setPlanType] = useState<AnnuityPlanType>("single");
+  const [ageAtStart, setAgeAtStart] = useState("");
+  const [grossDistribution, setGrossDistribution] = useState("");
+  const [planCost, setPlanCost] = useState("");
+  const [previouslyRecovered, setPreviouslyRecovered] = useState("0");
+  const [monthsPaid, setMonthsPaid] = useState("12");
+
+  const isJointAfter1997 = startPeriod === "after-1997" && planType === "joint";
+  const parsedAge = parseFloat(ageAtStart);
+  const parsedGross = parseFloat(grossDistribution);
+  const parsedCost = parseFloat(planCost);
+  const parsedRecovered = parseFloat(previouslyRecovered);
+  const parsedMonths = parseFloat(monthsPaid);
+
+  const ready =
+    Number.isFinite(parsedAge) &&
+    parsedAge > 0 &&
+    grossDistribution.trim() !== "" &&
+    Number.isFinite(parsedGross) &&
+    planCost.trim() !== "" &&
+    Number.isFinite(parsedCost);
+
+  const result = ready
+    ? calculateSimplifiedMethod({
+        startPeriod,
+        planType,
+        ageAtStart: parsedAge,
+        grossDistribution: parsedGross,
+        planCost: parsedCost,
+        previouslyRecovered: Number.isFinite(parsedRecovered) ? parsedRecovered : 0,
+        monthsPaid: Number.isFinite(parsedMonths) ? parsedMonths : 12,
+      })
+    : null;
+
+  const tableLabel =
+    result?.tableUsed === "table-2"
+      ? "Table 2"
+      : result?.tableUsed === "pre-nov-1996-table-1"
+        ? "Pre-Nov. 19, 1996 Table 1"
+        : "Table 1";
+
+  const reset = () => {
+    setStartPeriod("after-1997");
+    setPlanType("single");
+    setAgeAtStart("");
+    setGrossDistribution("");
+    setPlanCost("");
+    setPreviouslyRecovered("0");
+    setMonthsPaid("12");
+  };
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>Pension tax-free part (Form 1099-R Simplified Method)</h2>
+        <p className="hint">
+          Works out the tax-free and taxable amounts of a qualified pension or annuity when Form
+          1099-R box 2a is blank or marked &ldquo;Taxable amount not determined.&rdquo; Nothing
+          entered here leaves your browser.
+        </p>
+      </div>
+
+      <ChoiceGroup<AnnuityStartPeriod>
+        legend="When did the annuity payments start?"
+        choices={[
+          { value: "after-1997", label: "After 1997" },
+          { value: "nov-1996-to-1997", label: "Nov. 19, 1996 through Dec. 31, 1997" },
+          { value: "on-or-before-nov-18-1996", label: "On or before Nov. 18, 1996" },
+        ]}
+        value={startPeriod}
+        onChange={setStartPeriod}
+      />
+
+      {startPeriod === "after-1997" && (
+        <ChoiceGroup<AnnuityPlanType>
+          legend="Whose lives are the payments based on?"
+          choices={[
+            { value: "single", label: "One life (single annuitant)" },
+            { value: "joint", label: "More than one life (joint and survivor)" },
+          ]}
+          value={planType}
+          onChange={setPlanType}
+        />
+      )}
+
+      <div className="tools-num-grid">
+        <NumberField
+          label={
+            isJointAfter1997
+              ? "Combined ages of both annuitants when payments started"
+              : "Age of primary annuitant when payments started"
+          }
+          hint="Use whole years as of the annuity starting date."
+          value={ageAtStart}
+          onChange={setAgeAtStart}
+        />
+        <NumberField
+          label="Gross distribution (Form 1099-R, box 1) ($)"
+          value={grossDistribution}
+          onChange={setGrossDistribution}
+        />
+        <NumberField
+          label="Employee contributions / plan cost (box 9b) ($)"
+          value={planCost}
+          onChange={setPlanCost}
+        />
+        <NumberField
+          label="Tax-free cost recovered in earlier years ($)"
+          hint="Enter 0 if this is the first year of payments."
+          value={previouslyRecovered}
+          onChange={setPreviouslyRecovered}
+        />
+        <NumberField
+          label="Monthly payments received this year"
+          hint="Enter 1 to 12."
+          value={monthsPaid}
+          onChange={setMonthsPaid}
+        />
+      </div>
+
+      <div role="status" aria-live="polite">
+        {result && (
+          <div className="check-result is-eligible">
+            <div className="check-result-bar">
+              <div className="check-result-title">
+                <Landmark size={20} aria-hidden="true" />
+                <strong>Taxable amount (Form 1040, line 5b): {cents(result.taxableAmount)}</strong>
+              </div>
+              <div className="figures-row-actions">
+                <CopyNoteButton
+                  text={[
+                    `1099-R Simplified Method (${tableLabel}, ${result.expectedPayments} payments)`,
+                    `Monthly tax-free amount: ${cents(result.monthlyTaxFree)}`,
+                    `Tax-free part this year: ${cents(result.taxFreeThisYear)}`,
+                    `Taxable amount (Form 1040, line 5b): ${cents(result.taxableAmount)}`,
+                    `Remaining cost for next year: ${cents(result.remainingCostAfterThisYear)}`,
+                  ].join("\n")}
+                />
+                <StartOver onClick={reset} />
+              </div>
+            </div>
+            <dl className="tools-breakdown">
+              <div>
+                <dt>Expected monthly payments</dt>
+                <dd>
+                  {tableLabel} · {result.expectedPayments} months
+                </dd>
+              </div>
+              <div>
+                <dt>Monthly tax-free amount</dt>
+                <dd>{cents(result.monthlyTaxFree)}</dd>
+              </div>
+              <div>
+                <dt>Tax-free part this year</dt>
+                <dd>{cents(result.taxFreeThisYear)}</dd>
+              </div>
+              <div>
+                <dt>Taxable amount (Form 1040, line 5b)</dt>
+                <dd>
+                  <strong>{cents(result.taxableAmount)}</strong>
+                </dd>
+              </div>
+              <div>
+                <dt>Remaining cost for next year</dt>
+                <dd>{cents(result.remainingCostAfterThisYear)}</dd>
+              </div>
+            </dl>
+            {result.costFullyRecoveredBeforeYear && (
+              <p className="check-result-text">
+                The full plan cost was already recovered in prior years, so the entire distribution
+                is taxable.
+              </p>
+            )}
+            {result.costFullyRecoveredThisYear && (
+              <p className="check-result-text">
+                The plan cost is fully recovered this year. Future years will be 100% taxable.
+              </p>
+            )}
+            {result.showAge75GuaranteeWarning && (
+              <div className="alert alert-warn" role="alert">
+                <p>
+                  <strong>Check scope (age 75 or older).</strong> If the primary annuitant was age
+                  75 or older when payments started and there are 5 or more years of guaranteed
+                  payments, the General Rule in{" "}
+                  <External href="https://www.irs.gov/publications/p939">Pub. 939</External> applies
+                  and the return is out of VITA/TCE scope.
+                </p>
+              </div>
+            )}
+            {result.showPre1997Caution && (
+              <div className="alert alert-warn" role="alert">
+                <p>
+                  <strong>Pre-November 19, 1996 start date.</strong> If the payer did not use the
+                  Simplified Method before 1997, confirm whether the General Rule applies in Pub.
+                  575.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <p className="hint">
+        Source: <External href="https://www.irs.gov/publications/p575">IRS Pub. 575</External> ·{" "}
+        <External href="https://www.irs.gov/pub/irs-pdf/p4012.pdf">Pub. 4012, Tab D</External> ·{" "}
+        <External href="https://www.irs.gov/pub/irs-drop/not98-2.pdf">Notice 98-2</External>
+      </p>
+    </div>
+  );
+}
+
 const TOOL_TABS: Array<{ id: ToolTab; label: string; Icon: typeof Car }> = [
   { id: "triage", label: "Can we prepare it?", Icon: Compass },
+  { id: "dependent", label: "Can they claim a dependent?", Icon: Users },
+  { id: "1099r", label: "Pension tax-free part (1099-R)", Icon: Landmark },
   { id: "obbba", label: "Tips, overtime, age 65", Icon: Calculator },
   { id: "vin", label: "Car assembly check", Icon: Car },
   { id: "refund-cutoff", label: "Old refund deadline", Icon: Clock },
@@ -801,6 +1376,8 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
         {(
           [
             { id: "triage", node: <FreeFilingTool data={data} /> },
+            { id: "dependent", node: <DependentQualifierTool data={data} /> },
+            { id: "1099r", node: <SimplifiedMethodTool /> },
             { id: "obbba", node: <Schedule1AEstimator taxYear={data.activeTaxYear} /> },
             { id: "vin", node: <VinDecoderTool /> },
             { id: "refund-cutoff", node: <RefundDeadlineTool activeTaxYear={data.activeTaxYear} /> },

@@ -51,7 +51,7 @@ const START: PaletteItem[] = [
   { id: "go-figures", title: "Tax numbers", subtitle: "Deductions, credit limits and income limits", href: "/figures/" },
   { id: "go-lookup", title: "IRS letters and e-file rejects", subtitle: "What a letter or reject code means, and what to do", href: "/letters-and-rejects/" },
   { id: "go-credits", title: "Refundable credits check", subtitle: "Who can claim each credit, by SSN and immigration status", href: "/prwora/" },
-  { id: "go-tools", title: "Calculators and checks", subtitle: "Tips, overtime, car VIN, old refunds and more", href: "/tools/" },
+  { id: "go-tools", title: "Calculators and checks", subtitle: "Dependents, 1099-R pensions, tips, overtime, car VIN and more", href: "/tools/" },
   { id: "go-handouts", title: "Handouts to print", subtitle: "One-page sheets for clients and for the tax site", href: "/handouts/" },
   { id: "go-training", title: "Volunteer training", subtitle: "Steps and certification for your role", href: "/training/" },
   { id: "go-calendar", title: "Calendar", subtitle: "Filing deadlines and training events", href: "/calendar/" },
