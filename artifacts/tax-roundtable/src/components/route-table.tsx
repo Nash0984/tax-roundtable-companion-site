@@ -61,6 +61,9 @@ const TrainingPage = lazy(() =>
 const ToolsPage = lazy(() =>
   import("@/pages/tools-page").then((m) => ({ default: m.ToolsPage })),
 );
+const TaxpayerResourcesPage = lazy(() =>
+  import("@/pages/taxpayer-resources-page").then((m) => ({ default: m.TaxpayerResourcesPage })),
+);
 
 function RouteLoadingFallback() {
   return (
@@ -96,6 +99,7 @@ export function RouteTable() {
         </Route>
         <Route path="/prwora/" component={PrworaPage} />
         <Route path="/tools/" component={ToolsPage} />
+        <Route path="/taxpayer-resources/" component={TaxpayerResourcesPage} />
         <Route path="/training/" component={TrainingPage} />
         <Route path="/privacy/">
           <AboutTheSitePage id="privacy" />

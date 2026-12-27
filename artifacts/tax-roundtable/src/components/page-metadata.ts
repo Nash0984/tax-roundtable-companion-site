@@ -77,6 +77,12 @@ const pages: Record<string, PageMetadata> = {
       "Quick checks for a tax site: dependents, 1099-R pension tax-free part, tipped jobs (TTOC), can we prepare this return, tips and overtime deductions, where a car was built, old refund deadlines and more.",
     noIndex: false,
   },
+  "/taxpayer-resources": {
+    title: "LITC & TAS referrals | Tax prep reference",
+    description:
+      "Low Income Taxpayer Clinic (LITC) and Taxpayer Advocate Service (TAS) referral guide: Offset Bypass Refund, Currently Not Collectible, Offer in Compromise, and 6-year compliance.",
+    noIndex: false,
+  },
   "/privacy": {
     title: "Privacy",
     description: "What this site saves, what it sends, and who gets it. It has no place for client information.",

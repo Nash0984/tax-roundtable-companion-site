@@ -141,6 +141,13 @@ const PAGES: Array<Pick<SearchDocument, "id" | "title" | "summary" | "href" | "k
     href: "/calendar/",
     keywords: "deadline due date april extension calendar event",
   },
+  {
+    id: "page-taxpayer-resources",
+    title: "LITC & TAS referrals",
+    summary: "Offset Bypass Refund, Currently Not Collectible, Offer in Compromise, and Pub. 4134 clinic directory.",
+    href: "/taxpayer-resources/",
+    keywords: "litc tas taxpayer advocate pub 4134 form 911 offset bypass refund obr cnc offer in compromise oic 6 year compliance",
+  },
 ];
 
 export function taxNumberDocuments(parameters: readonly TaxParameterRecord[]): SearchDocument[] {
