@@ -85,7 +85,7 @@ async function record(client: PoolClient, name: string) {
 
 async function runFile(client: PoolClient, dir: string, file: string) {
   try {
-    const sql = await readFile(path.join(dir, file), "utf8");
+    const resolved = path.resolve(dir, file); if (!resolved.startsWith(path.resolve(dir) + path.sep)) { throw new Error(`Path outside updates directory: ${file}`); } const sql = await readFile(resolved, "utf8");
     await client.query(stripTransactionControl(sql));
     await record(client, path.basename(file));
   } catch (error) {
