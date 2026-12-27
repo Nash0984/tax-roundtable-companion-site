@@ -273,7 +273,7 @@ function SubstantialPresenceTool({ taxYear }: { taxYear: number }) {
     lastYear: Number(lastYear),
     yearBefore: Number(yearBefore),
   });
-  const ready = exempt === "yes" || (exempt === "no" && Number.isFinite(parseFloat(thisYear)));
+  const ready = exempt === "yes" || (exempt === "no" && Number.isFinite(parseFloat(thisYear)) && Number.isFinite(parseFloat(lastYear)) && Number.isFinite(parseFloat(yearBefore)));
   const resident = exempt === "no" && counted.isResident;
 
   return (

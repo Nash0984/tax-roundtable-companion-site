@@ -23,11 +23,11 @@ const allOf = (...checks: string[]) =>
   `SELECT ${checks.map((check) => `(${check})`).join(" AND ")}`;
 
 const hasTables = (...tables: string[]) =>
-  allOf(...tables.map((table) => `SELECT to_regclass('public.${table}') IS NOT NULL`));
+  allOf(...tables.map((table) => `SELECT to_regclass(${literals([`public.${table}`])}) IS NOT NULL`));
 
 const hasColumn = (table: string, column: string) =>
   `SELECT EXISTS (SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = '${table}' AND column_name = '${column}')`;
+    WHERE table_schema = 'public' AND table_name = ${literals([table])} AND column_name = ${literals([column])})`;
 
 const KEY_OF: Record<string, string> = {
   guides: "slug",
@@ -41,7 +41,7 @@ const KEY_OF: Record<string, string> = {
 const hasRows = (rows: Record<string, string[]>) =>
   allOf(
     ...Object.entries(rows).map(([table, keys]) => {
-      const key = KEY_OF[table] ?? "id";
+      if (!/^[a-z_][a-z0-9_]*$/.test(table)) throw new Error(`Invalid table name: ${table}`); const key = KEY_OF[table] ?? "id";
       return `SELECT count(DISTINCT ${key}) = ${keys.length} FROM ${table} WHERE ${key} IN (${literals(keys)})`;
     }),
   );
