@@ -119,6 +119,7 @@ export function createSearchRouter(deps: SearchRouterDeps = {}): IRouter {
       const rejectCodes = rejectsRes.rows;
       const parameters = paramsRes.rows;
 
+     res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
       res.json({
         query: rawQuery,
         total: guides.length + corrections.length + rejectCodes.length + parameters.length,

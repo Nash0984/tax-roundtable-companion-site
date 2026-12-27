@@ -525,7 +525,7 @@ describe("API server endpoints", () => {
         settings: Record<string, string>;
       };
 
-      assert.equal(body.source, "neon");
+      assert.equal(body.source, "cloud_sql");
       assert.equal(body.activeTaxYear, 2026);
       assert.equal(body.contentAsOf, "2026-02-05");
       assert.equal(body.guides[0]?.title, "Qualifying Relative (2026)");

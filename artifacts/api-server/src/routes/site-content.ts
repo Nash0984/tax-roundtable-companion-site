@@ -930,7 +930,7 @@ async function loadSitePayloads(
 
   const bootstrap = {
     isSample: false,
-    source: "neon",
+    source: "cloud_sql",
     contentAsOf,
     activeTaxYear,
     taxSeasons,
@@ -953,7 +953,7 @@ async function loadSitePayloads(
 
   const shell = {
     isSample: false,
-    source: "neon",
+    source: "cloud_sql",
     contentAsOf,
     activeTaxYear,
     taxSeasons,
@@ -1280,7 +1280,7 @@ router.get("/site/moderator", async (req, res) => {
 
     res.json({
       isSample: false,
-      source: "neon",
+      source: "cloud_sql",
       publishedGuides,
       drafts,
       guidesNeedingReview,
