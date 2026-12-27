@@ -152,7 +152,7 @@ export function CommandPalette({
       return;
     }
     if (!item.href) return;
-    if (item.external) window.open(item.href, "_blank", "noopener,noreferrer");
+    if (item.external) { if (!/^https?:\/\//i.test(item.href)) return; window.open(item.href, "_blank", "noopener,noreferrer"); }
     else setLocation(item.href);
   }
 
