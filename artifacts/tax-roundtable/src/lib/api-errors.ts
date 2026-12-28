@@ -1,4 +1,7 @@
-import { PERSONAL_DETAILS_BLOCKED_MESSAGE } from "@workspace/api-zod/privacy";
+import {
+  ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
+  PERSONAL_DETAILS_BLOCKED_MESSAGE,
+} from "@workspace/api-zod/privacy";
 
 export type ApiErrorCode =
   | "INVALID_QUERY_PARAMETERS"
@@ -132,7 +135,7 @@ export function formatApiError(
       case "PRIVACY_BLOCKED":
         return {
           title: "Question blocked for taxpayer privacy",
-          message: PERSONAL_DETAILS_BLOCKED_MESSAGE,
+          message: ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
           retryable: false,
           code,
         };

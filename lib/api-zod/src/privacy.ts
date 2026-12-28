@@ -22,7 +22,10 @@ const NAME_CONTEXT_PATTERN = new RegExp(
 const NAME_WORD_PATTERN = /\p{L}[\p{L}\p{M}'’.-]*/gu;
 
 export const PERSONAL_DETAILS_BLOCKED_MESSAGE =
-  "This text may include a taxpayer or client name, street address, taxpayer ID, email address, or phone number. Remove personal details and try again. Automatic checks may miss some details.";
+  "This entry may include a taxpayer or client name, street address, taxpayer ID, email address, or phone number. Remove personal details and try again. Automatic checks may miss some details.";
+
+export const ASSISTANT_PRIVACY_BLOCKED_MESSAGE =
+  "Your question or earlier conversation may include a taxpayer or client name, street address, taxpayer ID, email, or phone number. Remove those details or clear the conversation and try again. Automatic checks may miss some details.";
 
 export const PERSONAL_DETAILS_GUIDANCE =
   "Do not enter taxpayer or client names, street addresses, taxpayer IDs, email addresses, or phone numbers. Automatic checks may miss some details.";

@@ -18,7 +18,7 @@ import { streamAssistantAnswer, type AssistantCitation } from "@/lib/roundtable-
 import { useRoundtable } from "@/lib/roundtable-context";
 import {
   containsPersonalDetails,
-  PERSONAL_DETAILS_BLOCKED_MESSAGE,
+  ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
   PERSONAL_DETAILS_GUIDANCE,
 } from "@workspace/api-zod/privacy";
 
@@ -78,7 +78,7 @@ export default function AssistantScreen() {
       )
     ) {
       setInput(text);
-      setPrivacyError(PERSONAL_DETAILS_BLOCKED_MESSAGE);
+      setPrivacyError(ASSISTANT_PRIVACY_BLOCKED_MESSAGE);
       return;
     }
 

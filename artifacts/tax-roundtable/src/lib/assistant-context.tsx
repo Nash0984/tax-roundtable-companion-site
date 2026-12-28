@@ -9,7 +9,7 @@ import {
 } from "react";
 import {
   containsPersonalDetails,
-  PERSONAL_DETAILS_BLOCKED_MESSAGE,
+  ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
 } from "@/privacy/find-taxpayer-id-numbers";
 import {
   formatApiError,
@@ -108,7 +108,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
             containsPersonalDetails(turn.question) || containsPersonalDetails(turn.answer),
         )
       ) {
-        setWarning(PERSONAL_DETAILS_BLOCKED_MESSAGE);
+        setWarning(ASSISTANT_PRIVACY_BLOCKED_MESSAGE);
         return false;
       }
 

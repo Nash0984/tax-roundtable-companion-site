@@ -1354,6 +1354,8 @@ describe("API server endpoints", () => {
         "Does EIN 12-3456789 qualify?",
         "Send answer to preparer@example.org",
         "My phone is 555-234-5678, can they file HoH?",
+        "My client Jane Doe needs help with EITC.",
+        "What should a taxpayer at 123 Main Street do?",
       ]) {
         const res = await fetch(`${baseUrl}/api/assistant/ask`, {
           method: "POST",

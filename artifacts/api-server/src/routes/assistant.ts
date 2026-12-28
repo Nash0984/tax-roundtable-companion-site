@@ -8,7 +8,7 @@ import {
 } from "@workspace/api-zod";
 import {
   containsPersonalDetails,
-  PERSONAL_DETAILS_BLOCKED_MESSAGE,
+  ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
 } from "../lib/privacy";
 import {
   resolveConfiguredLlmProvider,
@@ -101,7 +101,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
   if (containsPersonalDetails(question)) {
     req.log.warn({ code: "PRIVACY_BLOCKED" }, "Assistant rejected question containing personal details");
     res.status(422).json({
-      error: PERSONAL_DETAILS_BLOCKED_MESSAGE,
+      error: ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
       code: "PRIVACY_BLOCKED",
     });
     return;
@@ -274,7 +274,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
   ) {
     req.log.warn({ code: "PRIVACY_BLOCKED" }, "Assistant stream rejected question containing personal details");
     res.status(422).json({
-      error: PERSONAL_DETAILS_BLOCKED_MESSAGE,
+      error: ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
       code: "PRIVACY_BLOCKED",
     });
     return;
