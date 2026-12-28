@@ -168,6 +168,10 @@ function HomePageContent({ data }: { data: SiteShellData }) {
           </div>
           <div className="home-action-panel">
             <SearchForm />
+            <p className="muted" style={{ marginTop: "0.5rem", fontSize: "0.875rem" }}>
+              Site search finds guides, figures, and reject codes. For step-by-step tax questions, use the{" "}
+              <Link href="/assistant/">Tax law assistant</Link>.
+            </p>
             {primaryTasks.length > 0 && (
               <div className="home-primary-block">
                 <h2 className="home-panel-h">Start with a task</h2>
