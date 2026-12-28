@@ -18,7 +18,7 @@ Live site: [https://tax-roundtable.cloud.run](https://tax-roundtable.cloud.run)
 | --- | --- |
 | Hosting | Google Cloud Run (`tax-roundtable-prod`, service `tax-roundtable`, region `us-east1`) |
 | Database | Cloud SQL for PostgreSQL 16 (`tax_roundtable`) with pgvector |
-| Runtime | Node.js 24, TypeScript, Express API server, Vite frontend |
+| Runtime | Node.js 26 (>=26 <27), TypeScript, Express API server, Vite frontend |
 | Package Manager | `pnpm` (enforced by `preinstall`) |
 | Secrets | Google Secret Manager (`DATABASE_URL=database-url:latest`) |
 | AI Assistant | Gemini (`gemini-4-hydrogen`) over hybrid PostgreSQL FTS + pgvector RAG |
@@ -27,7 +27,7 @@ Note: This repository runs a **single live environment** (no separate dev databa
 
 ## Local Development and Checks
 
-Requires Node.js 24 and `pnpm`.
+Requires Node.js 26 (>=26 <27) and `pnpm`.
 
 ```bash
 pnpm install
