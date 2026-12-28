@@ -19,19 +19,21 @@ export interface CheckedAnswer {
 function describeFailure(result: VerificationResult): string {
   return [
     result.uncitedSentenceCount > 0 && "some sentences had no citation label",
-    result.unknownCitations.length > 0 && "it used labels that are not in the evidence",
-    result.unverifiedFigures.length > 0 && "it gave amounts or percentages that are not in the cited records",
-    result.failedQuotes.length > 0 && "a quotation did not match its source word for word",
+    result.unknownCitations.length > 0 &&
+      "it used labels that are not in the evidence",
+    result.unverifiedFigures.length > 0 &&
+      "it gave amounts or percentages that are not in the cited records",
+    result.failedQuotes.length > 0 &&
+      "a quotation did not match its source word for word",
+    result.unsupportedSentenceCount > 0 &&
+      "some sentences were not copied exactly from a cited source",
     result.citationCount === 0 && "it cited no evidence",
   ]
     .filter(Boolean)
     .join("; ");
 }
 
-/**
- * Asks for an answer and checks it. A draft that fails gets one more try, because
- * most failures are a missing label and not a wrong fact. The second try passes the same checks.
- */
+/** Checks an answer and retries one failure; callers only show answers that pass. */
 export async function generateCheckedAnswer({
   question,
   evidence,
@@ -67,4 +69,37 @@ export async function generateCheckedAnswer({
     // The first draft already failed its checks, so it stays withheld.
     return { ...first, attempts: 2 };
   }
+}
+
+export async function generateCheckedStreamAnswer({
+  question,
+  evidence,
+  history = [],
+  generateStream,
+  retry,
+  onVerifiedAnswer,
+}: {
+  question: string;
+  evidence: EvidenceRecord[];
+  history?: AssistantHistoryTurn[];
+  generateStream: (
+    request: LlmRequest,
+    onDraftChunk: (chunk: string) => void,
+  ) => Promise<string>;
+  retry: (request: LlmRequest) => Promise<string>;
+  onVerifiedAnswer: (answer: string) => void;
+}): Promise<CheckedAnswer> {
+  const checked = await generateCheckedAnswer({
+    question,
+    evidence,
+    history,
+    generate: (request) => generateStream(request, () => undefined),
+    retry,
+  });
+
+  if (!checked.notCovered && checked.verification.passed) {
+    onVerifiedAnswer(checked.answer);
+  }
+
+  return checked;
 }

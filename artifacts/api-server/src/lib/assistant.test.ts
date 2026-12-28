@@ -7,7 +7,7 @@ import {
   normalizeProviderBaseUrl,
   resolveConfiguredLlmProvider,
 } from "./llm-provider";
-import { generateCheckedAnswer } from "./assistant-answer";
+import { generateCheckedAnswer, generateCheckedStreamAnswer } from "./assistant-answer";
 import { addSiteWords } from "./assistant-retrieval";
 import {
   buildGroundedPrompt,
@@ -32,6 +32,8 @@ const SAMPLE_EVIDENCE: EvidenceRecord[] = [
     primarySources: [{ label: "Rev. Proc. 2025-32", url: "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf" }],
   },
 ];
+const SUPPORTED_SENTENCE =
+  "“Qualifying relative gross income limit (Tax Year 2026, federal): $5,300.” [S1]";
 
 describe("LLM provider adapter", () => {
   it("supports anthropic, openai, gemini, and openai-compatible adapters with strict request formatting", async () => {
@@ -144,9 +146,9 @@ describe("Grounded assistant verification", () => {
     );
   });
 
-  it("passes cited sentences and rejects uncited facts, invented figures, unknown citations, and bad quotes", () => {
+  it("accepts exact cited source sentences and rejects paraphrases, uncited facts, invented figures, and bad quotes", () => {
     const ok = verifyGroundedAnswer(
-      "For Tax Year 2026, the qualifying relative gross income limit is $5,300 [S1].",
+      SUPPORTED_SENTENCE,
       SAMPLE_EVIDENCE,
       "What is the 2026 qualifying relative gross income limit?",
     );
@@ -156,15 +158,16 @@ describe("Grounded assistant verification", () => {
     assert.equal(ok.citationCount, 1);
 
     const uncitedSentence = verifyGroundedAnswer(
-      "For Tax Year 2026, the qualifying relative gross income limit is $5,300 [S1]. Every volunteer must submit Form 1040X.",
+      `${SUPPORTED_SENTENCE} Every volunteer must submit Form 1040X.`,
       SAMPLE_EVIDENCE,
       "What is the 2026 qualifying relative gross income limit?",
     );
     assert.equal(uncitedSentence.passed, false);
     assert.equal(uncitedSentence.uncitedSentenceCount, 1);
+    assert.equal(uncitedSentence.unsupportedSentenceCount, 1);
 
     const citedSentences = verifyGroundedAnswer(
-      "The qualifying relative gross income limit is $5,300 [S1]. The cited amount applies to Tax Year 2026 [S1].",
+      `${SUPPORTED_SENTENCE} “Authority: Rev. Proc. 2025-32.” [S1]`,
       SAMPLE_EVIDENCE,
       "What is the limit?",
     );
@@ -172,7 +175,7 @@ describe("Grounded assistant verification", () => {
     assert.equal(citedSentences.uncitedSentenceCount, 0);
 
     const citedAfterPunctuation = verifyGroundedAnswer(
-      "The qualifying relative gross income limit is $5,300. [S1] The source is Rev. Proc. 2025-32. [S1]",
+      "“Qualifying relative gross income limit (Tax Year 2026, federal): $5,300.” [S1]",
       SAMPLE_EVIDENCE,
       "What is the limit?",
     );
@@ -180,7 +183,7 @@ describe("Grounded assistant verification", () => {
     assert.equal(citedAfterPunctuation.uncitedSentenceCount, 0);
 
     const inventedFigure = verifyGroundedAnswer(
-      "For Tax Year 2026, the qualifying relative gross income limit is $5,400 [S1].",
+      "“Qualifying relative gross income limit (Tax Year 2026, federal): $5,400.” [S1]",
       SAMPLE_EVIDENCE,
       "What is the 2026 qualifying relative gross income limit?",
     );
@@ -188,7 +191,7 @@ describe("Grounded assistant verification", () => {
     assert.deepEqual(inventedFigure.unverifiedFigures, ["$5400"]);
 
     const unknownCite = verifyGroundedAnswer(
-      "The limit is $5,300 [S9].",
+      "“Qualifying relative gross income limit (Tax Year 2026, federal): $5,300.” [S9]",
       SAMPLE_EVIDENCE,
       "limit?",
     );
@@ -196,7 +199,7 @@ describe("Grounded assistant verification", () => {
     assert.deepEqual(unknownCite.unknownCitations, ["S9"]);
 
     const noCite = verifyGroundedAnswer(
-      "The limit is $5,300.",
+      "“Qualifying relative gross income limit (Tax Year 2026, federal): $5,300.”",
       SAMPLE_EVIDENCE,
       "limit?",
     );
@@ -212,26 +215,57 @@ describe("Grounded assistant verification", () => {
     assert.equal(badQuote.failedQuotes.length, 1);
 
     const legalAbbreviations = verifyGroundedAnswer(
-      "For Tax Year 2026, the qualifying relative gross income limit is $5,300 under Rev. Proc. 2025-32 sec. 4.23 and Pub. 4012 p. C-3 [S1].",
-      SAMPLE_EVIDENCE,
+      "“The limit is $5,300 under 26 U.S.C. 151(d) and 26 C.F.R. 1.152-1.” [S1]",
+      [
+        {
+          ...SAMPLE_EVIDENCE[0]!,
+          text: "The limit is $5,300 under 26 U.S.C. 151(d) and 26 C.F.R. 1.152-1.",
+        },
+      ],
       "What is the 2026 qualifying relative gross income limit?",
     );
     assert.equal(legalAbbreviations.passed, true);
     assert.equal(legalAbbreviations.uncitedSentenceCount, 0);
+
+    const unsupportedParaphrase = verifyGroundedAnswer(
+      "A qualifying relative must live with the taxpayer for over half the year [S1].",
+      SAMPLE_EVIDENCE,
+      "What is the income limit?",
+    );
+    assert.equal(unsupportedParaphrase.passed, false);
+    assert.equal(unsupportedParaphrase.unsupportedSentenceCount, 1);
+
+    const questionFigureIsNotEvidence = verifyGroundedAnswer(
+      "“Unrelated amount: $9,999.” [S1]",
+      SAMPLE_EVIDENCE,
+      "What does $9,999 mean?",
+    );
+    assert.deepEqual(questionFigureIsNotEvidence.unverifiedFigures, ["$9999"]);
+    assert.equal(questionFigureIsNotEvidence.passed, false);
   });
 
   it("does not split a sentence at a law citation, a month or an agency's initials", () => {
     for (const sentence of [
-      "The limit is $5,300 under 26 U.S.C. 151(d) and 26 C.F.R. 1.152-1 [S1].",
-      "The limit is $5,300 under Pub. L. 119-21 and T.D. 10064 [S1].",
-      "The limit is $5,300 from Jan. 1 to Dec. 31 [S1].",
+      "“The limit is $5,300 under 26 U.S.C. 151(d) and 26 C.F.R. 1.152-1.” [S1]",
+      "“The limit is $5,300 under Pub. L. 119-21 and T.D. 10064.” [S1]",
+      "“The limit is $5,300 from Jan. 1 to Dec. 31.” [S1]",
     ]) {
-      const result = verifyGroundedAnswer(sentence, SAMPLE_EVIDENCE, "limit?");
+      const text = sentence.slice(1, sentence.lastIndexOf("”"));
+      const result = verifyGroundedAnswer(
+        sentence,
+        [{ ...SAMPLE_EVIDENCE[0]!, text }],
+        "limit?",
+      );
       assert.deepEqual([result.passed, result.uncitedSentenceCount], [true, 0], sentence);
     }
-    const second = verifyGroundedAnswer("The limit is $5,300 [S1]. This is under 26 U.S.C. 151. Everyone qualifies.", SAMPLE_EVIDENCE, "limit?");
+    const second = verifyGroundedAnswer(
+      `${SUPPORTED_SENTENCE}\nThis is under 26 U.S.C. 151.\nEveryone qualifies.`,
+      SAMPLE_EVIDENCE,
+      "limit?",
+    );
     assert.equal(second.passed, false);
     assert.equal(second.uncitedSentenceCount, 2);
+    assert.equal(second.unsupportedSentenceCount, 2);
   });
 
   it("knows the plain answer that nothing covers the question, and nothing longer", () => {
@@ -242,7 +276,7 @@ describe("Grounded assistant verification", () => {
   });
 
   it("gives a draft that fails its checks one more try, and no more", async () => {
-    const good = "The limit is $5,300 [S1].";
+    const good = SUPPORTED_SENTENCE;
     const ask = async (replies: string[]) => {
       const systems: string[] = [];
       const result = await generateCheckedAnswer({
@@ -263,9 +297,13 @@ describe("Grounded assistant verification", () => {
 
     const twice = await ask(["The limit is $5,300.", good]);
     assert.deepEqual([twice.result.verification.passed, twice.result.answer, twice.systems.length], [true, good, 2]);
-    assert.match(twice.systems[1]!, /no citation label/);
+    assert.match(twice.systems[1]!, /copied exactly/);
 
-    const never = await ask(["The limit is $9,999 [S1].", "The limit is $9,999 [S1].", good]);
+    const never = await ask([
+      "“Qualifying relative gross income limit (Tax Year 2026, federal): $9,999.” [S1]",
+      "“Qualifying relative gross income limit (Tax Year 2026, federal): $9,999.” [S1]",
+      good,
+    ]);
     assert.deepEqual([never.result.verification.passed, never.systems.length], [false, 2]);
 
     const broken = await ask(["The limit is $5,300."]);
@@ -273,6 +311,40 @@ describe("Grounded assistant verification", () => {
 
     const uncovered = await ask([NOT_COVERED_SENTENCE, good]);
     assert.deepEqual([uncovered.result.notCovered, uncovered.systems.length], [true, 1]);
+  });
+
+  it("does not expose streamed drafts before they pass source verification", async () => {
+    const sent: string[] = [];
+    let draftCallbackCount = 0;
+    const checked = await generateCheckedStreamAnswer({
+      question: "What is the 2026 qualifying relative gross income limit?",
+      evidence: SAMPLE_EVIDENCE,
+      generateStream: async (_request, onDraftChunk) => {
+        draftCallbackCount += 1;
+        onDraftChunk("A relative must live with the taxpayer all year.");
+        assert.deepEqual(sent, [], "no draft reaches the client during generation");
+        return "A relative must live with the taxpayer all year [S1].";
+      },
+      retry: async () => SUPPORTED_SENTENCE,
+      onVerifiedAnswer: (answer) => sent.push(answer),
+    });
+    assert.equal(draftCallbackCount, 1);
+    assert.equal(checked.verification.passed, true);
+    assert.deepEqual(sent, [SUPPORTED_SENTENCE]);
+
+    const withheld: string[] = [];
+    const rejected = await generateCheckedStreamAnswer({
+      question: "What is the limit?",
+      evidence: SAMPLE_EVIDENCE,
+      generateStream: async (_request, onDraftChunk) => {
+        onDraftChunk("Unsupported draft text.");
+        return "Unsupported draft text [S1].";
+      },
+      retry: async () => "Unsupported retry text [S1].",
+      onVerifiedAnswer: (answer) => withheld.push(answer),
+    });
+    assert.equal(rejected.verification.passed, false);
+    assert.deepEqual(withheld, []);
   });
 
   it("adds the site's words for an everyday phrase in the question", () => {

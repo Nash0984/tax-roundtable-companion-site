@@ -15,7 +15,11 @@ import {
   getAssistantCorpusSummary,
   retrieveGroundedEvidence,
 } from "../lib/assistant-retrieval";
-import { generateCheckedAnswer, type CheckedAnswer } from "../lib/assistant-answer";
+import {
+  generateCheckedAnswer,
+  generateCheckedStreamAnswer,
+  type CheckedAnswer,
+} from "../lib/assistant-answer";
 import { assistantRateLimit } from "../middlewares/rate-limit";
 
 const router: IRouter = Router();
@@ -189,9 +193,10 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
         unverifiedFigures: verification.unverifiedFigures.length,
         failedQuotes: verification.failedQuotes.length,
         uncitedSentenceCount: verification.uncitedSentenceCount,
+        unsupportedSentenceCount: verification.unsupportedSentenceCount,
         citationCount: verification.citationCount,
       },
-      "Model response failed deterministic citation/figure verification",
+      "Model response failed deterministic source-text verification",
     );
     const payload = AskAssistantResponse.parse({
       status: "verification_failed",
@@ -359,15 +364,18 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
 
   let checked: CheckedAnswer;
   try {
-    checked = await generateCheckedAnswer({
+    checked = await generateCheckedStreamAnswer({
       question,
       evidence,
       history,
-      generate: (request) =>
-        provider.generateStream(request, (chunk) => sendEvent("delta", { text: chunk }), abortController.signal),
+      generateStream: (request, onDraftChunk) =>
+        provider.generateStream(request, onDraftChunk, abortController.signal),
       retry: (request) => {
         if (closed) throw new Error("The reader left.");
         return provider.generate(request);
+      },
+      onVerifiedAnswer: (answer) => {
+        if (!closed) sendEvent("delta", { text: answer });
       },
     });
   } catch (err) {
@@ -416,9 +424,10 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
         unverifiedFigures: verification.unverifiedFigures.length,
         failedQuotes: verification.failedQuotes.length,
         uncitedSentenceCount: verification.uncitedSentenceCount,
+        unsupportedSentenceCount: verification.unsupportedSentenceCount,
         citationCount: verification.citationCount,
       },
-      "Streamed model response failed deterministic citation/figure verification",
+      "Streamed model response failed deterministic source-text verification",
     );
     sendEvent(
       "done",
