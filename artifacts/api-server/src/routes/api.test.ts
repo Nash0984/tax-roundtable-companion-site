@@ -646,7 +646,9 @@ describe("API server endpoints", () => {
       assert.equal(shell.guides[0]?.slug, "qualifying-relative");
       assert.equal(shell.guides[0]?.title, "Qualifying Relative (2026)");
       assert.equal(shell.guides[0]?.summary, "Limit is $5,300 (prior 2025: $5,200).");
-      for (const omittedGuideField of ["sections", "sources", "shortAnswer", "options", "scope", "sourceLine", "atYourSite", "reviewTrigger"]) {
+      assert.equal(typeof shell.guides[0]?.shortAnswer, "string");
+      assert.equal(String(shell.guides[0]?.shortAnswer).trim().length > 0, true);
+      for (const omittedGuideField of ["sections", "sources", "options", "scope", "sourceLine", "atYourSite", "reviewTrigger"]) {
         assert.equal(
           omittedGuideField in (shell.guides[0] ?? {}),
           false,
