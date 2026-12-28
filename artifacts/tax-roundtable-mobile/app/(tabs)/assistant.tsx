@@ -15,6 +15,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { streamAssistantAnswer, type AssistantCitation } from "@/lib/roundtable-api";
+import { buildVerifiedAssistantHistory } from "@/lib/assistant-stream";
 import { useRoundtable } from "@/lib/roundtable-context";
 import {
   containsPersonalDetails,
@@ -58,18 +59,7 @@ export default function AssistantScreen() {
     const text = raw.trim();
     if (!text || isStreaming) return;
 
-    const history: Array<{ question: string; answer: string }> = [];
-    for (let index = 0; index < messages.length - 1; index += 1) {
-      const question = messages[index];
-      const answer = messages[index + 1];
-      if (question.role === "user" && answer.role === "assistant" && answer.verified) {
-        history.push({
-          question: question.content.slice(0, 400),
-          answer: answer.content.slice(0, 1200),
-        });
-      }
-    }
-    const safeHistory = history.slice(-3);
+    const safeHistory = buildVerifiedAssistantHistory(messages);
     if (
       containsPersonalDetails(text) ||
       safeHistory.some(

@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { fetch as expoFetch } from "expo/fetch";
+import { getAssistantDelta } from "./assistant-stream";
 
 export interface TaxParameterItem {
   id: string;
@@ -249,9 +250,10 @@ export async function streamAssistantAnswer(options: {
 
       try {
         const parsed = JSON.parse(dataStr) as Record<string, unknown>;
-        if (currentEvent === "delta" && typeof parsed.text === "string") {
-          accumulated += parsed.text;
-          options.onDelta(parsed.text);
+        const delta = getAssistantDelta(currentEvent, parsed);
+        if (delta !== null) {
+          accumulated += delta;
+          options.onDelta(delta);
         } else if (currentEvent === "evidence" && Array.isArray(parsed.evidence)) {
           evidence = parsed.evidence as AssistantCitation[];
           options.onEvidence?.(evidence);
