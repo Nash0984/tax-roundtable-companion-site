@@ -166,24 +166,47 @@ export async function submitMobileErrataReport(payload: {
   };
 }
 
-export async function fetchMobileBootstrap(): Promise<MobileBootstrapData> {
-  const baseUrl = getApiBaseUrl();
-  const res = await expoFetch(`${baseUrl}/api/site/bootstrap`, {
+async function fetchBootstrapJson<T>(url: string): Promise<Partial<T>> {
+  const res = await expoFetch(url, {
     method: "GET",
     headers: { Accept: "application/json" },
   });
   if (!res.ok) {
     throw new Error(`Could not load live reference data (HTTP ${res.status}).`);
   }
-  const json = (await res.json()) as Partial<MobileBootstrapData>;
+  return (await res.json()) as Partial<T>;
+}
+
+export async function fetchMobileBootstrap(): Promise<MobileBootstrapData> {
+  const baseUrl = getApiBaseUrl();
+  const [shell, figures, lettersAndRejects, hotTopics] = await Promise.all([
+    fetchBootstrapJson<Pick<MobileBootstrapData, "contentAsOf" | "activeTaxYear" | "guides" | "settings">>(
+      `${baseUrl}/api/site/shell`
+    ),
+    fetchBootstrapJson<Pick<MobileBootstrapData, "parameters">>(
+      `${baseUrl}/api/site/figures`
+    ),
+    fetchBootstrapJson<Pick<MobileBootstrapData, "rejectCodes">>(
+      `${baseUrl}/api/site/letters-and-rejects`
+    ),
+    fetchBootstrapJson<Pick<MobileBootstrapData, "hotTopics"> | HotTopicItem[]>(
+      `${baseUrl}/api/hot-topics`
+    ),
+  ]);
+  const hotTopicsRes = hotTopics as Partial<Pick<MobileBootstrapData, "hotTopics">> | HotTopicItem[];
+  const hotTopicsList: HotTopicItem[] = Array.isArray(hotTopicsRes)
+    ? hotTopicsRes
+    : Array.isArray(hotTopicsRes.hotTopics)
+      ? hotTopicsRes.hotTopics
+      : [];
   return {
-    contentAsOf: json.contentAsOf ?? "",
-    activeTaxYear: json.activeTaxYear ?? 2026,
-    parameters: Array.isArray(json.parameters) ? json.parameters : [],
-    rejectCodes: Array.isArray(json.rejectCodes) ? json.rejectCodes : [],
-    hotTopics: Array.isArray(json.hotTopics) ? json.hotTopics : [],
-    guides: Array.isArray(json.guides) ? json.guides : [],
-    settings: json.settings ?? {},
+    contentAsOf: shell.contentAsOf ?? "",
+    activeTaxYear: shell.activeTaxYear ?? 2026,
+    parameters: Array.isArray(figures.parameters) ? figures.parameters : [],
+    rejectCodes: Array.isArray(lettersAndRejects.rejectCodes) ? lettersAndRejects.rejectCodes : [],
+    hotTopics: hotTopicsList,
+    guides: Array.isArray(shell.guides) ? shell.guides : [],
+    settings: shell.settings ?? {},
   };
 }
 
