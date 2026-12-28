@@ -3,7 +3,7 @@
 FROM --platform=linux/amd64 node:26-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@10.26.1 --activate
+RUN npm install -g pnpm@10.26.1
 WORKDIR /app
 
 FROM base AS build
