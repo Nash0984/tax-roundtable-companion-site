@@ -1,7 +1,10 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { getNeonPool, isNeonConfigured } from "@workspace/db/neon";
 import { loadFigureFiller } from "../lib/figure-placeholders";
-import { containsPersonalDetails } from "../lib/privacy";
+import {
+  containsPersonalDetails,
+  PERSONAL_DETAILS_BLOCKED_MESSAGE,
+} from "../lib/privacy";
 
 export interface SearchRouterDeps {
   getPool?: typeof getNeonPool;
@@ -37,8 +40,7 @@ export function createSearchRouter(deps: SearchRouterDeps = {}): IRouter {
 
     if (containsPersonalDetails(rawQuery)) {
       res.status(400).json({
-        error:
-          "Remove SSNs, ITINs, EINs, email addresses, or phone numbers before searching.",
+        error: PERSONAL_DETAILS_BLOCKED_MESSAGE,
         code: "PERSONAL_DETAILS_BLOCKED",
       });
       return;

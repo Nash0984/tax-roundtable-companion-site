@@ -1,3 +1,5 @@
+import { PERSONAL_DETAILS_BLOCKED_MESSAGE } from "@workspace/api-zod/privacy";
+
 export type ApiErrorCode =
   | "INVALID_QUERY_PARAMETERS"
   | "INVALID_GUIDE_SLUG"
@@ -122,8 +124,7 @@ export function formatApiError(
       case "PII_BLOCKED":
         return {
           title: "Submission blocked for taxpayer privacy",
-          message:
-            "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details. This filter does not reliably identify names, addresses, or every sensitive detail.",
+          message: PERSONAL_DETAILS_BLOCKED_MESSAGE,
           retryable: false,
           code,
         };
@@ -131,8 +132,7 @@ export function formatApiError(
       case "PRIVACY_BLOCKED":
         return {
           title: "Question blocked for taxpayer privacy",
-          message:
-            "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details. This filter does not reliably identify names, addresses, or every sensitive detail.",
+          message: PERSONAL_DETAILS_BLOCKED_MESSAGE,
           retryable: false,
           code,
         };

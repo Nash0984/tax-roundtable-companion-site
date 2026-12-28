@@ -1,5 +1,6 @@
 import { AssistantChat } from "@/components/assistant-chat";
 import { Breadcrumbs, SiteDataGate, SiteShell } from "@/components/content-ui";
+import { PERSONAL_DETAILS_GUIDANCE } from "@/privacy/find-taxpayer-id-numbers";
 
 export function AssistantPage() {
   return (
@@ -14,7 +15,7 @@ export function AssistantPage() {
                 Ask a tax-prep question and check the IRS sources and volunteer guides it cites.
                 Not an official IRS service.
               </p>
-              <p className="hint">Never enter taxpayer names, SSNs, emails, or phone numbers.</p>
+              <p className="hint">{PERSONAL_DETAILS_GUIDANCE}</p>
             </div>
           </section>
           <div className="wrap page assistant-page-body">

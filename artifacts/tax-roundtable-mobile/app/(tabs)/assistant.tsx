@@ -16,12 +16,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { streamAssistantAnswer, type AssistantCitation } from "@/lib/roundtable-api";
 import { useRoundtable } from "@/lib/roundtable-context";
+import {
+  containsPersonalDetails,
+  PERSONAL_DETAILS_BLOCKED_MESSAGE,
+  PERSONAL_DETAILS_GUIDANCE,
+} from "@workspace/api-zod/privacy";
 
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   evidence?: AssistantCitation[];
+  verified?: boolean;
 }
 
 let msgCounter = 0;
@@ -44,15 +50,41 @@ export default function AssistantScreen() {
   const [input, setInput] = useState("");
   const [taxYear, setTaxYear] = useState<number | undefined>(data?.activeTaxYear ?? 2026);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [privacyError, setPrivacyError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const sendQuestion = async (raw: string) => {
     const text = raw.trim();
     if (!text || isStreaming) return;
+
+    const history: Array<{ question: string; answer: string }> = [];
+    for (let index = 0; index < messages.length - 1; index += 1) {
+      const question = messages[index];
+      const answer = messages[index + 1];
+      if (question.role === "user" && answer.role === "assistant" && answer.verified) {
+        history.push({
+          question: question.content.slice(0, 400),
+          answer: answer.content.slice(0, 1200),
+        });
+      }
+    }
+    const safeHistory = history.slice(-3);
+    if (
+      containsPersonalDetails(text) ||
+      safeHistory.some(
+        (turn) =>
+          containsPersonalDetails(turn.question) || containsPersonalDetails(turn.answer),
+      )
+    ) {
+      setInput(text);
+      setPrivacyError(PERSONAL_DETAILS_BLOCKED_MESSAGE);
+      return;
+    }
+
+    setPrivacyError(null);
     if (Platform.OS !== "web") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    const history = messages.map((m) => ({ role: m.role, content: m.content }));
     const userMsg: ChatMessage = { id: nextId(), role: "user", content: text };
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
@@ -67,9 +99,9 @@ export default function AssistantScreen() {
       const result = await streamAssistantAnswer({
         question: text,
         taxYear,
-        history,
+        history: safeHistory,
         signal: controller.signal,
-        onToken: (delta) => {
+        onDelta: (delta) => {
           accumulated += delta;
           if (!assistantId) {
             assistantId = nextId();
@@ -91,16 +123,17 @@ export default function AssistantScreen() {
       });
 
       const finalText = result.answer || result.message || "No verified answer available.";
+      const verified = result.status === "verified_answer" && Boolean(result.answer);
       if (!assistantId) {
         setMessages((prev) => [
           ...prev,
-          { id: nextId(), role: "assistant", content: finalText, evidence: result.evidence },
+          { id: nextId(), role: "assistant", content: finalText, evidence: result.evidence, verified },
         ]);
       } else {
         const id = assistantId;
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === id ? { ...m, content: finalText, evidence: result.evidence } : m,
+            m.id === id ? { ...m, content: finalText, evidence: result.evidence, verified } : m,
           ),
         );
       }
@@ -159,7 +192,16 @@ export default function AssistantScreen() {
             </Pressable>
           ))}
           {messages.length > 0 && !isStreaming && (
-            <Pressable onPress={() => setMessages([])} hitSlop={8} style={styles.clearBtn}>
+            <Pressable
+              onPress={() => {
+                setMessages([]);
+                setPrivacyError(null);
+              }}
+              hitSlop={8}
+              style={styles.clearBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Clear conversation"
+            >
               <Feather name="rotate-ccw" size={16} color={colors.mutedForeground} />
             </Pressable>
           )}
@@ -175,7 +217,7 @@ export default function AssistantScreen() {
             Cited IRS tax-law answers
           </Text>
           <Text style={[styles.emptySub, { color: colors.mutedForeground }]}>
-            Never enter taxpayer names, SSNs, or personal details.
+            {PERSONAL_DETAILS_GUIDANCE}
           </Text>
           <View style={styles.starterList}>
             {STARTERS.map((s) => (
@@ -244,6 +286,15 @@ export default function AssistantScreen() {
         />
       )}
 
+      {privacyError && (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="assertive"
+          style={[styles.privacyError, { color: colors.destructive, borderColor: colors.border }]}
+        >
+          {privacyError}
+        </Text>
+      )}
       <View
         style={[
           styles.composerWrap,
@@ -264,7 +315,11 @@ export default function AssistantScreen() {
           placeholder="Ask a tax-law or scope question…"
           placeholderTextColor={colors.mutedForeground}
           value={input}
-          onChangeText={setInput}
+          onChangeText={(value) => {
+            setInput(value);
+            setPrivacyError(null);
+          }}
+          accessibilityLabel="Ask a tax question"
           blurOnSubmit={false}
           multiline
           maxLength={1500}
@@ -273,6 +328,8 @@ export default function AssistantScreen() {
           <Pressable
             onPress={() => abortRef.current?.abort()}
             style={[styles.sendBtn, { backgroundColor: colors.destructive }]}
+            accessibilityRole="button"
+            accessibilityLabel="Stop response"
           >
             <Feather name="square" size={16} color={colors.destructiveForeground} />
           </Pressable>
@@ -284,6 +341,9 @@ export default function AssistantScreen() {
               void sendQuestion(input);
               inputRef.current?.focus();
             }}
+            accessibilityRole="button"
+            accessibilityLabel="Send question"
+            accessibilityState={{ disabled: !input.trim() }}
             style={[
               styles.sendBtn,
               { backgroundColor: colors.primary, opacity: input.trim() ? 1 : 0.45 },
@@ -360,6 +420,14 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
+  },
+  privacyError: {
+    marginHorizontal: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
   },
   sendBtn: {
     width: 42,

@@ -1,0 +1,75 @@
+const TAXPAYER_ID_DASHED = /\b\d{3}-\d{2}-\d{4}\b/;
+const TAXPAYER_ID_SPACED = /\b\d{3}\s\d{2}\s\d{4}\b/;
+const TAXPAYER_ID_DOTTED = /\b\d{3}\.\d{2}\.\d{4}\b/;
+const NINE_DIGIT_SEQUENCE = /\b\d{9}\b/;
+const EIN_PATTERN = /\b\d{2}-\d{7}\b/;
+const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
+const PHONE_PATTERN = /\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/;
+
+const STREET_TYPES =
+  "(?:street|st\\.?|avenue|ave\\.?|road|rd\\.?|boulevard|blvd\\.?|drive|dr\\.?|lane|ln\\.?|court|ct\\.?|circle|cir\\.?|highway|hwy\\.?|parkway|pkwy\\.?|terrace|ter\\.?|place|pl\\.?|trail|trl\\.?|square|sq\\.?|turnpike|pike|broadway|way)";
+const STREET_ADDRESS_PATTERN = new RegExp(
+  String.raw`\b\d{1,6}\s+(?:(?:north|south|east|west|n|s|e|w|ne|nw|se|sw)\.?\s+)?(?:[\p{L}\p{N}.'#-]+\s+){0,5}${STREET_TYPES}(?=\b|[,;\s]|$)`,
+  "iu",
+);
+const PO_BOX_PATTERN = /\b(?:p\.?\s*o\.?|post office)\s+box\s+\d+\b/i;
+const RURAL_ROUTE_PATTERN = /\b(?:rural route|rr)\s+\d+(?:\s+(?:box|#)\s*\d+)?\b/i;
+const NAME_TOKEN = String.raw`[\p{L}][\p{L}\p{M}'’.-]*`;
+const NAME_CONTEXT_PATTERN = new RegExp(
+  String.raw`\b(?<cue>my\s+name\s+is|name\s*(?:is|:|=)|(?:my\s+)?(?:client|taxpayer|filer|spouse|dependent|preparer|claimant)(?:\s+(?:is|named))?)\s*[:,=]?\s+(?<candidate>[^,.;!?\n]{1,120})`,
+  "giu",
+);
+const NAME_WORD_PATTERN = /\p{L}[\p{L}\p{M}'’.-]*/gu;
+
+export const PERSONAL_DETAILS_BLOCKED_MESSAGE =
+  "This text may include a taxpayer or client name, street address, taxpayer ID, email address, or phone number. Remove personal details and try again. Automatic checks may miss some details.";
+
+export const PERSONAL_DETAILS_GUIDANCE =
+  "Do not enter taxpayer or client names, street addresses, taxpayer IDs, email addresses, or phone numbers. Automatic checks may miss some details.";
+
+export function looksLikeTaxpayerIdNumber(text: string): boolean {
+  return (
+    TAXPAYER_ID_DASHED.test(text) ||
+    TAXPAYER_ID_SPACED.test(text) ||
+    TAXPAYER_ID_DOTTED.test(text) ||
+    NINE_DIGIT_SEQUENCE.test(text) ||
+    EIN_PATTERN.test(text)
+  );
+}
+
+function hasContextualPersonName(text: string): boolean {
+  for (const match of text.matchAll(NAME_CONTEXT_PATTERN)) {
+    const cue = match.groups?.cue ?? "";
+    const candidate = match.groups?.candidate?.trim() ?? "";
+    const nameWords = candidate.match(NAME_WORD_PATTERN) ?? [];
+    const isExplicitNameCue = /^(?:my\s+name\s+is|name\s*(?:is|:|=))$/i.test(cue);
+    const firstWord = nameWords[0];
+    const secondWord = nameWords[1];
+
+    if (
+      firstWord &&
+      /^\p{Lu}/u.test(firstWord) &&
+      (isExplicitNameCue ||
+        (secondWord &&
+          /^\p{Lu}/u.test(secondWord) &&
+          !/^\p{Lu}/u.test(nameWords[2] ?? "")))
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+// shortcut: catches names with personal-context cues, not every uncued name; use local NER if broader coverage is required.
+export function containsPersonalDetails(text: string): boolean {
+  return (
+    looksLikeTaxpayerIdNumber(text) ||
+    EMAIL_PATTERN.test(text) ||
+    PHONE_PATTERN.test(text) ||
+    STREET_ADDRESS_PATTERN.test(text) ||
+    PO_BOX_PATTERN.test(text) ||
+    RURAL_ROUTE_PATTERN.test(text) ||
+    hasContextualPersonName(text)
+  );
+}

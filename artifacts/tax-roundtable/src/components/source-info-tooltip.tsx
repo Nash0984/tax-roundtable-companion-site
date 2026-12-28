@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
 import { formatDate, useSiteData } from "@/lib/site-data";
+import { PERSONAL_DETAILS_GUIDANCE } from "@/privacy/find-taxpayer-id-numbers";
 
 export function SourceInfoTooltip({
   variant = "compact",
@@ -37,7 +38,7 @@ export function SourceInfoTooltip({
           <p>
             <strong>Privacy:</strong> Questions are not saved here. To look up IRS passages and
             stream a cited answer, your question is sent to our AI research service. Never enter
-            taxpayer names, SSNs, or personal details.
+            {PERSONAL_DETAILS_GUIDANCE}
           </p>
         )}
       </div>

@@ -1035,8 +1035,8 @@ function ErrataPageContent({ data }: { data: SiteShellData }) {
             <p>
               The publication, page, description, and optional IRS source link are saved for
               moderator review. A report appears publicly only after source verification. Do not
-              include taxpayer or client details. The automatic filter checks common taxpayer-ID,
-              email, and phone patterns; it does not reliably identify names or addresses.
+              include taxpayer or client details. Automatic checks look for common names, street
+              addresses, taxpayer IDs, email addresses, and phone numbers, but may miss some details.
             </p>
           </CollapsibleNotice>
           {notice && (
@@ -1096,7 +1096,7 @@ function ErrataPageContent({ data }: { data: SiteShellData }) {
               />
               <p className="hint">
                 Describe the publication error only. Never include taxpayer or client details;
-                automatic checks do not reliably identify names or addresses.
+                automatic checks may miss some names, addresses, or other personal details.
               </p>
             </div>
             <div className="field">

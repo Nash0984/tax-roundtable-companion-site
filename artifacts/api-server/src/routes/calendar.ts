@@ -8,7 +8,10 @@ import {
   resolvePartnerAccess,
   type PartnerAuthDeps,
 } from "../lib/partner-auth";
-import { containsPersonalDetails } from "../lib/privacy";
+import {
+  containsPersonalDetails,
+  PERSONAL_DETAILS_BLOCKED_MESSAGE,
+} from "../lib/privacy";
 import { publicWriteRateLimit } from "../middlewares/rate-limit";
 
 function toIsoDate(value: unknown): string {
@@ -699,8 +702,7 @@ export function createCalendarRouter(
       const combinedText = `${data.title} ${data.organizationName} ${data.description} ${data.location} ${data.eventUrl}`;
       if (containsPersonalDetails(combinedText)) {
         res.status(400).json({
-          error:
-            "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details; this filter does not reliably identify names, addresses, or every sensitive detail.",
+          error: PERSONAL_DETAILS_BLOCKED_MESSAGE,
           code: "PII_BLOCKED",
         });
         return;
@@ -846,8 +848,7 @@ export function createCalendarRouter(
       const { decision, reason } = parsed.data;
       if (reason && containsPersonalDetails(reason)) {
         res.status(400).json({
-          error:
-            "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details; this filter does not reliably identify names, addresses, or every sensitive detail.",
+          error: PERSONAL_DETAILS_BLOCKED_MESSAGE,
           code: "PII_BLOCKED",
         });
         return;

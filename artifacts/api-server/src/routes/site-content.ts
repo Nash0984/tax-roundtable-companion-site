@@ -8,7 +8,10 @@ import {
   resolvePartnerAccess,
   type PartnerAuthDeps,
 } from "../lib/partner-auth";
-import { containsPersonalDetails } from "../lib/privacy";
+import {
+  containsPersonalDetails,
+  PERSONAL_DETAILS_BLOCKED_MESSAGE,
+} from "../lib/privacy";
 import { invalidateSiteTitleCache } from "../lib/site-title-cache";
 import { resolveGuideTemplateTokens } from "../lib/text-utils";
 import { syncGroupsIoTopicSignals } from "../lib/groupsio-topic-miner";
@@ -1469,8 +1472,7 @@ router.post("/errata/reports", publicWriteRateLimit, async (req, res) => {
   const { publication, page, whatIsWrong, primarySourceUrl } = parsed.data;
   if (containsPersonalDetails(`${publication} ${page} ${whatIsWrong} ${primarySourceUrl}`)) {
     res.status(400).json({
-      error:
-        "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details; this filter does not reliably identify names, addresses, or every sensitive detail.",
+      error: PERSONAL_DETAILS_BLOCKED_MESSAGE,
       code: "PII_BLOCKED",
     });
     return;
@@ -1654,7 +1656,7 @@ router.post("/admin/reject-codes", async (req, res) => {
       )
     ) {
       res.status(400).json({
-        error: "Remove any taxpayer ID, email, or phone number before saving.",
+        error: PERSONAL_DETAILS_BLOCKED_MESSAGE,
         code: "PII_BLOCKED",
       });
       return;
@@ -1723,7 +1725,7 @@ router.patch("/admin/reject-codes/:code", async (req, res) => {
       )
     ) {
       res.status(400).json({
-        error: "Remove any taxpayer ID, email, or phone number before saving.",
+        error: PERSONAL_DETAILS_BLOCKED_MESSAGE,
         code: "PII_BLOCKED",
       });
       return;

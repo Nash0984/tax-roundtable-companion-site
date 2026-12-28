@@ -27,7 +27,26 @@ describe("containsPersonalDetails", () => {
     );
   });
 
-  it("does not identify names or street addresses", () => {
-    assert.equal(containsPersonalDetails("Jane Doe, 123 Main Street, Springfield"), false);
+  it("blocks names identified by personal context and common street-address formats", () => {
+    for (const text of [
+      "My client Jane Doe needs help with a filing status question.",
+      "Taxpayer named María O’Neill needs to check a credit.",
+      "My name is Maya.",
+      "Please mail the form to 123 Main Street.",
+      "Use P.O. Box 71 for the mailing address.",
+      "The address is Rural Route 7 Box 12.",
+    ]) {
+      assert.equal(containsPersonalDetails(text), true, text);
+    }
+  });
+
+  it("does not block common tax phrases as names or addresses", () => {
+    for (const text of [
+      "What is the 2026 standard deduction for Married Filing Jointly?",
+      "The Earned Income Tax Credit is refundable.",
+      "Taxpayer is married filing jointly.",
+    ]) {
+      assert.equal(containsPersonalDetails(text), false, text);
+    }
   });
 });

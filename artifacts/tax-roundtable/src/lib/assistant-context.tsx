@@ -7,7 +7,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { containsPersonalDetails } from "@/privacy/find-taxpayer-id-numbers";
+import {
+  containsPersonalDetails,
+  PERSONAL_DETAILS_BLOCKED_MESSAGE,
+} from "@/privacy/find-taxpayer-id-numbers";
 import {
   formatApiError,
   streamGroundedAssistant,
@@ -90,17 +93,6 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       const text = rawQuestion.trim();
       if (!text || isStreaming) return false;
 
-      if (containsPersonalDetails(text)) {
-        setWarning(
-          "A taxpayer-ID, email, or phone pattern was flagged. Remove all personal details before asking.",
-        );
-        return false;
-      }
-
-      setWarning("");
-      setDraftQuestion("");
-      setIsStreaming(true);
-
       const priorHistory = turnsRef.current
         .filter((t) => t.stage === "done" && t.response?.status === "verified_answer" && t.response.answer)
         .slice(-2)
@@ -108,6 +100,21 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           question: t.question.slice(0, 400),
           answer: (t.response?.answer ?? "").slice(0, 1200),
         }));
+
+      if (
+        containsPersonalDetails(text) ||
+        priorHistory.some(
+          (turn) =>
+            containsPersonalDetails(turn.question) || containsPersonalDetails(turn.answer),
+        )
+      ) {
+        setWarning(PERSONAL_DETAILS_BLOCKED_MESSAGE);
+        return false;
+      }
+
+      setWarning("");
+      setDraftQuestion("");
+      setIsStreaming(true);
 
       const turnId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setTurns((prev) => [

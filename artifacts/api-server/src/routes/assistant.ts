@@ -6,7 +6,10 @@ import {
   AskAssistantResponse,
   GetAssistantStatusResponse,
 } from "@workspace/api-zod";
-import { containsPersonalDetails } from "../lib/privacy";
+import {
+  containsPersonalDetails,
+  PERSONAL_DETAILS_BLOCKED_MESSAGE,
+} from "../lib/privacy";
 import {
   resolveConfiguredLlmProvider,
   SUPPORTED_LLM_PROVIDERS,
@@ -98,8 +101,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
   if (containsPersonalDetails(question)) {
     req.log.warn({ code: "PRIVACY_BLOCKED" }, "Assistant rejected question containing personal details");
     res.status(422).json({
-      error:
-        "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details. This filter does not reliably identify names, addresses, or every sensitive detail.",
+      error: PERSONAL_DETAILS_BLOCKED_MESSAGE,
       code: "PRIVACY_BLOCKED",
     });
     return;
@@ -272,8 +274,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
   ) {
     req.log.warn({ code: "PRIVACY_BLOCKED" }, "Assistant stream rejected question containing personal details");
     res.status(422).json({
-      error:
-        "A common taxpayer-ID, email, or phone pattern was flagged. Remove all taxpayer and client details. This filter does not reliably identify names, addresses, or every sensitive detail.",
+      error: PERSONAL_DETAILS_BLOCKED_MESSAGE,
       code: "PRIVACY_BLOCKED",
     });
     return;

@@ -1227,7 +1227,7 @@ describe("API server endpoints", () => {
         assert.equal(res.status, 400, `Expected 400 PII_BLOCKED for payload ${JSON.stringify(payload)}`);
         const body = (await res.json()) as { code: string; error: string };
         assert.equal(body.code, "PII_BLOCKED");
-        assert.match(body.error, /does not reliably identify names, addresses/);
+        assert.match(body.error, /Automatic checks may miss some details/);
       }
 
       assert.equal(recorded.length, 0);

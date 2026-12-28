@@ -189,8 +189,8 @@ export async function fetchMobileBootstrap(): Promise<MobileBootstrapData> {
 export async function streamAssistantAnswer(options: {
   question: string;
   taxYear?: number;
-  history: Array<{ role: "user" | "assistant"; content: string }>;
-  onToken: (delta: string) => void;
+  history: Array<{ question: string; answer: string }>;
+  onDelta: (text: string) => void;
   onEvidence?: (items: AssistantCitation[]) => void;
   signal?: AbortSignal;
 }): Promise<AssistantStreamResult> {
@@ -204,7 +204,7 @@ export async function streamAssistantAnswer(options: {
     body: JSON.stringify({
       question: options.question,
       ...(options.taxYear ? { taxYear: options.taxYear } : {}),
-      ...(options.history.length > 0 ? { history: options.history.slice(-6) } : {}),
+      ...(options.history.length > 0 ? { history: options.history.slice(-3) } : {}),
     }),
     signal: options.signal,
   });
@@ -249,9 +249,9 @@ export async function streamAssistantAnswer(options: {
 
       try {
         const parsed = JSON.parse(dataStr) as Record<string, unknown>;
-        if (currentEvent === "token" && typeof parsed.delta === "string") {
-          accumulated += parsed.delta;
-          options.onToken(parsed.delta);
+        if (currentEvent === "delta" && typeof parsed.text === "string") {
+          accumulated += parsed.text;
+          options.onDelta(parsed.text);
         } else if (currentEvent === "evidence" && Array.isArray(parsed.evidence)) {
           evidence = parsed.evidence as AssistantCitation[];
           options.onEvidence?.(evidence);

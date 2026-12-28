@@ -14,7 +14,7 @@ describe("formatApiError", () => {
     assert.equal(formatted.code, "PII_BLOCKED");
     assert.equal(formatted.retryable, false);
     assert.match(formatted.title, /privacy/i);
-    assert.match(formatted.message, /does not reliably identify names, addresses/);
+    assert.match(formatted.message, /Automatic checks may miss some details/);
   });
 
   it("maps INVALID_ERRATA_REPORT with fieldErrors details into readable field names", () => {
@@ -95,7 +95,7 @@ describe("formatApiError", () => {
       "assistant",
     );
     assert.equal(privacy.retryable, false);
-    assert.match(privacy.message, /does not reliably identify names, addresses/i);
+    assert.match(privacy.message, /Automatic checks may miss some details/i);
 
     const network = formatApiError(new TypeError("Failed to fetch"), "bootstrap");
     assert.equal(network.retryable, true);
