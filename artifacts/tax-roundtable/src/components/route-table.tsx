@@ -1,5 +1,5 @@
-import { lazy, Suspense } from "react";
-import { Redirect, Route, Switch } from "wouter";
+import { lazy, Suspense , useEffect} from "react";
+import { Redirect, Route, Switch, useLocation } from "wouter";
 import { SiteShell } from "@/components/content-ui";
 import {
   ErrataPage,
@@ -76,10 +76,19 @@ function RouteLoadingFallback() {
     </SiteShell>
   );
 }
+function ScrollToTop() {
+  const [location] = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location]);
+  return null;
+}
+
 
 export function RouteTable() {
   return (
     <Suspense fallback={<RouteLoadingFallback />}>
+      <ScrollToTop />
       <Switch>
         <Route path="/" component={HomePage} />
         <Route path="/guides/" component={GuideIndexPage} />
