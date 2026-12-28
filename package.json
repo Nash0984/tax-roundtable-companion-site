@@ -12,6 +12,9 @@
     "audit:deps": "pnpm audit --audit-level=high"
   },
   "private": true,
+  "engines": {
+    "node": ">=26 <27"
+  },
   "devDependencies": {
     "prettier": "^3.10.2",
     "typescript": "~5.9.3"
