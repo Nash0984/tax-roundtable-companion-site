@@ -257,6 +257,7 @@ function toGuideSummary(guide: ReturnType<typeof mapGuideRow>) {
     taxYear: guide.taxYear,
     status: guide.status,
     summary: guide.summary,
+    shortAnswer: guide.shortAnswer,
     references: guide.references,
     starterSets: guide.starterSets,
     keywords: guide.keywords,
