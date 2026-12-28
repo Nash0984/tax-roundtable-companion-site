@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM --platform=linux/amd64 node:24-slim AS base
+FROM --platform=linux/amd64 node:26-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable && corepack prepare pnpm@10.26.1 --activate
@@ -17,7 +17,7 @@ RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @workspace/api-server run build
 RUN BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build
 
-FROM --platform=linux/amd64 node:24-slim AS runtime
+FROM --platform=linux/amd64 node:26-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080
