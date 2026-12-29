@@ -48,5 +48,4 @@ See [Database Schema](../api-and-data/database-schema.md) in the Data & API Refe
 
 ## Repository Guardrails
 
-- Do not modify files inside `.migration-backup/`; it is kept as a read-only reference archive of the original Next.js implementation.
 - Never commit secrets, `.env` files, or credentials to the repository.
