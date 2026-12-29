@@ -6,6 +6,7 @@ import compression from "compression";
 import helmet from "helmet";
 import cors from "cors";
 import pinoHttp from "pino-http";
+import { rateLimit } from "express-rate-limit";
 import { getNeonPool } from "@workspace/db/neon";
 import {
   NEON_AUTH_PROXY_PATH,
@@ -293,7 +294,21 @@ app.use(
   }),
 );
 
-app.get("/api/auth/config", (_req, res) => {
+const apiRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const pageRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 1500,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.get("/api/auth/config", apiRateLimiter, (_req, res) => {
   const apiKey = process.env["FIREBASE_WEB_API_KEY"]?.trim();
   const projectId =
     process.env["FIREBASE_PROJECT_ID"]?.trim() ||
@@ -326,7 +341,7 @@ app.get("/api/auth/config", (_req, res) => {
   });
 });
 
-app.use(NEON_AUTH_PROXY_PATH, neonAuthProxyMiddleware());
+app.use(NEON_AUTH_PROXY_PATH, apiRateLimiter, neonAuthProxyMiddleware());
 
 app.use(
   cors({
@@ -340,6 +355,8 @@ app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: true, limit: "64kb" }));
 
 app.use(healthRouter);
+app.use("/api", healthRouter);
+app.use("/api", apiRateLimiter);
 app.use("/api", router);
 app.use("/api", apiNotFoundHandler);
 
@@ -390,7 +407,7 @@ if (staticDir && fs.existsSync(staticDir)) {
   const indexHtmlPath = path.join(resolvedStaticDir, "index.html");
   const indexablePathsFile = path.join(resolvedStaticDir, "__route-metadata", "indexable-paths.json");
 
-  app.get("/sitemap.xml", async (req, res) => {
+  app.get("/sitemap.xml", pageRateLimiter, async (req, res) => {
     const origin = sitemapOrigin(req.get("host"));
     if (!origin) {
       res.status(400).type("text/plain").send("Invalid host");
@@ -439,7 +456,7 @@ if (staticDir && fs.existsSync(staticDir)) {
     }),
   );
 
-  app.get("/sw.js", (_req, res) => {
+  app.get("/sw.js", pageRateLimiter, (_req, res) => {
     const swPath = path.join(resolvedStaticDir, "sw.js");
     if (!fs.existsSync(swPath)) {
       res.status(404).type("text/plain").send("Not found");
@@ -457,7 +474,7 @@ if (staticDir && fs.existsSync(staticDir)) {
     }),
   );
 
-  app.get(/^\/(?!api(?:\/|$)).*/, async (_req, res) => {
+  app.get(/^\/(?!api(?:\/|$)).*/, pageRateLimiter, async (_req, res) => {
     res.setHeader("Cache-Control", "no-cache");
     const pathname = stripTrailingSlashes(_req.path) || "/";
     const canonicalUrl = canonicalUrlForPath(pathname);

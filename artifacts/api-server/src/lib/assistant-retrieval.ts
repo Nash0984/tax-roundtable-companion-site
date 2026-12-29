@@ -540,8 +540,14 @@ export function addSiteWords(question: string, synonyms: readonly { phrase: stri
     .toLowerCase()
     .replace(/[’]/g, "'")
     .replace(/[^a-z0-9.' -]+/g, " ")
-    .replace(/[.]+(?=\s|$)/g, "")
-    .replace(/\s+/g, " ")
+    .split(/\s+/)
+    .map((word) => {
+      let end = word.length;
+      while (end > 0 && word[end - 1] === ".") end -= 1;
+      return word.slice(0, end);
+    })
+    .filter(Boolean)
+    .join(" ")
     .trim()} `;
   const extra = synonyms.filter(({ phrase }) => text.includes(` ${phrase} `)).flatMap(({ means }) => means);
   return [question, ...extra].join(" ");
