@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
 import { SiteShell } from "@/components/content-ui";
+import { GuideDetailPage } from "@/pages/guide-detail-page";
+import { GuideIndexPage } from "@/pages/guide-index-page";
 import {
   ErrataPage,
   FilesPage,
-  GuideDetailPage,
-  GuideIndexPage,
   PrintGuidePage,
   SiteOpsPage,
 } from "@/pages/public-pages";
