@@ -1,0 +1,105 @@
+// Free Tax Prep Roundtable — built directly on USWDS 3.14.0 (@uswds/uswds).
+// All color roles come from official USWDS color tokens via uswds.color(...).
+@use "../uswds-theme";
+@use "uswds-core" as uswds;
+
+:root {
+  color-scheme: light;
+  --bg: #F6F6F2;
+  --surface: #FFFFFF;
+  --sunk: #EEEEE9;
+  --head: #F4F4F0;
+  --ink: #{uswds.color("gray-90")};
+  --ink2: #{uswds.color("gray-cool-70")};
+  --ink3: #{uswds.color("gray-cool-60")};
+  --line: #E4E4DF;
+  --line2: #CFD0CA;
+  --field: #{uswds.color("gray-50")};
+  --navy: #{uswds.color("blue-warm-80v")};
+  --blue: #{uswds.color("blue-60v")};
+  --blueh: #{uswds.color("blue-warm-70v")};
+  --focus: #{uswds.color("blue-40v")};
+  --visited: #{uswds.color("violet-70v")};
+  --b5: #{uswds.color("blue-5")};
+  --b10: #{uswds.color("blue-10")};
+  --b30: #{uswds.color("blue-30")};
+  --y5: #{uswds.color("yellow-5")};
+  --ybd: #E9C766;
+  --gold: #{uswds.color("gold-20v")};
+  --g5: #{uswds.color("green-cool-5")};
+  --gbd: #B4D3B5;
+  --green: #{uswds.color("green-cool-50v")};
+  --r5: #{uswds.color("red-cool-10")};
+  --red: #{uswds.color("red-60v")};
+  --sans: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --mono: "Roboto Mono", ui-monospace, Consolas, "Liberation Mono", monospace;
+  --r-sm: 8px;
+  --r: 12px;
+  --r-lg: 16px;
+  --lift: 0 2px 4px rgba(22, 46, 81, 0.04), 0 10px 28px rgba(22, 46, 81, 0.08);
+  --t: 150ms ease;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 104px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 { color: var(--ink); font-weight: 600; margin: 0 0 16px; letter-spacing: -0.01em; }
+h1 { font-family: var(--serif); font-size: clamp(30px, 1.6rem + 1.6vw, 46px); line-height: 1.25; letter-spacing: -0.015em; max-width: 30ch; }
+h2 { font-size: clamp(22px, 1.2rem + 0.5vw, 28px); line-height: 1.25; }
+h3 { font-size: 19px; line-height: 1.35; }
+p, li, dd { max-width: 72ch; }
+p { margin: 0 0 16px; }
+a { color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: 0.18em; transition: color var(--t), text-decoration-thickness var(--t); }
+a:visited { color: var(--visited); }
+a:hover { color: var(--blueh); text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+[tabindex="-1"]:focus { outline: none; }
+
+.mono { font-family: var(--mono); font-size: 0.88em; letter-spacing: 0; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wrap { max-width: 1168px; margin: 0 auto; padding: 0 24px; }
+.muted { color: var(--ink3); }
+.small { font-size: 14px; }
+[hidden] { display: none !important; }
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* USWDS skipnav */
+.usa-skipnav {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: #fff;
+  color: var(--blue);
+  padding: 12px 16px;
+  border-radius: var(--r-sm);
+  z-index: 50;
+  font-weight: 600;
+}
+.usa-skipnav:focus { left: 8px; top: 8px; }
+
+/* peer disclaimer bar */
+.peer-bar { background: var(--sunk); color: var(--ink2); font-size: 14px; line-height: 1.45; border-bottom: 1px solid var(--line); min-height: 40px; }
+.peer-bar p { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 9px 0; max-width: none; }
+
+/* offline status bar */
+.offline-bar { background: #fef3c7; color: #78350f; font-size: 14px; line-height: 1.45; border-bottom: 1px solid #f59e0b; }
+.offline-bar p { margin: 0; padding: 9px 0; max-width: none; }
+
