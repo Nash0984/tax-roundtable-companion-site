@@ -44,6 +44,14 @@ gcloud run services logs read tax-roundtable --project tax-roundtable-prod --reg
 
 If the database is unreachable at startup, the server still starts, returns HTTP 503 and retries the updates every minute. Check the logs for `database unreachable` after a deploy.
 
+## Continuous Deployment (`main` → Cloud Run)
+
+Every push or merge to `main` on `Nash0984/tax-roundtable-companion-site` automatically executes Cloud Build trigger `rmgpgab-tax-roundtable-us-east1-Nash0984-tax-roundtable-compoqt` (`projects/tax-roundtable-prod/locations/global/triggers/f0ee3a44-6dd3-4fc4-a11d-b9ee87ace00b`):
+
+- Builds the root `Dockerfile` and pushes to `us-east1-docker.pkg.dev/tax-roundtable-prod/cloud-run-source-deploy/tax-roundtable-companion-site/tax-roundtable:<COMMIT_SHA>`.
+- Runs `gcloud run services update tax-roundtable --platform=managed --region=us-east1 --quiet` with the new image digest/tag.
+- **Safety gate:** GitHub Actions CI (`.github/workflows/ci.yml`) runs independently and does **not** block Cloud Build until branch protection with required status checks is enabled on `main` (see [Onboarding & Cloud Readiness](onboarding-status.md)). Always confirm CI is green and production rollout is intended before merging to `main`.
+
 ## Storage Options: Cloud SQL PostgreSQL vs. Legacy Stores
 
 - **Relational PostgreSQL on Google Cloud SQL (current monorepo)**: Uses `DATABASE_URL` (with legacy `NEON_DATABASE_URL` fallback in `lib/db/src/neon.ts`) against Cloud SQL for PostgreSQL 16 (`tax-roundtable-prod:us-east1:tax-roundtable-db`, database `tax_roundtable`), with the relational schema starting in `lib/db/migrations/0002-relational-reference-schema.sql` and verified reference seed data starting in `lib/db/seeds/0002-seed-verified-reference-data.sql`. Database connections stay strictly server-side inside `artifacts/api-server/`.
@@ -51,17 +59,19 @@ If the database is unreachable at startup, the server still starts, returns HTTP
 
 ## Production Setup Checklist (Google Cloud + Integrations)
 
+> **Status in `tax-roundtable-prod` (audited 2026-12-28):** Items 1, 2 (billing enabled), 6 (Firebase Auth + `GROUPS_IO_API_KEY` + Gemini `gemini-4-hydrogen`), 9 (1 GiB, `min-instances=1`, `/healthz` startup + `/livez` liveness probes), 10 (`db-g1-small`), and 12 (`exclude-search-query-urls` sink exclusion) are active today, along with the 5 Cloud Monitoring policies and uptime check below. Items 3, 5, 7, 8, and 11 (`SHARED_FILES_BUCKET`, `Errata_Master` sheet, Gmail read-only OAuth, Cloudflare Workers AI, and scheduled Cloud Run jobs `topic-reader`/`corrections-sync`/`daily-checks`) are planned/reference automation items not currently deployed in `tax-roundtable-prod`.
+
 1. **Google Cloud project & APIs**: Enable Cloud Run, Cloud Build, Artifact Registry, Cloud Storage, Secret Manager, Cloud Scheduler, Identity Toolkit, Gmail, and Google Sheets APIs (plus Firestore if using the legacy store).
 2. **Billing budget alert**: Configure a monthly budget alert (e.g., $1/month at 50%, 90%, and 100%) to verify free-tier sizing.
-3. **Private Cloud Storage bucket**: Create a bucket for shared files with uniform bucket-level access and public access prevention enabled (`SHARED_FILES_BUCKET`).
-4. **Service account**: Provision a single service account with least-privilege roles: Storage Object Admin (scoped to the shared-files bucket), Secret Manager Secret Accessor, Firebase Authentication Admin (and Cloud Datastore User if using Firestore).
-5. **Errata_Master Google Sheet**: Create the `Errata_Master` tab with the 13 required headers documented in [Automation Jobs](automation-jobs.md), share it with the service account as Editor, and set `CORRECTIONS_SHEET_ID`.
+3. **Private Cloud Storage bucket** *(planned/legacy reference)*: Create a bucket for shared files with uniform bucket-level access and public access prevention enabled (`SHARED_FILES_BUCKET`).
+4. **Service account**: Provision a dedicated least-privilege runtime service account (replacing the default compute SA — see [Onboarding & Cloud Readiness](onboarding-status.md)) with only the roles required by active services (`cloudsql.client`, per-secret `secretmanager.secretAccessor`, `logging.logWriter`, `monitoring.metricWriter`, `cloudtrace.agent`).
+5. **Errata_Master Google Sheet** *(planned/legacy reference)*: Create the `Errata_Master` tab with the 13 required headers documented in [Automation Jobs](automation-jobs.md), share it with the service account as Editor, and set `CORRECTIONS_SHEET_ID`.
 6. **Moderator authentication**: Configure Firebase Authentication / Google Identity Platform with Google sign-in and add moderator accounts to the allowlist (`moderators` table). When hosting outside Google Cloud, provide the service account JSON key via `FIREBASE_SERVICE_ACCOUNT_JSON`.
-7. **Gmail read-only OAuth**: Create a Desktop OAuth client with `gmail.readonly` scope for the Roundtable list mailbox and store `gmail-oauth-client-secret` and `gmail-oauth-refresh-token` in Secret Manager.
-8. **Cloudflare Workers AI**: Create an API token with Workers AI Read/Edit permissions, store `cloudflare-api-token` in Secret Manager, and configure `CLOUDFLARE_ACCOUNT_ID`.
+7. **Gmail read-only OAuth** *(planned/legacy reference)*: Create a Desktop OAuth client with `gmail.readonly` scope for the Roundtable list mailbox and store `gmail-oauth-client-secret` and `gmail-oauth-refresh-token` in Secret Manager.
+8. **Cloudflare Workers AI** *(planned/legacy reference)*: Create an API token with Workers AI Read/Edit permissions, store `cloudflare-api-token` in Secret Manager, and configure `CLOUDFLARE_ACCOUNT_ID`.
 9. **Memory sizing, warm instance & probes**: Deploy the web service with at least **1 GiB memory** (`--memory 1Gi`), `--min-instances=1`, HTTP startup probe on `/healthz` (checks PostgreSQL), and DB-independent HTTP liveness probe on `/livez` so Cloud SQL maintenance does not crash-loop containers. Load testing observed ~460 MB at 80 concurrent visitors, so 512 MiB is insufficient.
 10. **Cloud SQL tier & connection pool**: `tax-roundtable-db` runs PostgreSQL 16 on `db-g1-small` (upgraded from `db-f1-micro` after a 96.7% memory alert). Each server instance caps its `pg` pool via `DB_POOL_MAX` (default `5`, clamped `1..50` in `lib/db/src/neon.ts`).
-11. **Scheduled jobs**: Create Cloud Run jobs for `topic-reader`, `corrections-sync`, and `daily-checks` with Cloud Scheduler schedules:
+11. **Scheduled jobs** *(planned/legacy reference)*: Create Cloud Run jobs for `topic-reader`, `corrections-sync`, and `daily-checks` with Cloud Scheduler schedules:
     - `topic-reader`: `0 * * * *` (hourly)
     - `corrections-sync`: `*/15 * * * *` (every 15 minutes)
     - `daily-checks`: `0 5 * * *` (`America/New_York`)
