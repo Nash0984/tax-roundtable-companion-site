@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 import {
+  canonicalUrlForPath,
   DEFAULT_SITE_TITLE,
   getFormattedPageMetadata,
   PAGE_METADATA_PATHS,
@@ -31,15 +32,26 @@ function setMetaContent(html: string, selector: string, content: string): string
   );
 }
 
+function setLinkHref(html: string, rel: string, href: string): string {
+  const escapedHref = escapeHtml(href);
+  const linkPattern = new RegExp(`<link\\s+rel="${rel}"\\s+href="[^"]*"\\s*\\/?>`, 'i');
+  return html.replace(linkPattern, (tag) =>
+    tag.replace(/href="[^"]*"/i, `href="${escapedHref}"`),
+  );
+}
+
 function injectPageMetadata(html: string, pathname: string): string {
   const page = getFormattedPageMetadata(pathname, [], DEFAULT_SITE_TITLE);
+  const canonicalUrl = canonicalUrlForPath(pathname);
   let result = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(page.title)}</title>`);
   result = setMetaContent(result, 'meta[name="description"]', page.description);
   result = setMetaContent(result, 'meta[name="robots"]', page.noIndex ? 'noindex, nofollow' : 'index, follow');
   result = setMetaContent(result, 'meta[property="og:title"]', page.title);
   result = setMetaContent(result, 'meta[property="og:description"]', page.description);
+  result = setMetaContent(result, 'meta[property="og:url"]', canonicalUrl);
   result = setMetaContent(result, 'meta[name="twitter:title"]', page.title);
-  return setMetaContent(result, 'meta[name="twitter:description"]', page.description);
+  result = setMetaContent(result, 'meta[name="twitter:description"]', page.description);
+  return setLinkHref(result, 'canonical', canonicalUrl);
 }
 
 function pageMetadataPlugin() {
@@ -88,6 +100,11 @@ function pageMetadataPlugin() {
           type: 'asset',
           fileName: '__route-metadata/print-guide/index.html',
           source: injectPageMetadata(source, '/guides/__guide__/print'),
+        });
+        this.emitFile({
+          type: 'asset',
+          fileName: '__route-metadata/handout/index.html',
+          source: injectPageMetadata(source, '/handouts/__handout__'),
         });
         this.emitFile({
           type: 'asset',

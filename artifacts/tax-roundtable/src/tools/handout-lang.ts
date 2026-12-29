@@ -39,3 +39,24 @@ export function splitTitleSpanishToken(
     after: title.slice(match.index + match[1].length),
   };
 }
+
+export type HandoutLanguageFilter = "both" | "en" | "es";
+
+/** Returns true when a handout includes at least one separate Spanish-only section. */
+export function hasSeparateSpanishSection(sections: ReadonlyArray<{ heading?: string }>): boolean {
+  return sections.some((section) => sectionLanguage(section.heading) === "es");
+}
+
+/** Filters handout sections for printing when a separate Spanish section exists. */
+export function filterHandoutSectionsByLanguage<T extends { heading?: string }>(
+  sections: readonly T[],
+  filter: HandoutLanguageFilter,
+): T[] {
+  if (filter === "both" || !hasSeparateSpanishSection(sections)) {
+    return [...sections];
+  }
+  if (filter === "es") {
+    return sections.filter((section) => sectionLanguage(section.heading) === "es");
+  }
+  return sections.filter((section) => sectionLanguage(section.heading) !== "es");
+}

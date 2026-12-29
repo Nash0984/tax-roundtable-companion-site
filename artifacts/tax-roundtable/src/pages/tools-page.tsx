@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import {
   AlertCircle,
   Baby,
+  BookOpen,
   Briefcase,
   Calculator,
   Car,
@@ -10,11 +11,13 @@ import {
   Clock,
   Compass,
   FileSpreadsheet,
+  GitBranch,
   Globe2,
   HeartPulse,
   Landmark,
   Receipt,
   RotateCcw,
+  ShieldCheck,
   Users,
   Wallet,
 } from "lucide-react";
@@ -55,6 +58,17 @@ import {
   type RelativeSupportAnswer,
   type YesNo,
 } from "@/tools/dependent-qualifier";
+import {
+  DEFAULT_EDUCATION_PARAMS_2026,
+  estimateEducationCredits,
+  parseDollarRange,
+  type EducationFilingStatus,
+} from "@/tools/education-credits";
+import {
+  determineFilingStatus,
+  EMPTY_FILING_STATUS_INPUT,
+  type FilingStatusInput,
+} from "@/tools/filing-status-tree";
 import { freeFilingOptions, type FilingQuestions } from "@/tools/free-filing-options";
 import {
   DEFAULT_SCHEDULE_C_PARAMS_2026,
@@ -66,6 +80,14 @@ import {
   EMPTY_INTAKE_FLAGS,
   type IntakeSituationFlags,
 } from "@/tools/intake-qr-slip";
+import {
+  emptyQrStatuses,
+  QR_ITEMS,
+  summarizeQr,
+  type QrCheckStatus,
+  type QrGroup,
+  type QrStatuses,
+} from "@/tools/quality-review-runner";
 import { priorTaxYears, refundDeadline } from "@/tools/refund-deadlines";
 import { schedule1ADeductions, type Schedule1AFilingStatus } from "@/tools/schedule-1a-deductions";
 import {
@@ -73,6 +95,11 @@ import {
   type AnnuityPlanType,
   type AnnuityStartPeriod,
 } from "@/tools/simplified-method";
+import {
+  DEFAULT_SS_TAX_PARAMS_2026,
+  estimateSocialSecurityTaxable,
+  type SsFilingStatus,
+} from "@/tools/social-security-tax";
 import { substantialPresence } from "@/tools/substantial-presence";
 import {
   filterTippedOccupations,
@@ -100,7 +127,11 @@ type ToolTab =
   | "aca-payback"
   | "gig-schedule-c"
   | "unbanked-refund"
-  | "intake-qr-slip";
+  | "intake-qr-slip"
+  | "qr-runner"
+  | "filing-status"
+  | "education-credits"
+  | "ss-tax";
 
 interface VinDecodeApiResponse {
   vin: string;
@@ -2283,21 +2314,674 @@ function IntakeQrSlipTool() {
   );
 }
 
-const TOOL_TABS: Array<{ id: ToolTab; label: string; Icon: typeof Car }> = [
-  { id: "triage", label: "Can we prepare it?", Icon: Compass },
-  { id: "intake-qr-slip", label: "13614-C / QR slip", Icon: ClipboardCheck },
-  { id: "dependent", label: "Can they claim a dependent?", Icon: Users },
-  { id: "aca-payback", label: "ACA 1095-A payback", Icon: HeartPulse },
-  { id: "gig-schedule-c", label: "Gig / Schedule C & miles", Icon: Receipt },
-  { id: "unbanked-refund", label: "Unbanked / Form 8888", Icon: Wallet },
-  { id: "1099r", label: "Pension tax-free part (1099-R)", Icon: Landmark },
-  { id: "obbba", label: "Tips, overtime, age 65", Icon: Calculator },
-  { id: "tipped-jobs", label: "Tipped jobs (TTOC)", Icon: Briefcase },
-  { id: "w4-step3", label: "2027 W-4 Step 3", Icon: FileSpreadsheet },
-  { id: "vin", label: "Car assembly check", Icon: Car },
-  { id: "refund-cutoff", label: "Old refund deadline", Icon: Clock },
-  { id: "spt", label: "1040 or 1040-NR", Icon: Globe2 },
-  { id: "530a", label: "Child account and $1,000", Icon: Baby },
+const QR_GROUPS: readonly QrGroup[] = [
+  "Intake and ID",
+  "Return accuracy",
+  "Filing and handoff",
+];
+
+function QualityReviewRunnerTool() {
+  const [statuses, setStatuses] = useState<QrStatuses>(() => emptyQrStatuses());
+  const summary = summarizeQr(statuses);
+
+  const setItemStatus = (id: string, status: QrCheckStatus) =>
+    setStatuses((prev) => ({
+      ...prev,
+      [id]: prev[id] === status ? "pending" : status,
+    }));
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>Form 15373 quality review checklist runner</h2>
+        <p className="hint">
+          Walk through all 18 IRS Pub. 5838 / Form 15373 quality review items before taxpayer
+          signature. Nothing entered is saved or sent. Never add client names, SSNs, ITINs, or bank
+          numbers.
+        </p>
+      </div>
+
+      <div className="figures-row-actions">
+        <CopyNoteButton text={summary.workpaperNote} label="Copy zero-PII QR note" />
+        <StartOver onClick={() => setStatuses(emptyQrStatuses())} />
+      </div>
+
+      <div className={`check-result ${summary.readyToSign ? "is-eligible" : "is-restricted"}`} role="status" aria-live="polite">
+        <div className="check-result-title">
+          {summary.readyToSign ? (
+            <CheckCircle2 size={20} aria-hidden="true" />
+          ) : (
+            <ShieldCheck size={20} aria-hidden="true" />
+          )}
+          <strong>
+            {summary.readyToSign
+              ? "Ready for taxpayer signature"
+              : `${summary.pending} pending, ${summary.needsFix} needs fix`}
+          </strong>
+        </div>
+        <p className="check-result-text">
+          Pass: {summary.passed} of {summary.total} | Needs fix: {summary.needsFix} | N/A:{" "}
+          {summary.notApplicable} | Pending: {summary.pending}
+        </p>
+        {summary.fixItems.length > 0 && (
+          <ul>
+            {summary.fixItems.map((item) => (
+              <li key={item.id}>
+                #{item.number}: {item.label}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {QR_GROUPS.map((group) => (
+        <section className="qr-group" key={group} aria-labelledby={`qr-group-${group.toLowerCase().replace(/\s+/g, "-")}`}>
+          <h3 id={`qr-group-${group.toLowerCase().replace(/\s+/g, "-")}`}>{group}</h3>
+          <ul className="qr-item-list">
+            {QR_ITEMS.filter((item) => item.group === group).map((item) => {
+              const current = statuses[item.id] ?? "pending";
+              return (
+                <li className="qr-item-row" key={item.id}>
+                  <span className="qr-item-label">
+                    <strong>#{item.number}.</strong> {item.label}
+                  </span>
+                  <div className="qr-status-group" role="group" aria-label={`Status for item ${item.number}`}>
+                    {(
+                      [
+                        ["pass", "Pass"],
+                        ["fix", "Needs fix"],
+                        ["na", "N/A"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`chip ${current === value ? "is-active" : ""}`}
+                        aria-pressed={current === value}
+                        onClick={() => setItemStatus(item.id, value)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+
+      <p className="hint">
+        Source:{" "}
+        <External href="https://www.irs.gov/pub/irs-pdf/p5838.pdf">IRS Pub. 5838</External> ·{" "}
+        <External href="https://www.irs.gov/pub/irs-pdf/f15373.pdf">IRS Form 15373</External> ·{" "}
+        <Link href="/handouts/quality-review-checklist/">Printable QR checklist</Link>
+      </p>
+    </div>
+  );
+}
+
+function FilingStatusTreeTool() {
+  const [input, setInput] = useState<FilingStatusInput>(EMPTY_FILING_STATUS_INPUT);
+  const yesNo = [
+    { value: "yes", label: "Yes" },
+    { value: "no", label: "No" },
+  ] as const;
+
+  const setField = <K extends keyof FilingStatusInput>(key: K, value: FilingStatusInput[K]) =>
+    setInput((prev) => ({ ...prev, [key]: value }));
+
+  const result = determineFilingStatus(input);
+  const showMarriedHoh =
+    input.marriedAtYearEnd === "yes" &&
+    input.fileJointly === "no" &&
+    (input.livedApartLast6Months === "yes" || input.spouseIsNonresidentAlien === "yes");
+  const showQssChild =
+    input.marriedAtYearEnd === "no" && input.spouseDiedInPrior2Years === "yes";
+  const showHomeCost =
+    (showMarriedHoh && input.hasHohQualifyingPerson === "yes") ||
+    (showQssChild && input.hasQualifyingChildDependentForQss === "yes") ||
+    (input.marriedAtYearEnd === "no" &&
+      input.spouseDiedInPrior2Years !== null &&
+      !(showQssChild && input.hasQualifyingChildDependentForQss === "yes") &&
+      input.hasHohQualifyingPerson === "yes");
+  const showUnmarriedHoh =
+    input.marriedAtYearEnd === "no" &&
+    input.spouseDiedInPrior2Years !== null &&
+    (input.spouseDiedInPrior2Years === "no" ||
+      input.hasQualifyingChildDependentForQss === "no" ||
+      (input.hasQualifyingChildDependentForQss === "yes" && input.paidOverHalfHomeCost === "no"));
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>Filing status decision tree (Pub. 4012 Tab B)</h2>
+        <p className="hint">
+          Answer a few yes or no questions to pick the best filing status. No names or personal IDs
+          are collected.
+        </p>
+      </div>
+
+      <ChoiceGroup
+        legend="Was the filer legally married on December 31 of the tax year?"
+        choices={yesNo}
+        value={input.marriedAtYearEnd}
+        onChange={(value) =>
+          setInput({
+            ...EMPTY_FILING_STATUS_INPUT,
+            marriedAtYearEnd: value,
+          })
+        }
+      />
+
+      {input.marriedAtYearEnd === "yes" && (
+        <>
+          <ChoiceGroup
+            legend="Are both spouses filing a joint return?"
+            choices={yesNo}
+            value={input.fileJointly}
+            onChange={(value) => setField("fileJointly", value)}
+          />
+          {input.fileJointly === "no" && (
+            <>
+              <ChoiceGroup
+                legend="Did the spouses live apart for all of the last 6 months of the year?"
+                choices={yesNo}
+                value={input.livedApartLast6Months}
+                onChange={(value) => setField("livedApartLast6Months", value)}
+              />
+              <ChoiceGroup
+                legend="Was the spouse a nonresident alien at any time during the year?"
+                choices={yesNo}
+                value={input.spouseIsNonresidentAlien}
+                onChange={(value) => setField("spouseIsNonresidentAlien", value)}
+              />
+            </>
+          )}
+          {showMarriedHoh && (
+            <ChoiceGroup
+              legend="Did the filer have a qualifying person living in the home over half the year?"
+              hint="If considered unmarried by living apart, it must be a child, stepchild, or foster child."
+              choices={yesNo}
+              value={input.hasHohQualifyingPerson}
+              onChange={(value) => setField("hasHohQualifyingPerson", value)}
+            />
+          )}
+        </>
+      )}
+
+      {input.marriedAtYearEnd === "no" && (
+        <>
+          <ChoiceGroup
+            legend="Did the filer's spouse die in one of the prior 2 tax years (and the filer did not remarry)?"
+            choices={yesNo}
+            value={input.spouseDiedInPrior2Years}
+            onChange={(value) => setField("spouseDiedInPrior2Years", value)}
+          />
+          {showQssChild && (
+            <ChoiceGroup
+              legend="Does the filer have a qualifying child or stepchild living at home all year?"
+              choices={yesNo}
+              value={input.hasQualifyingChildDependentForQss}
+              onChange={(value) => setField("hasQualifyingChildDependentForQss", value)}
+            />
+          )}
+          {showUnmarriedHoh && (
+            <ChoiceGroup
+              legend="Does the filer have a qualifying person for Head of Household?"
+              hint="Includes a qualifying child, or certain relatives (a qualifying parent can live elsewhere if the filer paid over half of the parent's home cost)."
+              choices={yesNo}
+              value={input.hasHohQualifyingPerson}
+              onChange={(value) => setField("hasHohQualifyingPerson", value)}
+            />
+          )}
+        </>
+      )}
+
+      {showHomeCost && (
+        <ChoiceGroup
+          legend="Did the filer pay more than half the cost of keeping up the home for the year?"
+          choices={yesNo}
+          value={input.paidOverHalfHomeCost}
+          onChange={(value) => setField("paidOverHalfHomeCost", value)}
+        />
+      )}
+
+      <div role="status" aria-live="polite">
+        {result && (
+          <div className="check-result is-eligible">
+            <div className="check-result-bar">
+              <div className="check-result-title">
+                <GitBranch size={20} aria-hidden="true" />
+                <strong>{result.status}</strong>
+              </div>
+              <div className="figures-row-actions">
+                <CopyNoteButton text={result.workpaperNote} label="Copy note" />
+                <StartOver onClick={() => setInput(EMPTY_FILING_STATUS_INPUT)} />
+              </div>
+            </div>
+            <p className="check-result-text">{result.reason}</p>
+            <ul>
+              {result.notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      <p className="hint">
+        Source:{" "}
+        <External href="https://www.irs.gov/pub/irs-pdf/p4012.pdf">
+          IRS Pub. 4012 (Tab B)
+        </External>{" "}
+        · <External href="https://www.irs.gov/pub/irs-pdf/p501.pdf">IRS Pub. 501</External>
+      </p>
+    </div>
+  );
+}
+
+function EducationCreditsTool({ taxYear }: { taxYear: number }) {
+  const figures = useSiteFigures();
+  const baseId = useId();
+  const [filingStatus, setFilingStatus] = useState<EducationFilingStatus>("single");
+  const [magi, setMagi] = useState("");
+  const [expenses, setExpenses] = useState("");
+  const [checks, setChecks] = useState({
+    atLeastHalfTimeFirst4Years: true,
+    hasDegreeProgram: true,
+    noPrior4YearsAotc: true,
+    noFelonyDrugConviction: true,
+    hasWorkValidSsn: true,
+  });
+
+  const num = (key: string, fallback: number) => {
+    const match = figures.data?.parameters.find(
+      (p) => p.parameterKey === key && p.taxYear === taxYear,
+    );
+    return typeof match?.valueNumeric === "number" ? match.valueNumeric : fallback;
+  };
+  const str = (key: string) =>
+    figures.data?.parameters.find((p) => p.parameterKey === key && p.taxYear === taxYear)
+      ?.valueText ?? undefined;
+
+  const [singleStart, singleEnd] = parseDollarRange(
+    str("education_credit_phaseout_single"),
+    [DEFAULT_EDUCATION_PARAMS_2026.phaseoutSingleStart, DEFAULT_EDUCATION_PARAMS_2026.phaseoutSingleEnd],
+  );
+  const [jointStart, jointEnd] = parseDollarRange(
+    str("education_credit_phaseout_joint"),
+    [DEFAULT_EDUCATION_PARAMS_2026.phaseoutJointStart, DEFAULT_EDUCATION_PARAMS_2026.phaseoutJointEnd],
+  );
+  const params = {
+    aotcMax: num("american_opportunity_credit_max", DEFAULT_EDUCATION_PARAMS_2026.aotcMax),
+    aotcRefundableMax: num(
+      "american_opportunity_refundable_max",
+      DEFAULT_EDUCATION_PARAMS_2026.aotcRefundableMax,
+    ),
+    llcMax: num("lifetime_learning_credit_max", DEFAULT_EDUCATION_PARAMS_2026.llcMax),
+    phaseoutSingleStart: singleStart,
+    phaseoutSingleEnd: singleEnd,
+    phaseoutJointStart: jointStart,
+    phaseoutJointEnd: jointEnd,
+  };
+
+  const magiVal = parseAmount(magi);
+  const expVal = parseAmount(expenses);
+  const ready = magiVal !== null && expVal !== null;
+  const result = ready
+    ? estimateEducationCredits(
+        {
+          filingStatus,
+          magi: magiVal,
+          qualifiedExpenses: expVal,
+          ...checks,
+        },
+        params,
+      )
+    : null;
+
+  const toggle = (key: keyof typeof checks) =>
+    setChecks((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  const reset = () => {
+    setFilingStatus("single");
+    setMagi("");
+    setExpenses("");
+    setChecks({
+      atLeastHalfTimeFirst4Years: true,
+      hasDegreeProgram: true,
+      noPrior4YearsAotc: true,
+      noFelonyDrugConviction: true,
+      hasWorkValidSsn: true,
+    });
+  };
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>Education credits estimator (Form 8863: AOTC vs. LLC)</h2>
+        <p className="hint">
+          Compare the American Opportunity Tax Credit (up to {dollars(params.aotcMax)}, refundable
+          up to {dollars(params.aotcRefundableMax)}) and the Lifetime Learning Credit (up to{" "}
+          {dollars(params.llcMax)}). Uses {taxYear} phaseouts ({dollars(singleStart)} to{" "}
+          {dollars(singleEnd)} single, {dollars(jointStart)} to {dollars(jointEnd)} joint). Enter
+          amounts only, no student names or SSNs.
+        </p>
+      </div>
+
+      <ChoiceGroup
+        legend="Filing status"
+        choices={[
+          { value: "single", label: "Single, HOH, or QSS" },
+          { value: "joint", label: "Married filing jointly" },
+          { value: "mfs", label: "Married filing separately" },
+        ]}
+        value={filingStatus}
+        onChange={setFilingStatus}
+      />
+
+      <div className="grid-2">
+        <NumberField
+          label="Modified adjusted gross income (MAGI) ($)"
+          hint="Example: 45,000"
+          value={magi}
+          onChange={setMagi}
+        />
+        <NumberField
+          label="Adjusted qualified education expenses ($)"
+          hint="After scholarships and grants"
+          value={expenses}
+          onChange={setExpenses}
+        />
+      </div>
+
+      <fieldset className="choice-group">
+        <legend className="label">Student eligibility checks (Form 8863)</legend>
+        <ul className="reject-checklist">
+          {(
+            [
+              ["atLeastHalfTimeFirst4Years", "Enrolled at least half-time and in the first 4 years of college (AOTC)"],
+              ["hasDegreeProgram", "Pursuing a degree or recognized education credential (AOTC)"],
+              ["noPrior4YearsAotc", "AOTC not already claimed for 4 prior tax years (AOTC)"],
+              ["noFelonyDrugConviction", "No felony drug conviction by the end of the tax year (AOTC)"],
+              ["hasWorkValidSsn", "Filer (or spouse on MFJ) and student have work-valid SSN by return due date (2026 rule)"],
+            ] as const
+          ).map(([key, label]) => {
+            const checkboxId = `${baseId}-${key}`;
+            return (
+              <li key={key}>
+                <label htmlFor={checkboxId}>
+                  <input
+                    id={checkboxId}
+                    name={key}
+                    type="checkbox"
+                    checked={checks[key]}
+                    onChange={() => toggle(key)}
+                  />
+                  <span>{label}</span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      </fieldset>
+
+      <div role="status" aria-live="polite">
+        {result && (
+          <div className={`check-result ${result.recommended === "none" ? "is-restricted" : "is-eligible"}`}>
+            <div className="check-result-bar">
+              <div className="check-result-title">
+                {result.recommended === "none" ? (
+                  <AlertCircle size={20} aria-hidden="true" />
+                ) : (
+                  <BookOpen size={20} aria-hidden="true" />
+                )}
+                <strong>
+                  {result.mfsBlocked
+                    ? "Not allowed for Married Filing Separately"
+                    : result.recommended === "aotc"
+                      ? `AOTC gives the higher estimate: ${cents(result.aotcTotal)}`
+                      : result.recommended === "llc"
+                        ? `LLC gives the higher estimate: ${cents(result.llcTotal)}`
+                        : "Estimated credit: $0.00"}
+                </strong>
+              </div>
+              <div className="figures-row-actions">
+                <CopyNoteButton
+                  text={[
+                    `Form 8863 Education Credits (${taxYear}, zero PII)`,
+                    `AOTC estimate: ${cents(result.aotcTotal)} (${cents(result.aotcRefundable)} refundable / ${cents(result.aotcNonrefundable)} nonrefundable)`,
+                    `LLC estimate: ${cents(result.llcTotal)} (nonrefundable)`,
+                    result.ssnNote,
+                  ].join("\n")}
+                  label="Copy note"
+                />
+                <StartOver onClick={reset} />
+              </div>
+            </div>
+            <dl className="tools-breakdown">
+              <div>
+                <dt>AOTC total</dt>
+                <dd>{cents(result.aotcTotal)}</dd>
+              </div>
+              <div>
+                <dt>AOTC refundable (max 40%)</dt>
+                <dd>{cents(result.aotcRefundable)}</dd>
+              </div>
+              <div>
+                <dt>AOTC nonrefundable</dt>
+                <dd>{cents(result.aotcNonrefundable)}</dd>
+              </div>
+              <div>
+                <dt>LLC total (nonrefundable)</dt>
+                <dd>{cents(result.llcTotal)}</dd>
+              </div>
+            </dl>
+            {result.aotcReasonsBlocked.length > 0 && (
+              <ul>
+                {result.aotcReasonsBlocked.map((reason) => (
+                  <li key={reason}>{reason}</li>
+                ))}
+              </ul>
+            )}
+            <p className="check-result-text">
+              {result.ssnNote}{" "}
+              <Link href="/prwora/">Check refundable credit SSN rules</Link>.
+            </p>
+          </div>
+        )}
+      </div>
+
+      <p className="hint">
+        Source:{" "}
+        <External href="https://www.irs.gov/forms-pubs/about-form-8863">IRS Form 8863</External> ·{" "}
+        <External href="https://www.irs.gov/pub/irs-pdf/p970.pdf">IRS Pub. 970</External>
+      </p>
+    </div>
+  );
+}
+
+function SocialSecurityTaxTool({ taxYear }: { taxYear: number }) {
+  const figures = useSiteFigures();
+  const [filingStatus, setFilingStatus] = useState<SsFilingStatus>("single");
+  const [ssBenefits, setSsBenefits] = useState("");
+  const [otherIncome, setOtherIncome] = useState("0");
+  const [exemptInterest, setExemptInterest] = useState("0");
+
+  const num = (key: string, fallback: number) => {
+    const match = figures.data?.parameters.find(
+      (p) => p.parameterKey === key && p.taxYear === taxYear,
+    );
+    return typeof match?.valueNumeric === "number" ? match.valueNumeric : fallback;
+  };
+  const params = {
+    baseSingle: num("social_security_base_single", DEFAULT_SS_TAX_PARAMS_2026.baseSingle),
+    upperSingle: num("social_security_upper_single", DEFAULT_SS_TAX_PARAMS_2026.upperSingle),
+    baseJoint: num("social_security_base_joint", DEFAULT_SS_TAX_PARAMS_2026.baseJoint),
+    upperJoint: num("social_security_upper_joint", DEFAULT_SS_TAX_PARAMS_2026.upperJoint),
+  };
+
+  const ssVal = parseAmount(ssBenefits);
+  const ready = ssVal !== null;
+  const result = ready
+    ? estimateSocialSecurityTaxable(
+        {
+          filingStatus,
+          totalSsBenefits: ssVal,
+          otherTaxableIncome: parseAmount(otherIncome) ?? 0,
+          taxExemptInterest: parseAmount(exemptInterest) ?? 0,
+        },
+        params,
+      )
+    : null;
+
+  const reset = () => {
+    setFilingStatus("single");
+    setSsBenefits("");
+    setOtherIncome("0");
+    setExemptInterest("0");
+  };
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>Social Security benefits taxation estimator (SSA-1099 / line 6b)</h2>
+        <p className="hint">
+          Uses the IRS Pub. 915 worksheet thresholds ({dollars(params.baseSingle)} /{" "}
+          {dollars(params.upperSingle)} single, {dollars(params.baseJoint)} /{" "}
+          {dollars(params.upperJoint)} joint). Enter dollar totals only, never client names or SSNs.
+        </p>
+      </div>
+
+      <ChoiceGroup
+        legend="Filing status"
+        choices={[
+          { value: "single", label: "Single, HOH, or QSS" },
+          { value: "joint", label: "Married filing jointly" },
+          { value: "mfs-apart", label: "MFS (lived apart all year)" },
+          { value: "mfs-together", label: "MFS (lived together any time)" },
+        ]}
+        value={filingStatus}
+        onChange={setFilingStatus}
+      />
+
+      <div className="tools-num-grid">
+        <NumberField
+          label="Total SSA-1099 box 5 benefits ($)"
+          hint="Combined if married filing jointly"
+          value={ssBenefits}
+          onChange={setSsBenefits}
+        />
+        <NumberField
+          label="Other taxable income ($)"
+          hint="Wages, pension, IRA, interest, dividends"
+          value={otherIncome}
+          onChange={setOtherIncome}
+        />
+        <NumberField
+          label="Tax-exempt interest ($)"
+          hint="Form 1040 line 2a"
+          value={exemptInterest}
+          onChange={setExemptInterest}
+        />
+      </div>
+
+      <div role="status" aria-live="polite">
+        {result && (
+          <div className="check-result is-eligible">
+            <div className="check-result-bar">
+              <div className="check-result-title">
+                <Landmark size={20} aria-hidden="true" />
+                <strong>
+                  Estimated taxable amount (line 6b): {cents(result.taxableAmount)} ({result.percentTaxable}%)
+                </strong>
+              </div>
+              <div className="figures-row-actions">
+                <CopyNoteButton
+                  text={[
+                    `SSA-1099 Taxation Estimate (${taxYear}, zero PII)`,
+                    `Provisional income: ${cents(result.provisionalIncome)}`,
+                    `Tier: ${result.tier} (base ${dollars(result.baseAmount)}, upper ${dollars(result.upperAmount)})`,
+                    `Estimated taxable benefits (line 6b): ${cents(result.taxableAmount)} (${result.percentTaxable}%)`,
+                  ].join("\n")}
+                  label="Copy note"
+                />
+                <StartOver onClick={reset} />
+              </div>
+            </div>
+            <dl className="tools-breakdown">
+              <div>
+                <dt>Half of SSA-1099 box 5</dt>
+                <dd>{cents(result.halfBenefits)}</dd>
+              </div>
+              <div>
+                <dt>Provisional income</dt>
+                <dd>{cents(result.provisionalIncome)}</dd>
+              </div>
+              <div>
+                <dt>Taxability tier</dt>
+                <dd>{result.tier}</dd>
+              </div>
+              <div>
+                <dt>Threshold band</dt>
+                <dd>
+                  {dollars(result.baseAmount)} / {dollars(result.upperAmount)}
+                </dd>
+              </div>
+            </dl>
+            {filingStatus === "mfs-together" && (
+              <p className="check-result-text">
+                Because the spouses lived together at any time during the year, the base amount is
+                $0 and up to 85% of Social Security benefits are taxable from the first dollar.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <p className="hint">
+        Source:{" "}
+        <External href="https://www.irs.gov/pub/irs-pdf/p915.pdf">IRS Pub. 915</External> ·{" "}
+        <Link href="/figures/">Tax-year figures</Link>
+      </p>
+    </div>
+  );
+}
+
+type ToolCategory = "all" | "intake" | "credits" | "income";
+
+const TOOL_CATEGORIES: Array<{ id: ToolCategory; label: string }> = [
+  { id: "all", label: "All tools" },
+  { id: "intake", label: "Intake and scope" },
+  { id: "credits", label: "Family and credits" },
+  { id: "income", label: "Income and deductions" },
+];
+
+const TOOL_TABS: Array<{
+  id: ToolTab;
+  label: string;
+  category: Exclude<ToolCategory, "all">;
+  Icon: typeof Car;
+}> = [
+  { id: "triage", label: "Can we prepare it?", category: "intake", Icon: Compass },
+  { id: "intake-qr-slip", label: "13614-C / QR slip", category: "intake", Icon: ClipboardCheck },
+  { id: "qr-runner", label: "Form 15373 QR runner", category: "intake", Icon: ShieldCheck },
+  { id: "filing-status", label: "Filing status tree", category: "intake", Icon: GitBranch },
+  { id: "unbanked-refund", label: "Unbanked / Form 8888", category: "intake", Icon: Wallet },
+  { id: "refund-cutoff", label: "Old refund deadline", category: "intake", Icon: Clock },
+  { id: "spt", label: "1040 or 1040-NR", category: "intake", Icon: Globe2 },
+  { id: "dependent", label: "Can they claim a dependent?", category: "credits", Icon: Users },
+  { id: "education-credits", label: "Education credits (8863)", category: "credits", Icon: BookOpen },
+  { id: "aca-payback", label: "ACA 1095-A payback", category: "credits", Icon: HeartPulse },
+  { id: "w4-step3", label: "2027 W-4 Step 3", category: "credits", Icon: FileSpreadsheet },
+  { id: "530a", label: "Child account and $1,000", category: "credits", Icon: Baby },
+  { id: "ss-tax", label: "Social Security tax", category: "income", Icon: Landmark },
+  { id: "gig-schedule-c", label: "Gig / Schedule C & miles", category: "income", Icon: Receipt },
+  { id: "1099r", label: "Pension tax-free part (1099-R)", category: "income", Icon: Landmark },
+  { id: "obbba", label: "Tips, overtime, age 65", category: "income", Icon: Calculator },
+  { id: "tipped-jobs", label: "Tipped jobs (TTOC)", category: "income", Icon: Briefcase },
+  { id: "vin", label: "Car assembly check", category: "income", Icon: Car },
 ];
 
 function ToolsPageContent({ data }: { data: SiteShellData }) {
@@ -2305,24 +2989,48 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
     const param = new URLSearchParams(window.location.search).get("tab");
     return TOOL_TABS.find((tab) => tab.id === param)?.id ?? "triage";
   });
+  const [category, setCategory] = useState<ToolCategory>("all");
 
-  function selectTab(tab: ToolTab) {
+  const visibleTabs =
+    category === "all" ? TOOL_TABS : TOOL_TABS.filter((tab) => tab.category === category);
+
+  function activateTab(tab: ToolTab, { focus = false }: { focus?: boolean } = {}) {
     setActiveTab(tab);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     const button = document.getElementById(`tool-tab-${tab}`);
-    button?.focus();
+    if (focus) button?.focus();
     button?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }
 
+  function selectTab(tab: ToolTab) {
+    const target = TOOL_TABS.find((item) => item.id === tab);
+    if (target && category !== "all" && target.category !== category) {
+      setCategory("all");
+    }
+    activateTab(tab, { focus: true });
+  }
+
+  function selectCategory(next: ToolCategory) {
+    setCategory(next);
+    const nextTabs = next === "all" ? TOOL_TABS : TOOL_TABS.filter((tab) => tab.category === next);
+    if (nextTabs.length > 0 && !nextTabs.some((tab) => tab.id === activeTab)) {
+      activateTab(nextTabs[0].id);
+    }
+  }
+
   function handleTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    const currentIndex = TOOL_TABS.findIndex((t) => t.id === activeTab);
+    const currentIndex = visibleTabs.findIndex((t) => t.id === activeTab);
     let nextIndex = -1;
-    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % TOOL_TABS.length;
-    else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + TOOL_TABS.length) % TOOL_TABS.length;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % visibleTabs.length;
+    else if (event.key === "ArrowLeft")
+      nextIndex = (currentIndex - 1 + visibleTabs.length) % visibleTabs.length;
     else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = TOOL_TABS.length - 1;
+    else if (event.key === "End") nextIndex = visibleTabs.length - 1;
     if (nextIndex >= 0) {
       event.preventDefault();
-      selectTab(TOOL_TABS[nextIndex].id);
+      activateTab(visibleTabs[nextIndex].id, { focus: true });
     }
   }
 
@@ -2343,13 +3051,27 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
           Security number. Also see the <Link href="/prwora/">Refundable credits check</Link>.
         </p>
 
+        <div className="tools-category-row" role="group" aria-label="Filter calculators by category">
+          {TOOL_CATEGORIES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="chip"
+              aria-pressed={category === item.id}
+              onClick={() => selectCategory(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
         <div
           className="tools-tab-list tools-tabs"
           role="tablist"
           aria-label="Volunteer calculators and checks"
           onKeyDown={handleTabKeyDown}
         >
-          {TOOL_TABS.map(({ id, label, Icon }) => {
+          {visibleTabs.map(({ id, label, Icon }) => {
             const selected = activeTab === id;
             return (
               <button
@@ -2358,9 +3080,10 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
                 type="button"
                 role="tab"
                 aria-selected={selected}
+                aria-controls={`tool-panel-${id}`}
                 tabIndex={selected ? 0 : -1}
                 className={`tools-tab ${selected ? "is-active" : ""}`}
-                onClick={() => setActiveTab(id)}
+                onClick={() => activateTab(id)}
               >
                 <Icon size={15} aria-hidden="true" /> {label}
               </button>
@@ -2372,7 +3095,11 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
           [
             { id: "triage", node: <FreeFilingTool data={data} /> },
             { id: "intake-qr-slip", node: <IntakeQrSlipTool /> },
+            { id: "qr-runner", node: <QualityReviewRunnerTool /> },
+            { id: "filing-status", node: <FilingStatusTreeTool /> },
             { id: "dependent", node: <DependentQualifierTool data={data} /> },
+            { id: "education-credits", node: <EducationCreditsTool taxYear={data.activeTaxYear} /> },
+            { id: "ss-tax", node: <SocialSecurityTaxTool taxYear={data.activeTaxYear} /> },
             { id: "aca-payback", node: <AcaPaybackTool taxYear={data.activeTaxYear} /> },
             { id: "gig-schedule-c", node: <GigScheduleCTool taxYear={data.activeTaxYear} /> },
             { id: "unbanked-refund", node: <UnbankedRefundTool /> },
@@ -2393,12 +3120,13 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
         ).map(({ id, node }) => (
           <div
             key={id}
+            id={`tool-panel-${id}`}
             role="tabpanel"
             aria-labelledby={`tool-tab-${id}`}
             {...(activeTab !== id ? ({ hidden: "until-found" } as Record<string, unknown>) : {})}
             ref={(el) => {
               if (!el) return;
-              el.onbeforematch = () => setActiveTab(id);
+              el.onbeforematch = () => activateTab(id);
             }}
           >
             {node}

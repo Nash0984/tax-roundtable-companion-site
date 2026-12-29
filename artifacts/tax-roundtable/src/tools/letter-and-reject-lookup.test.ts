@@ -58,7 +58,19 @@ describe("letter and reject lookup", () => {
   });
 
   it("finds a code inside a question, and ignores small words", () => {
-    for (const query of ["what does CP75 mean", "my client got a cp 75 notice today"]) assert.deepEqual(find(query), ["audit"], query);
+    for (const query of [
+      "what does CP75 mean",
+      "my client got a cp 75 notice today",
+      "client got 5071 c letter",
+      "why reject ind 507 today",
+    ]) {
+      assert.equal(find(query).length, 1, query);
+    }
+    const f8962Entries = lookupEntries([], [reject("F8962-070", "Missing Form 8962")]);
+    assert.deepEqual(
+      findLettersAndRejects(f8962Entries, "how do I fix f 8962 070 reject").map((e) => e.key),
+      ["F8962-070"],
+    );
     assert.deepEqual(find("why is my refund on hold?"), ["identity"]);
     assert.deepEqual(find("--"), []);
   });

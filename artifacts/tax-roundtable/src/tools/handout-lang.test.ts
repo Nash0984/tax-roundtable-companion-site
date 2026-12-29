@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  filterHandoutSectionsByLanguage,
+  hasSeparateSpanishSection,
   isBilingualHeading,
   sectionLanguage,
   splitBilingualText,
@@ -41,5 +43,31 @@ describe("handout language helpers", () => {
       },
     );
     assert.equal(splitTitleSpanishToken("Frozen-refund proof checklist"), null);
+  });
+
+  it("detects separate Spanish sections and filters by print language", () => {
+    const bilingualSections = [
+      { heading: "English: Proof checklist", kind: "bullets" },
+      { heading: "What to bring", kind: "checklist" },
+      { heading: "Español: Lista de documentos", kind: "bullets" },
+    ];
+    const englishOnlySections = [{ heading: "Before you leave", kind: "bullets" }];
+
+    assert.equal(hasSeparateSpanishSection(bilingualSections), true);
+    assert.equal(hasSeparateSpanishSection(englishOnlySections), false);
+
+    assert.equal(filterHandoutSectionsByLanguage(bilingualSections, "both").length, 3);
+    assert.deepEqual(
+      filterHandoutSectionsByLanguage(bilingualSections, "en").map((s) => s.heading),
+      ["English: Proof checklist", "What to bring"],
+    );
+    assert.deepEqual(
+      filterHandoutSectionsByLanguage(bilingualSections, "es").map((s) => s.heading),
+      ["Español: Lista de documentos"],
+    );
+    assert.deepEqual(
+      filterHandoutSectionsByLanguage(englishOnlySections, "es").map((s) => s.heading),
+      ["Before you leave"],
+    );
   });
 });

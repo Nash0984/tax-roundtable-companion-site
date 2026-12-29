@@ -6,7 +6,7 @@ import { FloatingAssistant } from "@/components/assistant-chat";
 import { CommandPalette } from "@/components/command-palette";
 import { SourceInfoTooltip } from "@/components/source-info-tooltip";
 import type { GuideSection } from "@/site-content/site-content-types";
-import { updatePageMetadata } from "@/components/page-metadata";
+import { updatePageMetadata, type HandoutPageMetadata } from "@/components/page-metadata";
 import {
   formatApiError,
   formatDate,
@@ -17,9 +17,24 @@ import {
   type SiteShellData,
 } from "@/lib/site-data";
 
-export function SiteShell({ children, section = "none" }: { children: ReactNode; section?: string }) {
+let lastFocusedLocation: string | null = null;
+
+export function SiteShell({
+  children,
+  section = "none",
+  handouts,
+  isFallback = false,
+}: {
+  children: ReactNode;
+  section?: string;
+  handouts?: HandoutPageMetadata[];
+  isFallback?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [cmdkOpen, setCmdkOpen] = useState(false);
+  const [isOffline, setIsOffline] = useState(
+    () => typeof navigator !== "undefined" && navigator.onLine === false,
+  );
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   const [location] = useLocation();
   const { data, isLoading } = useSiteData();
@@ -28,6 +43,17 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
     location.startsWith("/sign-up") ||
     location.startsWith("/admin") ||
     location.startsWith("/calendar/submit");
+
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -43,6 +69,17 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
+
+  useEffect(() => {
+    if (isFallback) return;
+    if (lastFocusedLocation !== null && lastFocusedLocation !== location) {
+      window.requestAnimationFrame(() => {
+        document.getElementById("main-content")?.focus({ preventScroll: true });
+      });
+    }
+    lastFocusedLocation = location;
+  }, [isFallback, location]);
+
   const settings = data?.settings ?? {};
   const siteTitle = settings.site_title || "";
   const siteTagline = settings.site_tagline || "";
@@ -56,8 +93,8 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
     while (pathname.length > 1 && pathname.endsWith("/")) {
       pathname = pathname.slice(0, -1);
     }
-    updatePageMetadata(pathname || "/", data?.guides ?? [], siteTitle);
-  }, [data?.guides, location, siteTitle]);
+    updatePageMetadata(pathname || "/", data?.guides ?? [], siteTitle, handouts ?? []);
+  }, [data?.guides, handouts, location, siteTitle]);
 
   const nav = [
     { label: "Training", href: "/training/", id: "training" },
@@ -149,6 +186,22 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
           </nav>
         </div>
       </header>
+      {isOffline && (
+        <div
+          className="offline-bar"
+          role="status"
+          aria-live="polite"
+          data-testid="status-offline-banner"
+        >
+          <div className="wrap">
+            <p>
+              You are offline. Previously loaded tax figures, IRS letters and rejects, handouts,
+              and calculators remain available. Live search and the Tax law assistant require an
+              internet connection.
+            </p>
+          </div>
+        </div>
+      )}
       <main id="main-content" tabIndex={-1}>
         {children}
       </main>

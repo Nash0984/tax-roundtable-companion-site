@@ -148,6 +148,62 @@ const PAGES: Array<Pick<SearchDocument, "id" | "title" | "summary" | "href" | "k
     href: "/taxpayer-resources/",
     keywords: "litc tas taxpayer advocate pub 4134 form 911 offset bypass refund obr cnc offer in compromise oic 6 year compliance",
   },
+  {
+    id: "page-aca-payback",
+    title: "ACA Form 1095-A payback cliff check",
+    summary: "Checks household MAGI against the 400% FPL cliff and IRA or HSA mitigation options for 2026.",
+    href: "/tools/?tab=aca-payback",
+    keywords: "aca 1095-a 1095a 8962 aptc payback cliff fpl ira hsa marketplace",
+  },
+  {
+    id: "page-gig-schedule-c",
+    title: "Gig and rideshare Schedule C scope & mileage",
+    summary: "Split-year 2026 mileage calculator and VITA Schedule C out-of-scope check.",
+    href: "/tools/?tab=gig-schedule-c",
+    keywords: "gig rideshare uber lyft doordash schedule c mileage 1099-nec 1099-k 1099k expenses",
+  },
+  {
+    id: "page-unbanked-refund",
+    title: "Unbanked refund and Form 8888 router",
+    summary: "Safe direct deposit, Bank On, prepaid card, and split-refund guidance with zero bank numbers.",
+    href: "/tools/?tab=unbanked-refund",
+    keywords: "unbanked bank on form 8888 split refund direct deposit cp53e",
+  },
+  {
+    id: "page-intake-qr-slip",
+    title: "Form 13614-C & Form 8867 intake slip",
+    summary: "Generates certification tier, documents to verify, and Quality Review checkpoints.",
+    href: "/tools/?tab=intake-qr-slip",
+    keywords: "13614-c 13614c 8867 intake slip qr checkpoints certification",
+  },
+  {
+    id: "page-qr-runner",
+    title: "Form 15373 Quality Review runner",
+    summary: "Interactive 18-point Pub. 5838 / Form 15373 quality review checklist with copyable note.",
+    href: "/tools/?tab=qr-runner",
+    keywords: "15373 form 15373 quality review qr checklist pub 5838 18 point",
+  },
+  {
+    id: "page-filing-status",
+    title: "Filing status decision tree",
+    summary: "Determines Single, MFJ, MFS, Head of Household (including considered-unmarried), or QSS.",
+    href: "/tools/?tab=filing-status",
+    keywords: "filing status single mfj mfs hoh head of household qss considered unmarried nonresident alien spouse pub 501",
+  },
+  {
+    id: "page-education-credits",
+    title: "Education credits (AOTC vs. LLC) estimator",
+    summary: "Compares Form 8863 American Opportunity and Lifetime Learning credits with phaseouts and SSN rules.",
+    href: "/tools/?tab=education-credits",
+    keywords: "form 8863 8863 1098-t 1098t aotc american opportunity llc lifetime learning education credit",
+  },
+  {
+    id: "page-ss-tax",
+    title: "Social Security taxation (SSA-1099) estimator",
+    summary: "Calculates provisional income and the taxable share of Social Security benefits (0%, 50%, 85%).",
+    href: "/tools/?tab=ss-tax",
+    keywords: "ssa-1099 ssa1099 social security taxable provisional income pub 915 line 6b",
+  },
 ];
 
 export function taxNumberDocuments(parameters: readonly TaxParameterRecord[]): SearchDocument[] {
@@ -302,22 +358,51 @@ function queryTerms(query: string): string[] {
   return [...new Set((useful.length > 0 ? useful : terms).map(stem))];
 }
 
+/** Normalizes spaced IRS codes and abbreviations anywhere in a query. */
+export function normalizeIrsCodes(raw: string): string {
+  return raw
+    .replace(/\bsched(?:ule)?\s+([0-9]+[a-z]?|[a-z])\b/g, "schedule $1")
+    .replace(/\bsch\s+([0-9]+)\s+([a-z])\b/g, "schedule $1$2")
+    .replace(/\bsch\s+([0-9]+[a-z]?|[a-z])\b/g, "schedule $1")
+    .replace(/\b(cp|lt|ind|f|w|form)\s+(\d{1,5})\s+([a-z]{1,2})\b/g, "$1$2$3")
+    .replace(/\b(cp|lt|ind|w)\s+(\d{1,5}[a-z]?)\b/g, "$1$2")
+    .replace(/\b(\d{3,4})\s+([a-z]{1,2})\b/g, "$1$2")
+    .replace(/\b([a-z]\d{4})\s+(\d{3})\b/g, "$1$2");
+}
+
 /** The typed words, then the same words with each everyday phrase swapped for the site's words. */
 export function expandQuery(query: string, synonyms: readonly Synonym[]): string[][] {
-  const text = ` ${query.toLowerCase().replace(/[’]/g, "'").replace(/[?!.]+(?=\s|$)/g, "").split(/\s+/).filter(Boolean).join(" ")} `;
-  const versions = [text];
+  const cleaned = query
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[?!.]+(?=\s|$)/g, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(" ");
+  const text = ` ${cleaned} `;
+  const normalizedText = ` ${normalizeIrsCodes(cleaned)} `;
+  const versions = normalizedText !== text ? [text, normalizedText] : [text];
   // Longest phrase first, so "education credit" wins over a shorter phrase inside it.
-  const phrases = synonyms
-    .filter((item) => text.includes(` ${item.phrase} `))
-    .sort((a, b) => b.phrase.length - a.phrase.length);
-  for (const { phrase, means } of phrases) {
-    for (const meaning of means) versions.push(text.replace(` ${phrase} `, ` ${meaning} `));
+  const sourcePool = normalizedText !== text ? [text, normalizedText] : [text];
+  for (const base of sourcePool) {
+    const phrases = synonyms
+      .filter((item) => base.includes(` ${item.phrase} `))
+      .sort((a, b) => b.phrase.length - a.phrase.length);
+    for (const { phrase, means } of phrases) {
+      for (const meaning of means) versions.push(base.replace(` ${phrase} `, ` ${meaning} `));
+    }
   }
   const terms = versions.map(queryTerms);
   const joined = text.replace(/[^a-z0-9]+/g, "");
-  // "cp 75" is printed CP75. Needs letters and then digits: matches "cp75", rejects "2026" and "tips".
-  if (/^[a-z]{1,4}\d+[a-z]?$/.test(joined)) terms.push([joined]);
-  return terms.filter((list) => list.length > 0);
+  // "cp 75" is printed CP75, "5071 c" is 5071C.
+  if (/^(?:[a-z]{1,4}\d+[a-z]?|\d{3,5}[a-z]{1,2})$/.test(joined)) terms.push([joined]);
+  const deduped = new Map<string, string[]>();
+  for (const list of terms) {
+    if (list.length === 0) continue;
+    const key = list.join(" ");
+    if (!deduped.has(key)) deduped.set(key, list);
+  }
+  return [...deduped.values()];
 }
 
 interface Indexed {

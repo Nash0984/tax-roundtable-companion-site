@@ -75,10 +75,23 @@ export function findLettersAndRejects(entries: LookupEntry[], query: string): Lo
     const sameRule = base ? entries.filter((entry) => entry.codes.some((item) => item.startsWith(`${base}-`))) : [];
     if (sameRule.length > 0) return sameRule;
   }
-  // A code inside a question: "what does cp 2000 mean" tries CP, CP2000 and 2000MEAN.
+  // A code inside a question: "what does cp 2000 mean", "client got 5071 c letter", or "f 8962 070".
   const typed = text.split(/\s+/).map(squash).filter(Boolean);
-  const inside = new Set(typed.flatMap((word, i) => [word, word + (typed[i + 1] ?? "")]));
-  const named = entries.filter((entry) => entry.codes.some((item) => inside.has(squash(item))));
+  const inside = new Set(
+    typed.flatMap((word, i) => [
+      word,
+      word + (typed[i + 1] ?? ""),
+      word + (typed[i + 1] ?? "") + (typed[i + 2] ?? ""),
+    ]),
+  );
+  const named = entries.filter((entry) =>
+    entry.codes.some((item) => {
+      const clean = squash(item);
+      if (inside.has(clean)) return true;
+      const base = item.toUpperCase().replace(/-\d{2}$/, "");
+      return base !== item.toUpperCase() && inside.has(squash(base));
+    }),
+  );
   if (named.length > 0) return named;
 
   const all = text.split(/\s+/).map((word) => word.replace(/^[^a-z0-9$]+|[^a-z0-9%]+$/g, "")).filter(Boolean);

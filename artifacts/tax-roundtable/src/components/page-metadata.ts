@@ -4,6 +4,12 @@ export interface GuidePageMetadata {
   summary: string;
 }
 
+export interface HandoutPageMetadata {
+  id: string;
+  title: string;
+  summary: string;
+}
+
 export interface PageMetadata {
   title: string;
   description: string;
@@ -15,6 +21,14 @@ export interface FormattedPageMetadata extends PageMetadata {
 }
 
 export const DEFAULT_SITE_TITLE = "Free Tax Prep Roundtable";
+export const CANONICAL_ORIGIN = "https://tax-roundtable.cloud.run";
+
+export function canonicalUrlForPath(pathname: string, origin = CANONICAL_ORIGIN): string {
+  const cleanOrigin = origin.replace(/\/+$/, "");
+  const raw = pathname.trim().split("?")[0]?.split("#")[0] ?? "/";
+  const trimmed = raw.replace(/^\/+|\/+$/g, "");
+  return trimmed ? `${cleanOrigin}/${trimmed}/` : `${cleanOrigin}/`;
+}
 
 const pages: Record<string, PageMetadata> = {
   "/": {
@@ -161,6 +175,7 @@ export function resolvePageMetadata(
   pathname: string,
   guides: GuidePageMetadata[],
   siteTitle: string,
+  handouts: HandoutPageMetadata[] = [],
 ): PageMetadata {
   const printGuideMatch = pathname.match(/^\/guides\/([^/]+)\/print$/);
   if (printGuideMatch) {
@@ -188,7 +203,16 @@ export function resolvePageMetadata(
 
   const handoutMatch = pathname.match(/^\/handouts\/([^/]+)$/);
   if (handoutMatch) {
-    return { ...pages["/handouts"], title: `Handout: ${handoutMatch[1].replaceAll("-", " ")}` };
+    const handoutId = handoutMatch[1];
+    const handout = handouts.find((item) => item.id === handoutId);
+    if (handout) {
+      return {
+        ...pages["/handouts"],
+        title: plainText(handout.title),
+        description: plainText(handout.summary) || pages["/handouts"].description,
+      };
+    }
+    return { ...pages["/handouts"], title: `Handout: ${handoutId.replaceAll("-", " ")}` };
   }
 
   const page = pages[pathname];
@@ -212,8 +236,9 @@ export function getFormattedPageMetadata(
   pathname: string,
   guides: GuidePageMetadata[] = [],
   siteTitle = DEFAULT_SITE_TITLE,
+  handouts: HandoutPageMetadata[] = [],
 ): FormattedPageMetadata {
-  const page = resolvePageMetadata(pathname, guides, siteTitle);
+  const page = resolvePageMetadata(pathname, guides, siteTitle, handouts);
   return {
     ...page,
     title: formatPageTitle(page.title, siteTitle),
@@ -224,16 +249,21 @@ export function updatePageMetadata(
   pathname: string,
   guides: GuidePageMetadata[],
   siteTitle: string,
+  handouts: HandoutPageMetadata[] = [],
 ): void {
-  const page = getFormattedPageMetadata(pathname, guides, siteTitle);
+  const page = getFormattedPageMetadata(pathname, guides, siteTitle, handouts);
+  const canonicalUrl = canonicalUrlForPath(pathname);
 
   document.title = page.title;
   setMetaContent('meta[name="description"]', page.description);
   setMetaContent('meta[property="og:title"]', page.title);
   setMetaContent('meta[property="og:description"]', page.description);
+  setMetaContent('meta[property="og:url"]', canonicalUrl);
   setMetaContent('meta[name="twitter:title"]', page.title);
   setMetaContent('meta[name="twitter:description"]', page.description);
   setMetaContent('meta[name="robots"]', page.noIndex ? "noindex, nofollow" : "index, follow");
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (canonical) canonical.href = canonicalUrl;
 }
 
 function setMetaContent(selector: string, content: string): void {

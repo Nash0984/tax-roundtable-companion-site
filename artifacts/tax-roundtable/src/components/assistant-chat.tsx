@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUp,
   Check,
   ChevronDown,
   Copy,
+  Flag,
   Maximize2,
+  Printer,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -16,6 +19,7 @@ import { Link } from "wouter";
 import { SourceInfoTooltip } from "@/components/source-info-tooltip";
 import { useAssistantChat } from "@/lib/assistant-context";
 import {
+  buildReportCorrectionHref,
   fetchAssistantStatus,
   useSiteData,
   type AssistantEvidenceItemData,
@@ -166,8 +170,33 @@ export function AssistantChat({
   const [openSourcesByTurn, setOpenSourcesByTurn] = useState<Record<string, boolean>>({});
   const [highlightedSource, setHighlightedSource] = useState<{ turnId: string; index: number } | null>(null);
   const [copiedTurnId, setCopiedTurnId] = useState<string | null>(null);
+  const [printTurn, setPrintTurn] = useState<{
+    question: string;
+    answer: string;
+    evidence: AssistantEvidenceItemData[];
+  } | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    function handleAfterPrint() {
+      document.body.classList.remove("printing-assistant-sheet");
+      setPrintTurn(null);
+    }
+    window.addEventListener("afterprint", handleAfterPrint);
+    return () => {
+      window.removeEventListener("afterprint", handleAfterPrint);
+      document.body.classList.remove("printing-assistant-sheet");
+    };
+  }, []);
+
+  function printTurnSheet(question: string, answer: string, evidence: AssistantEvidenceItemData[]) {
+    setPrintTurn({ question, answer: answer.trim(), evidence });
+    document.body.classList.add("printing-assistant-sheet");
+    window.setTimeout(() => {
+      window.print();
+    }, 60);
+  }
 
   function copyTurnAnswer(turnId: string, answer: string, evidence: AssistantEvidenceItemData[]) {
     const cleanText = answer.trim();
@@ -338,6 +367,25 @@ export function AssistantChat({
                             </>
                           )}
                         </button>
+                        <button
+                          type="button"
+                          className="figures-action-btn"
+                          onClick={() => printTurnSheet(turn.question, displayAnswer, turn.evidence)}
+                        >
+                          <Printer size={14} aria-hidden="true" />
+                          <span>Print sheet</span>
+                        </button>
+                        <Link
+                          className="figures-action-btn"
+                          href={buildReportCorrectionHref({
+                            pub: turn.evidence[0]?.title ?? "Tax law assistant answer",
+                            note: `Assistant question: ${turn.question.slice(0, 180)}`,
+                            source: turn.evidence[0]?.primarySources[0]?.url,
+                          })}
+                        >
+                          <Flag size={14} aria-hidden="true" />
+                          <span>Flag citation</span>
+                        </Link>
                       </div>
                     )}
 
@@ -388,7 +436,7 @@ export function AssistantChat({
         )}
         {statusQuery.error && (
           <p className="chat-warning" role="status">
-            Live assistant status is unavailable. You can still ask a question—if a cited answer isn&apos;t available, we&apos;ll let you know.
+            Live assistant status is unavailable. You can still ask a question: if a cited answer isn&apos;t available, we&apos;ll let you know.
           </p>
         )}
         <div className="chat-input-box">
@@ -489,6 +537,43 @@ export function AssistantChat({
           <SourceInfoTooltip variant="privacy" />
         </div>
       </form>
+      {printTurn &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <article className="assistant-print-sheet" aria-hidden="true">
+            <h2>Free Tax Prep Roundtable: Cited reference sheet</h2>
+            <p>
+              <strong>Question:</strong> {printTurn.question}
+            </p>
+            <h3>Answer</h3>
+            {printTurn.answer
+              .split(/\n+/)
+              .map((line) => line.trim())
+              .filter(Boolean)
+              .map((paragraph, idx) => (
+                <p key={idx}>{paragraph}</p>
+              ))}
+            {printTurn.evidence.length > 0 && (
+              <>
+                <h3>Sources</h3>
+                <ol>
+                  {printTurn.evidence.map((item) => (
+                    <li key={item.id}>
+                      <strong>{item.title}</strong>
+                      {item.section ? ` (${item.section})` : ""}
+                      {item.taxYear ? `, Tax Year ${item.taxYear}` : ""}
+                      {item.primarySources[0]?.url ? ` | ${item.primarySources[0].url}` : ""}
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+            <p className="assistant-print-privacy">
+              Zero-PII reference sheet. Do not write client names, SSNs, ITINs, or bank numbers.
+            </p>
+          </article>,
+          document.body,
+        )}
     </div>
   );
 }
