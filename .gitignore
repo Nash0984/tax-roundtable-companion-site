@@ -59,3 +59,7 @@ Thumbs.db
 .env.*
 !.env.example
 firebase-applet-config.json
+
+# Removed legacy Next.js/Vercel backup (archived in git history)
+.migration-backup/
+

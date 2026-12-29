@@ -14,7 +14,6 @@ A live, PostgreSQL-backed reference site for VITA and TCE volunteers, providing 
 - `lib/db` (`@workspace/db`) — PostgreSQL connection pool (`src/neon.ts`), SQL migrations (`migrations/`), and seeds (`seeds/`).
 - `lib/api-spec`, `lib/api-zod`, `lib/api-client-react` — shared API schema, Zod validators, and React Query client.
 - `scripts` (`@workspace/scripts`) — maintenance and validation scripts (`validate:gitbook`, `export:sample-guides`).
-- `.migration-backup/` — original imported Next.js/Vercel source (**read-only reference; never edit**).
 
 ## Toolchain & Package Manager
 

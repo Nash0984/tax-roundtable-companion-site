@@ -14,7 +14,6 @@ The project is a pnpm workspace monorepo using Node.js 24 and TypeScript 5.9:
 | `lib/api-spec/` | OpenAPI 3.1 specification and Orval codegen config | OpenAPI 3.1.0 (`openapi.yaml`), Orval |
 | `lib/api-zod/` | Generated Zod schemas from OpenAPI | TypeScript, Zod |
 | `lib/api-client-react/` | Generated React Query API client | TypeScript, React Query |
-| `.migration-backup/` | Read-only archive of the original Next.js/Vercel repository | Next.js App Router (reference only — do not edit) |
 
 ## Core Architectural Principles
 

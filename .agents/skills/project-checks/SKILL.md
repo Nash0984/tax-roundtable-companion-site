@@ -62,5 +62,5 @@ For fast inner-loop checks (audit, GitBook validation, and typecheck only):
 
 - All unit tests and builds above run without requiring `DATABASE_URL` (or the legacy `NEON_DATABASE_URL` fallback).
 - Database migration and live-route integration tests run in GitHub Actions CI against a throwaway `pgvector/pgvector:pg16` service via `DB_UPDATES_TEST_URL`, and skip locally when `DB_UPDATES_TEST_URL` is unset. Never point `DB_UPDATES_TEST_URL` at the live Cloud SQL database.
-- Never edit `.migration-backup/` or weaken `minimumReleaseAge: 1440` in `pnpm-workspace.yaml` to make checks pass.
+- Never weaken `minimumReleaseAge: 1440` in `pnpm-workspace.yaml` to make checks pass.
 - Pushing or merging to `main` automatically deploys to Google Cloud Run (`https://tax-roundtable.cloud.run`) via Cloud Build; verify `/api/healthz` after rollout.

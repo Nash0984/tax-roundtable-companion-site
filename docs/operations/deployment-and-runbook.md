@@ -55,7 +55,7 @@ Every push or merge to `main` on `Nash0984/tax-roundtable-companion-site` automa
 ## Storage Options: Cloud SQL PostgreSQL vs. Legacy Stores
 
 - **Relational PostgreSQL on Google Cloud SQL (current monorepo)**: Uses `DATABASE_URL` (with legacy `NEON_DATABASE_URL` fallback in `lib/db/src/neon.ts`) against Cloud SQL for PostgreSQL 16 (`tax-roundtable-prod:us-east1:tax-roundtable-db`, database `tax_roundtable`), with the relational schema starting in `lib/db/migrations/0002-relational-reference-schema.sql` and verified reference seed data starting in `lib/db/seeds/0002-seed-verified-reference-data.sql`. Database connections stay strictly server-side inside `artifacts/api-server/`.
-- **Legacy document store (`.migration-backup/`)**: Used either a single Postgres `documents` table on Neon (`DATABASE_URL`) or Cloud Firestore when `DATABASE_URL` was unset, with `firestore.rules` blocking all browser writes.
+- **Legacy document store (archived in Git history)**: Used either a single Postgres `documents` table on Neon (`DATABASE_URL`) or Cloud Firestore when `DATABASE_URL` was unset, with `firestore.rules` blocking all browser writes.
 
 ## Production Setup Checklist (Google Cloud + Integrations)
 
