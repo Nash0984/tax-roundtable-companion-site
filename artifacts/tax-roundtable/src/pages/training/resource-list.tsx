@@ -1,3 +1,4 @@
+import { formatTopic } from "@/pages/training/format-topic";
 import { ArrowUpRight } from "lucide-react";
 import { External, safeHttpsHref } from "@/components/content-ui";
 import { plain, type TrainingStepResource } from "@/lib/site-data";
