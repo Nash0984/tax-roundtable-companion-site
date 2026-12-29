@@ -6,8 +6,13 @@ updates:
       interval: "weekly"
       day: "monday"
     cooldown:
-      default-days: 3
+      # Match pnpm-workspace.yaml minimumReleaseAge: 1440 (1 day)
+      default-days: 1
     open-pull-requests-limit: 5
+    ignore:
+      # @uswds/uswds 3.14.0 requires Sass 1.x features removed in Dart Sass 2.x.
+      - dependency-name: "sass"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         patterns:
