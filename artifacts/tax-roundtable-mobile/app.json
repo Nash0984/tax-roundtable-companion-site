@@ -12,7 +12,36 @@
       "bundleIdentifier": "com.taxroundtable.mobile"
     },
     "android": {
-      "package": "com.taxroundtable.mobile"
+      "package": "com.taxroundtable.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#162e51"
+      },
+      "edgeToEdgeEnabled": true,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "tax-roundtable.cloud.run",
+              "pathPrefix": "/figures"
+            },
+            {
+              "scheme": "https",
+              "host": "tax-roundtable.cloud.run",
+              "pathPrefix": "/letters-and-rejects"
+            },
+            {
+              "scheme": "https",
+              "host": "tax-roundtable.cloud.run",
+              "pathPrefix": "/assistant"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/images/icon.png",
