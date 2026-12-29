@@ -22,6 +22,9 @@
 
 ## About this site
 
+- [Taxpayer resources (LITC & TAS)](/taxpayer-resources/): Low Income Taxpayer Clinic and Taxpayer Advocate Service referral guide.
+- [Mobile and Android app](/mobile/): Companion app installation, Android App Links, and offline web caching overview.
 - [Privacy](/privacy/): What the site stores and the personal details it blocks.
 - [Accessibility](/accessibility/): How the site was checked for accessibility and how to report a problem.
+- [Security contact](/.well-known/security.txt): Responsible disclosure policy and security advisory contact.
 - [Sitemap](/sitemap.xml): Every public page, including each guide and handout.

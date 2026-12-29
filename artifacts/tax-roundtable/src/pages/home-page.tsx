@@ -32,10 +32,10 @@ const HOME_ICON_MAP: Record<string, LucideIcon> = {
 };
 
 function HomePageContent({ data }: { data: SiteShellData }) {
-  const newest = [...data.guides]
-    .sort((a, b) => b.lastReviewedOn.localeCompare(a.lastReviewedOn))
+  const newest = data.guides
+    .toSorted((a, b) => b.lastReviewedOn.localeCompare(a.lastReviewedOn))
     .slice(0, 4);
-  const tasks = [...data.prompts]
+  const tasks = data.prompts
     .filter((p) => p.placement === "home_task")
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   const primaryTasks = tasks.slice(0, 4);

@@ -33,4 +33,11 @@ COPY --from=build /app/lib/db/seeds ./db/seeds
 USER node
 EXPOSE 8080
 
+LABEL org.opencontainers.image.title="Free Tax Prep Roundtable" \
+      org.opencontainers.image.source="https://github.com/Nash0984/tax-roundtable-companion-site" \
+      org.opencontainers.image.licenses="MIT"
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 8080) + '/api/livez').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+
 CMD ["node", "--enable-source-maps", "dist/index.mjs"]
