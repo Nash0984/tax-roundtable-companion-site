@@ -78,7 +78,7 @@ export default function FiguresScreen() {
     if (!primary) return;
     if (Platform.OS !== "web") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await Share.share({
-      message: `${row.label} (TY ${primary.taxYear}): ${primary.valueText} — ${primary.authorityCitation}`,
+      message: `${row.label} (TY ${primary.taxYear}): ${primary.valueText} (${primary.authorityCitation})`,
     });
   };
 
@@ -145,7 +145,7 @@ export default function FiguresScreen() {
                     TY {currentYear}
                   </Text>
                   <Text style={[styles.valCurrent, { color: colors.primary }]}>
-                    {item.current?.valueText ?? "—"}
+                    {item.current?.valueText ?? "-"}
                   </Text>
                 </View>
                 <View style={styles.valCol}>
@@ -153,7 +153,7 @@ export default function FiguresScreen() {
                     TY {priorYear}
                   </Text>
                   <Text style={[styles.valPrior, { color: colors.mutedForeground }]}>
-                    {item.prior?.valueText ?? "—"}
+                    {item.prior?.valueText ?? "-"}
                   </Text>
                 </View>
                 {item.deltaLabel && (
