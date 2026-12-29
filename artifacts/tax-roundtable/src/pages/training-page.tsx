@@ -16,6 +16,9 @@ import {
 import { SiteWalkthrough } from "@/components/site-walkthrough";
 import { RoleCard } from "@/pages/training/role-card";
 import { RolePath } from "@/pages/training/role-path";
+import { formatTopic } from "@/pages/training/format-topic";
+import { ResourceList } from "@/pages/training/resource-list";
+import { StepCard } from "@/pages/training/step-card";
 import {
   plain,
   useSiteData,
@@ -40,14 +43,6 @@ function readProgress(year: number, validIds: string[]) {
   } catch {
     return [];
   }
-}
-
-function formatTopic(topic: string) {
-  return topic
-    .split("-")
-    .filter(Boolean)
-    .map((word) => word[0]?.toUpperCase() + word.slice(1))
-    .join(" ");
 }
 
 function TrainingPageContent({ data }: { data: SiteShellData & SiteTrainingData }) {
