@@ -153,6 +153,53 @@ function getConfiguredRulesApiBaseUrl(): string | null {
   }
 }
 
+export function parseSharedRulesPayload(
+  payload: unknown,
+  baseUrl: string,
+): CandidateEvidence[] {
+  const rules =
+    payload && typeof payload === "object" && Array.isArray((payload as { rules?: unknown }).rules)
+      ? ((payload as { rules: unknown[] }).rules as Record<string, unknown>[])
+      : [];
+  const today = new Date().toISOString().slice(0, 10);
+  return rules.flatMap((rule): CandidateEvidence[] => {
+    if (!rule || typeof rule !== "object") return [];
+    const ruleId =
+      typeof rule.rule_id === "string"
+        ? rule.rule_id.trim()
+        : typeof rule.id === "string"
+          ? rule.id.trim()
+          : "";
+    const rawSummary = typeof rule.summary === "string" ? rule.summary.trim() : "";
+    const rawTitle = typeof rule.title === "string" ? rule.title.trim() : "";
+    const text = rawSummary || rawTitle;
+    if (!ruleId || !text) return [];
+    const jurisdiction =
+      typeof rule.jurisdiction === "string" && rule.jurisdiction.trim()
+        ? rule.jurisdiction.trim()
+        : "federal";
+    const program =
+      typeof rule.program === "string" && rule.program.trim() ? rule.program.trim() : "tax";
+    const effectiveFrom = toIsoDate(rule.firstEffective) || toIsoDate(rule.effective_from) || null;
+    const asOf = toIsoDate(rule.updated_at) || effectiveFrom || today;
+    return [
+      {
+        id: `shared_rule:${ruleId}`,
+        kind: "shared_rule",
+        title: `${program.toUpperCase()} rule (${jurisdiction})`,
+        section: ruleId,
+        text,
+        url: `${baseUrl}/v1/rules/${encodeURIComponent(ruleId)}`,
+        taxYear: null,
+        effectiveFrom,
+        asOf,
+        primarySources: [],
+        boost: 1.35,
+      },
+    ];
+  });
+}
+
 async function fetchSharedRulesCandidates(
   question: string,
   baseUrl: string,
@@ -169,30 +216,8 @@ async function fetchSharedRulesCandidates(
       signal: AbortSignal.timeout(5_000),
     });
     if (!res.ok) return [];
-    const payload = (await res.json()) as { rules?: Record<string, unknown>[] };
-    const rules = Array.isArray(payload.rules) ? payload.rules : [];
-    return rules.flatMap((rule): CandidateEvidence[] => {
-      const ruleId = typeof rule.rule_id === "string" ? rule.rule_id : typeof rule.id === "string" ? rule.id : "";
-      const summary = typeof rule.summary === "string" ? rule.summary.trim() : "";
-      if (!ruleId || !summary) return [];
-      const jurisdiction = typeof rule.jurisdiction === "string" ? rule.jurisdiction : "federal";
-      const program = typeof rule.program === "string" ? rule.program : "tax";
-      return [
-        {
-          id: `shared_rule:${ruleId}`,
-          kind: "shared_rule",
-          title: `${program.toUpperCase()} rule (${jurisdiction})`,
-          section: ruleId,
-          text: summary,
-          url: `${baseUrl}/v1/rules/${encodeURIComponent(ruleId)}`,
-          taxYear: null,
-          effectiveFrom: null,
-          asOf: toIsoDate(rule.updated_at) || new Date().toISOString().slice(0, 10),
-          primarySources: [],
-          boost: 1.35,
-        },
-      ];
-    });
+    const payload: unknown = await res.json();
+    return parseSharedRulesPayload(payload, baseUrl);
   } catch {
     return [];
   }
