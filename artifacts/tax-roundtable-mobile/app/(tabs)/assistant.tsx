@@ -310,7 +310,7 @@ export default function AssistantScreen() {
             setPrivacyError(null);
           }}
           accessibilityLabel="Ask a tax question"
-          blurOnSubmit={false}
+          submitBehavior="newline"
           multiline
           maxLength={1500}
         />
