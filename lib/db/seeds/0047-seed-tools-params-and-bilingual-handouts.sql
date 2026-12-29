@@ -84,7 +84,7 @@ SET
 ]'::jsonb,
   reviewed_on = '2026-12-29',
   updated_at = now()
-WHERE id = 'notice-proof-checklist-cp75-5071c-4883c';
+WHERE id = 'notice-proof-checklist-cp75-5071c-4883c' AND title = 'Frozen-refund & identity check proof checklist (CP75, 5071C, 4883C)' AND strpos(sections::text, 'Español:') = 0;
 
 UPDATE handouts
 SET
@@ -131,7 +131,7 @@ SET
 ]'::jsonb,
   reviewed_on = '2026-12-29',
   updated_at = now()
-WHERE id = 'litc-warm-handoff-brief';
+WHERE id = 'litc-warm-handoff-brief' AND title = 'Low Income Taxpayer Clinic (LITC) warm-handoff sheet' AND strpos(sections::text, 'Español:') = 0;
 
 UPDATE handouts
 SET
@@ -217,7 +217,7 @@ SET
 ]'::jsonb,
   reviewed_on = '2026-12-29',
   updated_at = now()
-WHERE id = 'you-owe-now-what';
+WHERE id = 'you-owe-now-what' AND title = 'You owe tax. Now what?' AND strpos(sections::text, 'Español:') = 0;
 
 UPDATE handouts
 SET
@@ -273,7 +273,7 @@ SET
 ]'::jsonb,
   reviewed_on = '2026-12-29',
   updated_at = now()
-WHERE id = 'rejected-return-steps';
+WHERE id = 'rejected-return-steps' AND title = 'Rejected return: tell the client and check signatures' AND strpos(sections::text, 'Español:') = 0;
 
 INSERT INTO search_synonyms (phrase, means)
 VALUES
