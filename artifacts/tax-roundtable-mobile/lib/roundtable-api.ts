@@ -33,6 +33,21 @@ export interface RejectCodeItem {
   verifiedOn: string;
 }
 
+export interface IrsLetterItem {
+  id: string;
+  codes: string[];
+  title: string;
+  summary: string;
+  replyNeeded: boolean;
+  deadline: string;
+  steps: string[];
+  papers: string[];
+  siteNote: string;
+  keywords: string[];
+  sources: { label: string; url: string }[];
+  verifiedOn: string;
+}
+
 export interface HotTopicItem {
   topicAreaId: string;
   topicName: string;
@@ -58,6 +73,7 @@ export interface MobileBootstrapData {
   contentAsOf: string;
   activeTaxYear: number;
   parameters: TaxParameterItem[];
+  letters: IrsLetterItem[];
   rejectCodes: RejectCodeItem[];
   hotTopics: HotTopicItem[];
   guides: GuideSummary[];
@@ -109,8 +125,8 @@ export function getApiBaseUrl(): string {
   const productionUrl = getConfiguredProductionUrl();
   const isDev = typeof __DEV__ !== "undefined" ? __DEV__ : process.env.NODE_ENV !== "production";
 
-  // Production native builds (TestFlight / App Store / release) always target the Cloud Run production service
-  // rather than any temporary Replit development domain.
+  // Production native builds always target the Cloud Run production service
+  // rather than any temporary development domain.
   if (!isDev && Platform.OS !== "web") {
     return productionUrl;
   }
@@ -132,7 +148,9 @@ export function getApiEnvironmentInfo(): { baseUrl: string; isProduction: boolea
   const productionUrl = getConfiguredProductionUrl();
   return {
     baseUrl,
-    isProduction: baseUrl === productionUrl || !baseUrl.includes(".replit.dev"),
+    isProduction:
+      baseUrl === productionUrl ||
+      (!baseUrl.includes("localhost") && !baseUrl.includes("127.0.0.1")),
   };
 }
 
@@ -186,7 +204,7 @@ export async function fetchMobileBootstrap(): Promise<MobileBootstrapData> {
     fetchBootstrapJson<Pick<MobileBootstrapData, "parameters">>(
       `${baseUrl}/api/site/figures`
     ),
-    fetchBootstrapJson<Pick<MobileBootstrapData, "rejectCodes">>(
+    fetchBootstrapJson<Pick<MobileBootstrapData, "letters" | "rejectCodes">>(
       `${baseUrl}/api/site/letters-and-rejects`
     ),
     fetchBootstrapJson<Pick<MobileBootstrapData, "hotTopics"> | HotTopicItem[]>(
@@ -203,6 +221,7 @@ export async function fetchMobileBootstrap(): Promise<MobileBootstrapData> {
     contentAsOf: shell.contentAsOf ?? "",
     activeTaxYear: shell.activeTaxYear ?? 2026,
     parameters: Array.isArray(figures.parameters) ? figures.parameters : [],
+    letters: Array.isArray(lettersAndRejects.letters) ? lettersAndRejects.letters : [],
     rejectCodes: Array.isArray(lettersAndRejects.rejectCodes) ? lettersAndRejects.rejectCodes : [],
     hotTopics: hotTopicsList,
     guides: Array.isArray(shell.guides) ? shell.guides : [],

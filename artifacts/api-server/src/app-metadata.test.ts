@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  buildAndroidAssetLinks,
   isAllowedCorsOrigin,
   metadataFromGuideRow,
   updateGuideMetadata,
@@ -88,3 +89,29 @@ describe("CORS origin allow-list and site title cache", () => {
     assert.equal(readCachedSiteTitle(), null);
   });
 });
+
+describe("Android Digital Asset Links builder", () => {
+  const fp1 =
+    "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99";
+  const fp2 =
+    "11:22:33:44:55:66:77:88:99:00:AA:BB:CC:DD:EE:FF:11:22:33:44:55:66:77:88:99:00:AA:BB:CC:DD:EE:FF";
+
+  it("returns an empty array when unset or containing only invalid entries", () => {
+    assert.deepEqual(buildAndroidAssetLinks(undefined), []);
+    assert.deepEqual(buildAndroidAssetLinks("  , not-a-fingerprint , AA:BB "), []);
+  });
+
+  it("normalizes valid comma-separated SHA-256 fingerprints and skips malformed entries", () => {
+    assert.deepEqual(buildAndroidAssetLinks(` ${fp1} , bad-value , ${fp2} `), [
+      {
+        relation: ["delegate_permission/common.handle_all_urls"],
+        target: {
+          namespace: "android_app",
+          package_name: "com.taxroundtable.mobile",
+          sha256_cert_fingerprints: [fp1.toUpperCase(), fp2.toUpperCase()],
+        },
+      },
+    ]);
+  });
+});
+

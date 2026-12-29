@@ -164,6 +164,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
             <Link href="/letters-and-rejects/">IRS letters and rejects</Link>
             <Link href="/prwora/">Refundable credits check</Link>
             <Link href="/tools/">Calculators and checks</Link>
+            <Link href="/mobile/">Mobile &amp; Android app</Link>
             <Link href="/handouts/">Handouts</Link>
             <Link href="/files/">Forms and checklists</Link>
             <Link href="/errata/">Publication corrections</Link>
