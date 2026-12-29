@@ -461,6 +461,9 @@ export function AssistantChat({
             onChange={(event) => setDraftQuestion(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey) {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) {
+                  return;
+                }
                 event.preventDefault();
                 void askQuestion(draftQuestion);
               }

@@ -29,38 +29,40 @@ export function SearchForm({
   }
   const id = `search-${label.replace(/\W/g, "").toLowerCase()}`;
   return (
-    <form className="search" onSubmit={submit}>
-      <label className="label label-lg" htmlFor={id}>
-        {label}
-      </label>
-      <div className="search-row">
-        <div className="search-field">
-          <Search size={21} aria-hidden="true" />
-          <input
-            data-testid={`input-${id}`}
-            id={id}
-            className={`input${large ? " input-lg" : ""}`}
-            type="search"
-            value={value}
-            onChange={(event) => {
-              setValue(event.target.value);
-              if (error) setError("");
-            }}
-            aria-invalid={Boolean(error)}
-            aria-describedby={error ? `${id}-error` : undefined}
-            placeholder="CP75, IND-507, mileage or a topic"
-            maxLength={120}
-          />
+    <search>
+      <form className="search" onSubmit={submit}>
+        <label className="label label-lg" htmlFor={id}>
+          {label}
+        </label>
+        <div className="search-row">
+          <div className="search-field">
+            <Search size={21} aria-hidden="true" />
+            <input
+              data-testid={`input-${id}`}
+              id={id}
+              className={`input${large ? " input-lg" : ""}`}
+              type="search"
+              value={value}
+              onChange={(event) => {
+                setValue(event.target.value);
+                if (error) setError("");
+              }}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? `${id}-error` : undefined}
+              placeholder="CP75, IND-507, mileage or a topic"
+              maxLength={120}
+            />
+          </div>
+          <button data-testid={`button-${id}`} className="btn" type="submit">
+            Search
+          </button>
         </div>
-        <button data-testid={`button-${id}`} className="btn" type="submit">
-          Search
-        </button>
-      </div>
-      {error && (
-        <p id={`${id}-error`} data-testid="status-search-error" role="alert" className="hint">
-          {error}
-        </p>
-      )}
-    </form>
+        {error && (
+          <p id={`${id}-error`} data-testid="status-search-error" role="alert" className="hint">
+            {error}
+          </p>
+        )}
+      </form>
+    </search>
   );
 }

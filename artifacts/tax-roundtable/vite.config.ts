@@ -160,7 +160,7 @@ export default defineConfig(async ({ command }) => {
               fs: {
                 strict: true,
               },
-              // Outside Replit nothing routes /api to the API server, so the dev server does.
+              // Route /api requests to the local API server during Vite dev.
               proxy: {
                 '/api': {
                   target: process.env.API_PROXY_TARGET ?? 'http://localhost:8080',

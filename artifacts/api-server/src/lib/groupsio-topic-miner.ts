@@ -607,7 +607,7 @@ export async function fetchGroupsIoGroupAndSubgroups(options: {
       401,
       "missing_api_key",
       "",
-      "GROUPS_IO_API_KEY is not set. Add your Groups.io owner API key to Replit Secrets.",
+      "GROUPS_IO_API_KEY is not set. Configure it in Cloud Secret Manager or your environment.",
     );
   }
 
@@ -701,7 +701,7 @@ export async function fetchGroupsIoTopics(
       401,
       "missing_api_key",
       "",
-      "GROUPS_IO_API_KEY is not set. Add your Groups.io owner API key to Replit Secrets.",
+      "GROUPS_IO_API_KEY is not set. Configure it in Cloud Secret Manager or your environment.",
     );
   }
 

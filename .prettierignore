@@ -1,0 +1,8 @@
+dist/
+node_modules/
+pnpm-lock.yaml
+patches/
+.agents/
+lib/api-client-react/src/generated/
+lib/api-zod/src/generated/
+artifacts/tax-roundtable/public/
