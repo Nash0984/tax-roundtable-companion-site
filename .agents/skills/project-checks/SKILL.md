@@ -13,13 +13,28 @@ Run the same checks enforced by `.github/workflows/ci.yml` before pushing or ope
 
 ## Prerequisites
 
-- Ensure dependencies are installed with `pnpm` 10 (`10.26.1` via Corepack) to match `pnpm-lock.yaml`:
+- **Node.js 26** (`>=26 <27`, `.nvmrc`) and **`pnpm` 10 (`10.26.1`)**.
+- Bootstrap Node 26, `pnpm@10.26.1`, and workspace dependencies idempotently via:
 
 ```bash
-pnpm install --frozen-lockfile
+bash .agents/scripts/env-setup.sh
 ```
 
-## Steps
+## Quick Run (Recommended)
+
+Run the unified verification script (matches CI steps and supplies `BASE_PATH=/` for the Vite build):
+
+```bash
+./scripts/verify.sh
+```
+
+For fast inner-loop checks (audit, GitBook validation, and typecheck only):
+
+```bash
+./scripts/verify.sh --fast
+```
+
+## Individual Steps
 
 1. **Audit dependencies** (fails on high/critical vulnerabilities):
    ```bash
@@ -40,11 +55,12 @@ pnpm install --frozen-lockfile
 5. **Verify production builds**:
    ```bash
    NODE_ENV=production pnpm --filter @workspace/api-server run build
-   NODE_ENV=production PORT=20756 BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build
+   NODE_ENV=production BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build
    ```
 
 ## Notes
 
-- All unit tests and builds above run without requiring `NEON_DATABASE_URL`.
-- Never edit `.migration-backup/` or weaken `minimumReleaseAge` in `pnpm-workspace.yaml` to make checks pass.
-- Production deploys to Google Cloud Run (`tax-roundtable.cloud.run`) from `main`; verify `/api/healthz` after a deploy.
+- All unit tests and builds above run without requiring `DATABASE_URL` (or the legacy `NEON_DATABASE_URL` fallback).
+- Database migration and live-route integration tests run in GitHub Actions CI against a throwaway `pgvector/pgvector:pg16` service via `DB_UPDATES_TEST_URL`, and skip locally when `DB_UPDATES_TEST_URL` is unset. Never point `DB_UPDATES_TEST_URL` at the live Cloud SQL database.
+- Never edit `.migration-backup/` or weaken `minimumReleaseAge: 1440` in `pnpm-workspace.yaml` to make checks pass.
+- Pushing or merging to `main` automatically deploys to Google Cloud Run (`https://tax-roundtable.cloud.run`) via Cloud Build; verify `/api/healthz` after rollout.
