@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
+import { Link } from "wouter";
 import { ChoiceGroup } from "@/components/choice-group";
 import { External, InlineText, safeHttpsHref } from "@/components/content-ui";
 import { CopyNoteButton } from "@/components/copy-note-button";
@@ -370,12 +371,15 @@ function CreditsForm({
             </External>
             . The hold covers the whole refund.
           </li>
-          <li>The Premium Tax Credit and 530A accounts are outside this rule.</li>
+          <li>The Premium Tax Credit and 530A accounts are outside this rule, and refunds of federal income tax withheld from wages are not affected.</li>
           <li>
             If the EITC, Child Tax Credit or American Opportunity Credit was denied in an earlier year, the return may
             need <External href="https://www.irs.gov/forms-pubs/about-form-8862">Form 8862</External>.
           </li>
           <li>Volunteers do not decide immigration status or give legal advice.</li>
+          <li>
+            <Link href="/handouts/prwora-greeter-card-en-es/">Print bilingual EN/ES greeter card</Link> for intake.
+          </li>
         </ul>
       </section>
       <StatusList statuses={statuses} />

@@ -6,13 +6,17 @@ import {
   Calculator,
   Car,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   Compass,
   FileSpreadsheet,
   Globe2,
+  HeartPulse,
   Landmark,
+  Receipt,
   RotateCcw,
   Users,
+  Wallet,
 } from "lucide-react";
 import { Link } from "wouter";
 import { ChoiceGroup } from "@/components/choice-group";
@@ -36,6 +40,11 @@ import {
   TAXPAYER_ID_SEARCH_MESSAGE,
 } from "@/privacy/find-taxpayer-id-numbers";
 import {
+  DEFAULT_ACA_PAYBACK_PARAMS_2026,
+  evaluateAcaPayback,
+  type HsaCoverage,
+} from "@/tools/aca-payback-check";
+import {
   EMPTY_DEPENDENT_ANSWERS,
   evaluateDependent,
   isQualifyingChildRuledOut,
@@ -47,6 +56,16 @@ import {
   type YesNo,
 } from "@/tools/dependent-qualifier";
 import { freeFilingOptions, type FilingQuestions } from "@/tools/free-filing-options";
+import {
+  DEFAULT_SCHEDULE_C_PARAMS_2026,
+  evaluateScheduleC,
+  type ScheduleCOutOfScopeFlags,
+} from "@/tools/gig-schedule-c";
+import {
+  buildIntakeQrSlip,
+  EMPTY_INTAKE_FLAGS,
+  type IntakeSituationFlags,
+} from "@/tools/intake-qr-slip";
 import { priorTaxYears, refundDeadline } from "@/tools/refund-deadlines";
 import { schedule1ADeductions, type Schedule1AFilingStatus } from "@/tools/schedule-1a-deductions";
 import {
@@ -60,6 +79,10 @@ import {
   tippedOccupationCategories,
 } from "@/tools/tipped-occupations";
 import { typedNumber } from "@/tools/typed-number";
+import {
+  routeUnbankedRefund,
+  type AccountStatus,
+} from "@/tools/unbanked-refund-router";
 import { cleanVin, vinProblem } from "@/tools/vin";
 import { calculateW4Step3 } from "@/tools/w4-step3-credits";
 
@@ -73,7 +96,11 @@ type ToolTab =
   | "triage"
   | "refund-cutoff"
   | "dependent"
-  | "1099r";
+  | "1099r"
+  | "aca-payback"
+  | "gig-schedule-c"
+  | "unbanked-refund"
+  | "intake-qr-slip";
 
 interface VinDecodeApiResponse {
   vin: string;
@@ -560,9 +587,27 @@ function ChildAccountTool() {
         )}
       </div>
 
+      <div className="alert alert-info">
+        <p>
+          <strong>Public benefits &amp; disability planning:</strong> Under{" "}
+          <External href="https://secure.ssa.gov/apps10/poms.nsf/lnx/0501120250">
+            SSA POMS SI 01120.250
+          </External>
+          , families receiving SSI or means-tested Medicaid should check how restricted accounts
+          and distributions at age 18 affect resource limits. For eligible children with
+          disabilities, ask a benefits navigator about the Age-17 ABLE account rollover option
+          (IRC &sect; 529A / &sect; 530A). Separately, under 26 U.S.C. &sect; 6409, federal tax
+          refunds remain excluded from income for SNAP and Medicaid.
+        </p>
+      </div>
+
       <p className="hint">
-        Source: <External href="https://www.irs.gov/instructions/i4547">IRS instructions for Form 4547</External> ·{" "}
-        <Link href="/handouts/tax-refund-and-benefits/">Handout: refunds and public benefits</Link>
+        Source: <External href="https://www.irs.gov/instructions/i4547">IRS instructions for Form 4547</External>{" "}
+        ·{" "}
+        <External href="https://secure.ssa.gov/apps10/poms.nsf/lnx/0501120250">
+          SSA POMS SI 01120.250
+        </External>{" "}
+        · <Link href="/handouts/tax-refund-and-benefits/">Handout: refunds and public benefits</Link>
       </p>
     </div>
   );
@@ -1720,9 +1765,531 @@ function W4Step3Tool() {
   );
 }
 
+function parseAmount(raw: string): number | null {
+  const cleaned = typedNumber(raw);
+  if (!cleaned || cleaned === "-" || cleaned === ".") return null;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : null;
+}
+
+function AcaPaybackTool({ taxYear }: { taxYear: number }) {
+  const figures = useSiteFigures();
+  const [householdSize, setHouseholdSize] = useState("1");
+  const [magi, setMagi] = useState("");
+  const [aptc, setAptc] = useState("");
+  const [age50, setAge50] = useState<"no" | "yes">("no");
+  const [hsaCoverage, setHsaCoverage] = useState<HsaCoverage>("none");
+
+  const num = (key: string, fallback: number) => {
+    const match = figures.data?.parameters.find(
+      (p) => p.parameterKey === key && p.taxYear === taxYear,
+    );
+    return typeof match?.valueNumeric === "number" ? match.valueNumeric : fallback;
+  };
+  const params = {
+    fpl400Base: [
+      num("ptc_income_limit_household_1", DEFAULT_ACA_PAYBACK_PARAMS_2026.fpl400Base[0]),
+      num("ptc_income_limit_household_2", DEFAULT_ACA_PAYBACK_PARAMS_2026.fpl400Base[1]),
+      num("ptc_income_limit_household_3", DEFAULT_ACA_PAYBACK_PARAMS_2026.fpl400Base[2]),
+      num("ptc_income_limit_household_4", DEFAULT_ACA_PAYBACK_PARAMS_2026.fpl400Base[3]),
+    ] as [number, number, number, number],
+    fpl400ExtraPerson: DEFAULT_ACA_PAYBACK_PARAMS_2026.fpl400ExtraPerson,
+    iraLimitUnder50: num("ira_contribution_limit", DEFAULT_ACA_PAYBACK_PARAMS_2026.iraLimitUnder50),
+    iraLimit50Plus: num("ira_contribution_limit_50", DEFAULT_ACA_PAYBACK_PARAMS_2026.iraLimit50Plus),
+    hsaLimitSelf: num("hsa_limit_self", DEFAULT_ACA_PAYBACK_PARAMS_2026.hsaLimitSelf),
+    hsaLimitFamily: num("hsa_limit_family", DEFAULT_ACA_PAYBACK_PARAMS_2026.hsaLimitFamily),
+  };
+
+  const magiVal = parseAmount(magi);
+  const aptcVal = parseAmount(aptc);
+  const sizeVal = parseAmount(householdSize);
+  const ready = sizeVal !== null && sizeVal >= 1 && magiVal !== null && aptcVal !== null;
+  const result = ready
+    ? evaluateAcaPayback(
+        {
+          householdSize: sizeVal,
+          magi: magiVal,
+          annualAptc: aptcVal,
+          age50OrOlder: age50 === "yes",
+          hsaCoverage,
+        },
+        params,
+      )
+    : null;
+
+  const reset = () => {
+    setHouseholdSize("1");
+    setMagi("");
+    setAptc("");
+    setAge50("no");
+    setHsaCoverage("none");
+  };
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>Form 1095-A and 2026 APTC payback check</h2>
+        <p className="hint">
+          Starting with 2026 returns, there is no repayment cap for extra advance Premium Tax
+          Credit (APTC). Over 400% of the federal poverty line, all advance credit must be paid
+          back (48 states and DC; Alaska and Hawaii have higher limits). Nothing entered leaves
+          your browser.
+        </p>
+      </div>
+      <div className="grid-2">
+        <NumberField
+          label="Tax household size (1 to 10)"
+          hint="Example: 1"
+          value={householdSize}
+          onChange={setHouseholdSize}
+        />
+        <NumberField
+          label="Estimated household MAGI ($)"
+          hint="Example: 65,000"
+          value={magi}
+          onChange={setMagi}
+        />
+        <NumberField
+          label="Total annual APTC from Form 1095-A Col. C ($)"
+          hint="Example: 6,000"
+          value={aptc}
+          onChange={setAptc}
+        />
+      </div>
+      <ChoiceGroup
+        legend="Is the filer age 50 or older at year-end?"
+        choices={[
+          { value: "no", label: `No (IRA cap ${dollars(params.iraLimitUnder50)})` },
+          { value: "yes", label: `Yes (IRA cap ${dollars(params.iraLimit50Plus)})` },
+        ]}
+        value={age50}
+        onChange={setAge50}
+      />
+      <ChoiceGroup
+        legend="HDHP / HSA eligibility for the year"
+        choices={[
+          { value: "none", label: "None / unsure" },
+          { value: "self", label: `Self-only (${dollars(params.hsaLimitSelf)})` },
+          { value: "family", label: `Family (${dollars(params.hsaLimitFamily)})` },
+        ]}
+        value={hsaCoverage}
+        onChange={setHsaCoverage}
+      />
+      <div role="status" aria-live="polite">
+        {result && (
+          <div className={`check-result ${result.exceeds400Cliff ? "is-restricted" : "is-eligible"}`}>
+            <div className="check-result-title">
+              {result.exceeds400Cliff ? (
+                <AlertCircle size={20} aria-hidden="true" />
+              ) : (
+                <CheckCircle2 size={20} aria-hidden="true" />
+              )}
+              <strong>
+                {result.exceeds400Cliff
+                  ? `Over 400% FPL cliff by ${dollars(result.dollarsOverCliff)} (${result.percentOfFpl}% FPL)`
+                  : `At or below 400% FPL (${result.percentOfFpl}% FPL)`}
+              </strong>
+            </div>
+            <p className="check-result-text">
+              {result.exceeds400Cliff
+                ? `400% FPL limit for size ${Math.floor(sizeVal!)}: ${dollars(result.threshold400Fpl)}. No credit is allowed, so up to ${dollars(result.fullAptcAtRisk)} in APTC may be owed back. ` +
+                  (result.canMitigateWithIraOnly
+                    ? `A deductible traditional IRA contribution of ${dollars(result.dollarsOverCliff)} before April 15 could bring MAGI to 400% FPL.`
+                    : result.canMitigateWithHsaOnly
+                      ? `An eligible HSA contribution of ${dollars(result.dollarsOverCliff)} before April 15 could bring MAGI to 400% FPL.`
+                      : result.canMitigateCombined
+                        ? `Combined traditional IRA + HSA contributions up to ${dollars(result.maxCombinedMitigation)} before April 15 could bring MAGI to 400% FPL.`
+                        : `Even max IRA/HSA contributions (${dollars(result.maxCombinedMitigation)}) do not reach 400% FPL; double-check all income adjustments.`)
+                : `400% FPL limit for size ${Math.floor(sizeVal!)}: ${dollars(result.threshold400Fpl)}. Note: in 2026, any excess advance credit below 400% FPL is still repaid in full with no cap.`}
+            </p>
+            <div className="figures-row-actions">
+              <CopyNoteButton
+                text={[
+                  "ACA APTC payback check (zero PII)",
+                  `Household size: ${Math.floor(sizeVal!)}; 400% FPL limit (48 states/DC): ${dollars(result.threshold400Fpl)}`,
+                  `MAGI: ${dollars(magiVal!)} (${result.percentOfFpl}% FPL); APTC received: ${dollars(aptcVal!)}`,
+                  result.exceeds400Cliff
+                    ? `Over cliff by ${dollars(result.dollarsOverCliff)}. Max IRA/HSA mitigation: ${dollars(result.maxCombinedMitigation)}.`
+                    : "Below 400% FPL; remember 2026 has no APTC repayment cap for excess advance credit.",
+                ].join("\n")}
+                label="Copy note"
+              />
+              <StartOver onClick={reset} />
+            </div>
+          </div>
+        )}
+      </div>
+      <p className="hint">
+        Source:{" "}
+        <External href="https://www.irs.gov/pub/irs-dft/i8962--dft.pdf">
+          IRS draft 2026 Form 8962 instructions
+        </External>{" "}
+        · <Link href="/guides/marketplace-form-1095a-and-form-8962/">Marketplace 1095-A &amp; 8962 guide</Link>
+      </p>
+    </div>
+  );
+}
+
+function GigScheduleCTool({ taxYear }: { taxYear: number }) {
+  const figures = useSiteFigures();
+  const [gross, setGross] = useState("");
+  const [h1Miles, setH1Miles] = useState("0");
+  const [h2Miles, setH2Miles] = useState("0");
+  const [otherExpenses, setOtherExpenses] = useState("0");
+  const [flags, setFlags] = useState<ScheduleCOutOfScopeFlags>({
+    inventoryOrCogs: false,
+    employeesOrContractLabor: false,
+    homeOffice: false,
+    actualVehicleOrDepreciation: false,
+    multipleBusinessesOverLimit: false,
+  });
+
+  const num = (key: string, fallback: number) => {
+    const match = figures.data?.parameters.find(
+      (p) => p.parameterKey === key && p.taxYear === taxYear,
+    );
+    return typeof match?.valueNumeric === "number" ? match.valueNumeric : fallback;
+  };
+  const params = {
+    firstHalfCentsPerMile: num(
+      "mileage_business_first_half",
+      DEFAULT_SCHEDULE_C_PARAMS_2026.firstHalfCentsPerMile,
+    ),
+    secondHalfCentsPerMile: num(
+      "mileage_business_second_half",
+      DEFAULT_SCHEDULE_C_PARAMS_2026.secondHalfCentsPerMile,
+    ),
+    expenseLimit: num("vita_schedule_c_expense_limit", DEFAULT_SCHEDULE_C_PARAMS_2026.expenseLimit),
+  };
+
+  const grossVal = parseAmount(gross);
+  const result =
+    grossVal !== null
+      ? evaluateScheduleC(
+          {
+            grossReceipts: grossVal,
+            firstHalfMiles: parseAmount(h1Miles) ?? 0,
+            secondHalfMiles: parseAmount(h2Miles) ?? 0,
+            otherExpenses: parseAmount(otherExpenses) ?? 0,
+            flags,
+          },
+          params,
+        )
+      : null;
+
+  const toggleFlag = (key: keyof ScheduleCOutOfScopeFlags) =>
+    setFlags((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  const reset = () => {
+    setGross("");
+    setH1Miles("0");
+    setH2Miles("0");
+    setOtherExpenses("0");
+    setFlags({
+      inventoryOrCogs: false,
+      employeesOrContractLabor: false,
+      homeOffice: false,
+      actualVehicleOrDepreciation: false,
+      multipleBusinessesOverLimit: false,
+    });
+  };
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>Gig, cash and rideshare Schedule C scope &amp; 2026 mileage</h2>
+        <p className="hint">
+          Uses the split 2026 business mileage rates ({params.firstHalfCentsPerMile}¢ Jan to Jun,{" "}
+          {params.secondHalfCentsPerMile}¢ Jul to Dec) and checks Pub. 4012 VITA scope (limit{" "}
+          {dollars(params.expenseLimit)}, no net loss). Never enter client names or EINs.
+        </p>
+      </div>
+      <div className="grid-2">
+        <NumberField
+          label="Gross receipts (1099-NEC, 1099-K, cash) ($)"
+          hint="Example: 12,000"
+          value={gross}
+          onChange={setGross}
+        />
+        <NumberField
+          label="Other ordinary expenses ($)"
+          hint="Example: 500"
+          value={otherExpenses}
+          onChange={setOtherExpenses}
+        />
+        <NumberField
+          label={`Jan to Jun ${taxYear} business miles (${params.firstHalfCentsPerMile}¢/mi)`}
+          hint="Miles driven Jan 1 to Jun 30"
+          value={h1Miles}
+          onChange={setH1Miles}
+        />
+        <NumberField
+          label={`Jul to Dec ${taxYear} business miles (${params.secondHalfCentsPerMile}¢/mi)`}
+          hint="Miles driven Jul 1 to Dec 31"
+          value={h2Miles}
+          onChange={setH2Miles}
+        />
+      </div>
+      <fieldset className="choice-group">
+        <legend className="label">Check any that apply to this business</legend>
+        <ul className="reject-checklist">
+          {(
+            [
+              ["inventoryOrCogs", "Inventory or cost of goods sold (COGS)"],
+              ["employeesOrContractLabor", "Employees or contract labor (1099-NEC issued)"],
+              ["homeOffice", "Home office / business use of home deduction"],
+              ["actualVehicleOrDepreciation", "Actual vehicle expenses or depreciation"],
+              ["multipleBusinessesOverLimit", "Multiple businesses over combined expense limit"],
+            ] as const
+          ).map(([key, label]) => (
+            <li key={key}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={flags[key]}
+                  onChange={() => toggleFlag(key)}
+                />
+                <span>{label}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+      <div role="status" aria-live="polite">
+        {result && (
+          <div className={`check-result ${result.inScope ? "is-eligible" : "is-restricted"}`}>
+            <div className="check-result-title">
+              {result.inScope ? (
+                <CheckCircle2 size={20} aria-hidden="true" />
+              ) : (
+                <AlertCircle size={20} aria-hidden="true" />
+              )}
+              <strong>
+                {result.inScope
+                  ? "In scope (Advanced certification required)"
+                  : "Out of scope for VITA/TCE"}
+              </strong>
+            </div>
+            <p className="check-result-text">
+              Mileage: {cents(result.firstHalfMileageDeduction)} (Jan to Jun) +{" "}
+              {cents(result.secondHalfMileageDeduction)} (Jul to Dec) ={" "}
+              <strong>{cents(result.totalMileageDeduction)}</strong>. Total expenses:{" "}
+              <strong>{cents(result.totalExpenses)}</strong>. Estimated net profit/loss:{" "}
+              <strong>{cents(result.netProfitOrLoss)}</strong>.
+            </p>
+            {result.reasonsOutOfScope.length > 0 && (
+              <ul>
+                {result.reasonsOutOfScope.map((reason) => (
+                  <li key={reason}>{reason}</li>
+                ))}
+              </ul>
+            )}
+            <div className="figures-row-actions">
+              <CopyNoteButton
+                text={[
+                  `Schedule C Scope Check (${taxYear}, zero PII)`,
+                  `Jan-Jun mileage: ${cents(result.firstHalfMileageDeduction)}; Jul-Dec mileage: ${cents(result.secondHalfMileageDeduction)}`,
+                  `Total expenses: ${cents(result.totalExpenses)}; Est. net: ${cents(result.netProfitOrLoss)}`,
+                  result.inScope
+                    ? "Status: In scope (Advanced certification)."
+                    : `Status: Out of scope (${result.reasonsOutOfScope.join(" ")})`,
+                ].join("\n")}
+                label="Copy note"
+              />
+              <StartOver onClick={reset} />
+            </div>
+          </div>
+        )}
+      </div>
+      <p className="hint">
+        Source:{" "}
+        <External href="https://www.irs.gov/pub/irs-pdf/p4012.pdf">
+          IRS Pub. 4012 (Tab D)
+        </External>{" "}
+        ·{" "}
+        <External href="https://www.irs.gov/pub/irs-irbs/irb26-29.pdf">
+          IRS Announcement 2026-11
+        </External>
+      </p>
+    </div>
+  );
+}
+
+function UnbankedRefundTool() {
+  const [accountStatus, setAccountStatus] = useState<AccountStatus | null>(null);
+  const [splitRefund, setSplitRefund] = useState<"yes" | "no">("no");
+  const [canOpen, setCanOpen] = useState<"yes" | "no">("yes");
+
+  const plan = accountStatus
+    ? routeUnbankedRefund({
+        accountStatus,
+        splitRefund,
+        canOpenAccountBeforeFiling: canOpen,
+      })
+    : null;
+
+  const reset = () => {
+    setAccountStatus(null);
+    setSplitRefund("no");
+    setCanOpen("yes");
+  };
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>Unbanked refund and Form 8888 router</h2>
+        <p className="hint">
+          Pick a safe way to receive a refund without writing or entering any routing or bank
+          account numbers here. Enter real banking details only inside the tax software.
+        </p>
+      </div>
+      <ChoiceGroup
+        legend="Does the filer have an account for direct deposit?"
+        choices={[
+          { value: "checking-savings", label: "Yes: checking or savings account" },
+          { value: "prepaid-direct-deposit", label: "Yes: reloadable prepaid card" },
+          { value: "none", label: "No bank account right now" },
+        ]}
+        value={accountStatus}
+        onChange={setAccountStatus}
+      />
+      {accountStatus && (
+        <ChoiceGroup
+          legend="Do they want to split the refund across 2 or 3 accounts (Form 8888)?"
+          choices={[
+            { value: "no", label: "No, one deposit" },
+            { value: "yes", label: "Yes, split it" },
+          ]}
+          value={splitRefund}
+          onChange={setSplitRefund}
+        />
+      )}
+      {accountStatus === "none" && (
+        <ChoiceGroup
+          legend="Can they open a low-fee account before filing?"
+          choices={[
+            { value: "yes", label: "Yes" },
+            { value: "no", label: "No, need paper-check options" },
+          ]}
+          value={canOpen}
+          onChange={setCanOpen}
+        />
+      )}
+      <div role="status" aria-live="polite">
+        {plan && (
+          <div className="check-result is-eligible">
+            <div className="check-result-title">
+              <CheckCircle2 size={20} aria-hidden="true" />
+              <strong>{plan.headline}</strong>
+            </div>
+            <ol>
+              {plan.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <ul>
+              {plan.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+            <div className="figures-row-actions">
+              <CopyNoteButton
+                text={[plan.headline, ...plan.steps.map((s, i) => `${i + 1}. ${s}`), ...plan.warnings].join("\n")}
+                label="Copy plan"
+              />
+              <StartOver onClick={reset} />
+            </div>
+          </div>
+        )}
+      </div>
+      <p className="hint">
+        Resources:{" "}
+        <External href="https://joinbankon.org/accounts/">Bank On certified accounts</External> ·{" "}
+        <External href="https://www.irs.gov/forms-pubs/about-form-8888">IRS Form 8888</External> ·{" "}
+        <Link href="/letters-and-rejects/?q=CP53E">Notice CP53E lookup</Link>
+      </p>
+    </div>
+  );
+}
+
+function IntakeQrSlipTool() {
+  const [flags, setFlags] = useState<IntakeSituationFlags>(EMPTY_INTAKE_FLAGS);
+  const slip = buildIntakeQrSlip(flags);
+
+  const toggle = (key: keyof IntakeSituationFlags) =>
+    setFlags((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  return (
+    <div className="card tools-panel">
+      <div>
+        <h2>Form 13614-C &amp; Form 8867 intake / QR workpaper slip</h2>
+        <p className="hint">
+          Pick return situations to see the volunteer certification tier, documents to verify, and
+          Quality Review checkpoints. Never add names, SSNs, or account numbers.
+        </p>
+      </div>
+      <fieldset className="choice-group">
+        <legend className="label">Return situations on Form 13614-C</legend>
+        <ul className="reject-checklist">
+          {(
+            [
+              ["standardWagesInterestSs", "Wages, interest, retirement, or Social Security (W-2, 1099-INT/R, SSA-1099)"],
+              ["scheduleCGig", "Gig, rideshare, or self-employment income (Schedule C)"],
+              ["capitalGainsBrokerage", "Stocks, brokerage sales, or capital gains (1099-B)"],
+              ["hsaOrMarketplace1095A", "Marketplace health coverage (1095-A) or HSA (1099-SA)"],
+              ["foreignStudent1040NR", "Foreign student or nonresident scholar (Form 1040-NR)"],
+              ["militaryMoveOrCombat", "Military pay, combat zone, or PCS move"],
+              ["claimingRefundableCreditsOrHoh", "Claiming EITC, CTC, AOTC, or Head of Household (Form 8867)"],
+              ["itinOrMixedStatus", "ITIN / Form W-7 or mixed-status household (/prwora/ check)"],
+              ["priorYearOrAmended", "Prior-year return or amendment (Form 1040-X)"],
+            ] as const
+          ).map(([key, label]) => (
+            <li key={key}>
+              <label>
+                <input type="checkbox" checked={flags[key]} onChange={() => toggle(key)} />
+                <span>{label}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+      <div className="check-result is-eligible" role="status" aria-live="polite">
+        <div className="check-result-title">
+          <ClipboardCheck size={20} aria-hidden="true" />
+          <strong>Required certification: {slip.certifications.join(", ")}</strong>
+        </div>
+        <h3>Documents to verify</h3>
+        <ul>
+          {slip.documentsNeeded.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+        <h3>Quality Review / Form 8867 checkpoints</h3>
+        <ul>
+          {slip.qrCheckpoints.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+        <div className="figures-row-actions">
+          <CopyNoteButton text={slip.workpaperText} label="Copy zero-PII slip" />
+          <StartOver onClick={() => setFlags(EMPTY_INTAKE_FLAGS)} />
+        </div>
+      </div>
+      <p className="hint">
+        Related: <Link href="/handouts/quality-review-checklist/">Printable QR checklist</Link> ·{" "}
+        <Link href="/handouts/prwora-greeter-card-en-es/">Bilingual EN/ES greeter card</Link>
+      </p>
+    </div>
+  );
+}
+
 const TOOL_TABS: Array<{ id: ToolTab; label: string; Icon: typeof Car }> = [
   { id: "triage", label: "Can we prepare it?", Icon: Compass },
+  { id: "intake-qr-slip", label: "13614-C / QR slip", Icon: ClipboardCheck },
   { id: "dependent", label: "Can they claim a dependent?", Icon: Users },
+  { id: "aca-payback", label: "ACA 1095-A payback", Icon: HeartPulse },
+  { id: "gig-schedule-c", label: "Gig / Schedule C & miles", Icon: Receipt },
+  { id: "unbanked-refund", label: "Unbanked / Form 8888", Icon: Wallet },
   { id: "1099r", label: "Pension tax-free part (1099-R)", Icon: Landmark },
   { id: "obbba", label: "Tips, overtime, age 65", Icon: Calculator },
   { id: "tipped-jobs", label: "Tipped jobs (TTOC)", Icon: Briefcase },
@@ -1804,7 +2371,11 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
         {(
           [
             { id: "triage", node: <FreeFilingTool data={data} /> },
+            { id: "intake-qr-slip", node: <IntakeQrSlipTool /> },
             { id: "dependent", node: <DependentQualifierTool data={data} /> },
+            { id: "aca-payback", node: <AcaPaybackTool taxYear={data.activeTaxYear} /> },
+            { id: "gig-schedule-c", node: <GigScheduleCTool taxYear={data.activeTaxYear} /> },
+            { id: "unbanked-refund", node: <UnbankedRefundTool /> },
             { id: "1099r", node: <SimplifiedMethodTool /> },
             {
               id: "obbba",

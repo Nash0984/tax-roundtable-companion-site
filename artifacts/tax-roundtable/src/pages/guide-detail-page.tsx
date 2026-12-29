@@ -20,7 +20,7 @@ import {
   useGuide,
   type SiteShellData,
 } from "@/lib/site-data";
-import { NotFoundPage } from "@/pages/public-pages";
+import { NotFoundPage } from "@/pages/not-found-page";
 
 function GuideDetailPageContent({
   data,

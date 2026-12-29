@@ -1,6 +1,6 @@
 import { Breadcrumbs, ContentSections, SiteShell } from "@/components/content-ui";
 import { formatApiError, formatDate, useSitePages } from "@/lib/site-data";
-import { NotFoundPage } from "@/pages/public-pages";
+import { NotFoundPage } from "@/pages/not-found-page";
 
 /** Privacy and accessibility. The wording comes from the database. */
 export function AboutTheSitePage({ id }: { id: string }) {

@@ -10,4 +10,4 @@ description: Production hosting, Cloud Build auto-deploy trigger, and live Postg
 
 **Why:** The user clarified on 2026-12-22 that this application has no development version, and onboarding audit on 2026-12-28 confirmed the live `^main$` Cloud Build trigger without branch protection.
 
-**How to apply:** Treat this as a single live application/database target unless the user explicitly requests a separate environment. Always work on a feature branch, confirm CI is green and rollout intent is approved before merging to `main`, and verify `/api/healthz` after rollout. Keep `.migration-backup/` untouched as read-only reference.
+**How to apply:** Treat this as a single live application/database target unless the user explicitly requests a separate environment. Always work on a feature branch, confirm CI is green and rollout intent is approved before merging to `main`, and verify `/api/healthz` after rollout.

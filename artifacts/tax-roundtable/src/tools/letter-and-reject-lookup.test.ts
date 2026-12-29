@@ -66,4 +66,25 @@ describe("letter and reject lookup", () => {
   it("marks a letter as urgent only when it needs a reply", () => {
     assert.deepEqual(entries.filter((entry) => entry.urgent).map((entry) => entry.key), ["audit", "identity"]);
   });
+
+  it("returns structured proof checklists for CP75, 5071C, and 4883C only", async () => {
+    const { proofChecklistForEntry, needsLitcHandoff } = await import("./letter-and-reject-lookup");
+    const cp75 = entries.find((e) => e.key === "audit")!;
+    assert.equal(proofChecklistForEntry(cp75).length, 3);
+    assert.equal(needsLitcHandoff(cp75), true);
+
+    const id5071 = entries.find((e) => e.key === "identity")!;
+    assert.equal(proofChecklistForEntry(id5071).length, 1);
+
+    const phone4883 = lookupEntries([letter("phone", ["4883C", "6330C"], [])], [])[0]!;
+    assert.equal(proofChecklistForEntry(phone4883).length, 1);
+
+    const ban = entries.find((e) => e.key === "ban")!;
+    assert.equal(proofChecklistForEntry(ban).length, 0);
+    assert.equal(needsLitcHandoff(ban), true);
+
+    const rejectEntry = entries.find((e) => e.key === "IND-507-01")!;
+    assert.equal(proofChecklistForEntry(rejectEntry).length, 0);
+    assert.equal(needsLitcHandoff(rejectEntry), false);
+  });
 });

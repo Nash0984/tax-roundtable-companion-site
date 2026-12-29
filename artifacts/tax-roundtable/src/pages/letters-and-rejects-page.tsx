@@ -23,6 +23,8 @@ import {
 import {
   findLettersAndRejects,
   lookupEntries,
+  needsLitcHandoff,
+  proofChecklistForEntry,
   type LookupEntry,
   type LookupKind,
 } from "@/tools/letter-and-reject-lookup";
@@ -30,18 +32,22 @@ import {
 const nameOf = (entry: LookupEntry) => entry.codes.join(", ");
 
 function noteText(entry: LookupEntry) {
+  const proofGroups = proofChecklistForEntry(entry);
   return [
     `${nameOf(entry)}: ${entry.title}`,
     ...(entry.deadline ? [`Deadline: ${entry.deadline}`] : []),
     ...(entry.where ? [`Where in TaxSlayer: ${entry.where}`] : []),
     ...entry.steps.map((step, i) => `${i + 1}. ${step}`),
     ...(entry.papers.length ? [`Bring: ${entry.papers.join("; ")}`] : []),
+    ...proofGroups.flatMap((group) => [group.heading, ...group.items.map((item) => `- ${item}`)]),
     `Source: ${entry.sources.map((source) => source.label).join("; ")}`,
   ].join("\n");
 }
 
 function EntryDetails({ entry, onPrint }: { entry: LookupEntry; onPrint: () => void }) {
   const { openWithQuestion } = useAssistantChat();
+  const proofGroups = proofChecklistForEntry(entry);
+  const showLitc = needsLitcHandoff(entry);
   return (
     <div className="reject-row-body">
       <p>{entry.summary}</p>
@@ -57,14 +63,17 @@ function EntryDetails({ entry, onPrint }: { entry: LookupEntry; onPrint: () => v
       )}
       <h3>What to do</h3>
       <ul className="reject-checklist">
-        {entry.steps.map((step) => (
-          <li key={step}>
-            <label>
-              <input type="checkbox" />
-              <span>{step}</span>
-            </label>
-          </li>
-        ))}
+        {entry.steps.map((step, stepIndex) => {
+          const id = `step-${entry.key}-${stepIndex}`;
+          return (
+            <li key={step}>
+              <label htmlFor={id}>
+                <input id={id} name={id} type="checkbox" />
+                <span>{step}</span>
+              </label>
+            </li>
+          );
+        })}
       </ul>
       {entry.papers.length > 0 && (
         <>
@@ -75,6 +84,34 @@ function EntryDetails({ entry, onPrint }: { entry: LookupEntry; onPrint: () => v
             ))}
           </ul>
         </>
+      )}
+      {proofGroups.length > 0 && (
+        <div className="lookup-proof-groups">
+          <h3>Proof checklist (send copies only)</h3>
+          {proofGroups.map((group, groupIndex) => (
+            <div key={group.heading}>
+              <p><strong>{group.heading}</strong></p>
+              <ul className="reject-checklist">
+                {group.items.map((item, proofIndex) => {
+                  const id = `proof-${entry.key}-${groupIndex}-${proofIndex}`;
+                  return (
+                    <li key={item}>
+                      <label htmlFor={id}>
+                        <input id={id} name={id} type="checkbox" />
+                        <span>{item}</span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+          <p className="small muted">
+            <Link href="/handouts/notice-proof-checklist-cp75-5071c-4883c/">
+              Open full printable CP75 / 5071C / 4883C checklist
+            </Link>
+          </p>
+        </div>
       )}
       {entry.siteNote && (
         <p className="alert alert-info">
@@ -96,6 +133,11 @@ function EntryDetails({ entry, onPrint }: { entry: LookupEntry; onPrint: () => v
           <span>Print for the client</span>
         </button>
         <CopyNoteButton text={noteText(entry)} label="Copy steps" />
+        {showLitc && (
+          <Link href="/handouts/litc-warm-handoff-brief/" className="figures-action-btn">
+            <span>LITC handoff sheet</span>
+          </Link>
+        )}
         <button
           type="button"
           className="figures-action-btn is-ai"
@@ -129,6 +171,8 @@ function EntryDetails({ entry, onPrint }: { entry: LookupEntry; onPrint: () => v
 }
 
 function PrintSheet({ entry }: { entry: LookupEntry }) {
+  const proofGroups = proofChecklistForEntry(entry);
+  const showLitc = needsLitcHandoff(entry);
   return (
     <section className="reject-print-handout" aria-label="Printed sheet for the client">
       <p className="reject-print-kicker">Free Tax Prep Roundtable</p>
@@ -168,11 +212,31 @@ function PrintSheet({ entry }: { entry: LookupEntry }) {
           </ul>
         </>
       )}
+      {proofGroups.map((group) => (
+        <div key={group.heading}>
+          <h3>{group.heading}</h3>
+          <ul className="reject-print-checklist">
+            {group.items.map((item) => (
+              <li key={item}>
+                <span className="reject-print-box" aria-hidden="true">
+                  ☐
+                </span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {showLitc && (
+        <p className="reject-print-meta">
+          <strong>Need free help with an audit or IRS dispute?</strong> Find a Low Income Taxpayer Clinic at IRS.gov/litc, or call the Taxpayer Advocate Service at 877-777-4778.
+        </p>
+      )}
       <p className="reject-print-meta">
         General information from community tax volunteers. Not an official IRS page. Sources:{" "}
         {entry.sources.map((source) => source.label).join("; ")}. Checked {formatDate(entry.verifiedOn)}.
       </p>
-      <p className="reject-print-privacy">Do not write Social Security or bank account numbers on this sheet.</p>
+      <p className="reject-print-privacy">Do not write Social Security, ITIN, or bank account numbers on this sheet.</p>
     </section>
   );
 }
@@ -216,11 +280,13 @@ function LookupContent({ data }: { data: LettersAndRejectsData }) {
 
       <div className="wrap page">
         <div className="lookup-controls">
-          <label className="lookup-search">
+          <label className="lookup-search" htmlFor="lookup-query">
             <span>Letter number, reject code or a few words</span>
             <span className="search-field">
               <Search size={18} aria-hidden="true" />
               <input
+                id="lookup-query"
+                name="q"
                 type="search"
                 className="input"
                 data-testid="input-letter-or-reject"

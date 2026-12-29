@@ -1,8 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useLocation, useRoute, useSearch } from "wouter";
+import { Link, useRoute, useSearch } from "wouter";
 import {
-  CalendarDays,
-  Check,
   FolderOpen,
   GraduationCap,
   Pin,
@@ -10,15 +8,14 @@ import {
   RotateCcw,
   Search,
 } from "lucide-react";
-import { RefundableCreditsCheck } from "@/components/refundable-credits-check";
 import { WorkstationPrivacyCheck } from "@/components/workstation-privacy-check";
+import { NotFoundPage } from "@/pages/not-found-page";
 import {
   Badge,
   Breadcrumbs,
   CollapsibleNotice,
   External,
   GuideCard,
-  GuideContent,
   InlineText,
   PrepReferenceSubnav,
   safeHttpsHref,
@@ -26,18 +23,12 @@ import {
   SiteShell,
   Status,
 } from "@/components/content-ui";
-import { useQueryClient } from "@tanstack/react-query";
 import {
-  buildReportCorrectionHref,
   formatApiError,
   formatDate,
-  formatTaxYearsRange,
   plain,
   submitErrataReport,
-  submitGuideHelpful,
-  topicNameFromList,
   useGuide,
-  type LiveGuide,
   type SiteShellData,
 } from "@/lib/site-data";
 import {
@@ -916,50 +907,5 @@ function SiteOpsPageContent({ data }: { data: SiteShellData }) {
 export function SiteOpsPage() {
   return (
     <SiteDataGate section="site-ops">{(data) => <SiteOpsPageContent data={data} />}</SiteDataGate>
-  );
-}
-
-export function PrworaPage() {
-  return (
-    <SiteShell section="guides">
-      <div className="wrap page">
-        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Tax prep reference", href: "/guides/" }, { label: "Refundable credits check" }]} />
-        <PrepReferenceSubnav active="prwora" />
-        <h1>Refundable credits check</h1>
-        <p className="lead">
-          Some credits pay out money above the tax owed. A federal rule now limits that part to U.S.
-          citizens, U.S. nationals and qualified aliens. See which credits fit the people on a return.
-        </p>
-        <RefundableCreditsCheck />
-        <div className="btn-row actions" style={{ marginTop: "20px" }}>
-          <Link className="btn btn-outline" href="/guides/itin-form-w7-and-prwora-refundable-credit-rules/">
-            Read the ITIN and refundable credits guide
-          </Link>
-          <External href="https://www.federalregister.gov/documents/2026/12/23/2026-26208/application-of-the-personal-responsibility-and-work-opportunity-reconciliation-act-of-1996-to-the">
-            Read the rule, T.D. 10064 (91 FR 85190)
-          </External>
-        </div>
-      </div>
-    </SiteShell>
-  );
-}
-
-export function NotFoundPage() {
-  return (
-    <SiteShell>
-      <div className="wrap page">
-        <p className="badge b-gray">404 · Page not found</p>
-        <h1>We could not find that page</h1>
-        <p className="lead">Check the address, or return to a published volunteer reference.</p>
-        <div className="btn-row">
-          <Link className="btn" href="/">
-            Go to the home page
-          </Link>
-          <Link className="btn btn-outline" href="/guides/">
-            Browse tax prep guides
-          </Link>
-        </div>
-      </div>
-    </SiteShell>
   );
 }

@@ -174,9 +174,7 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
           </nav>
           {groupsIoUrl && (
             <div>
-              <a href={groupsIoUrl} target="_blank" rel="noopener noreferrer">
-                {groupsIoLabel}
-              </a>
+              <External href={groupsIoUrl}>{groupsIoLabel}</External>
             </div>
           )}
         </div>
@@ -405,14 +403,9 @@ export function InlineText({ text }: { text: string }) {
           const external = safeHttpsHref(target);
           if (external)
             return (
-              <a
-                key={`${index}-${target}`}
-                href={external}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+              <External key={`${index}-${target}`} href={external}>
                 {token.label}
-              </a>
+              </External>
             );
           if (target.startsWith("mailto:"))
             return (

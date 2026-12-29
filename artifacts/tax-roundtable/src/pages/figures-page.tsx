@@ -103,6 +103,8 @@ function TaxNumbers({ data, figures }: { data: SiteShellData; figures: SiteFigur
           <div className="search-field figures-search">
             <Search size={18} aria-hidden="true" />
             <input
+              id="figures-filter"
+              name="figuresFilter"
               type="search"
               className="input"
               data-testid="input-figures-filter"
