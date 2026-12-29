@@ -19,6 +19,7 @@ pnpm run validate:gitbook
 pnpm run typecheck
 if [[ "$FAST" -eq 0 ]]; then
   pnpm run test
-  pnpm run build
+  NODE_ENV=production pnpm --filter @workspace/api-server run build
+  NODE_ENV=production BASE_PATH="${BASE_PATH:-/}" pnpm --filter @workspace/tax-roundtable run build
 fi
 echo "==> tax-roundtable-companion-site verification passed."
