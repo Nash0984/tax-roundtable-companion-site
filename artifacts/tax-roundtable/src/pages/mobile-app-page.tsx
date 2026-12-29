@@ -51,6 +51,11 @@ export function MobileAppPage() {
             <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
             <li>Launch <strong>Tax Roundtable</strong> from your home screen in standalone view.</li>
           </ol>
+          <p className="stack-gap">
+            Once visited online, key read-only references (tax figures, IRS letters and rejects,
+            handouts, training, and calculators) remain cached offline through the web service
+            worker. Live search and the Tax law assistant require an internet connection.
+          </p>
         </section>
 
         <section className="card stack-gap" aria-labelledby="android-native-heading">
