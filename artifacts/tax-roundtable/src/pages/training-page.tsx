@@ -3,9 +3,7 @@ import {
   ArrowUpRight,
   BookOpen,
   Check,
-  CircleHelp,
   ExternalLink,
-  ShieldCheck,
 } from "lucide-react";
 import { Link } from "wouter";
 import {
@@ -16,15 +14,15 @@ import {
   safeHttpsHref,
 } from "@/components/content-ui";
 import { SiteWalkthrough } from "@/components/site-walkthrough";
+import { RoleCard } from "@/pages/training/role-card";
+import { RolePath } from "@/pages/training/role-path";
 import {
   plain,
   useSiteData,
   useTrainingData,
   type SiteShellData,
   type SiteTrainingData,
-  type TrainingRoleRecord,
   type TrainingStepRecord,
-  type TrainingStepResource,
 } from "@/lib/site-data";
 import {
   parseCompletedTrainingSteps,
@@ -50,161 +48,6 @@ function formatTopic(topic: string) {
     .filter(Boolean)
     .map((word) => word[0]?.toUpperCase() + word.slice(1))
     .join(" ");
-}
-
-function ResourceList({
-  resources,
-  className = "",
-}: {
-  resources: TrainingStepResource[];
-  className?: string;
-}) {
-  const usable = resources.filter((resource) => Boolean(safeHttpsHref(resource.url)));
-  if (!usable.length) return null;
-  return (
-    <ul className={`training-resources ${className}`}>
-      {usable.map((resource) => (
-        <li key={resource.id}>
-          <span className={`training-source training-source-${resource.sourceType}`}>
-            {resource.sourceLabel}
-            {resource.taxYear ? ` · Tax year ${resource.taxYear}` : ""}
-          </span>
-          {resource.topic && <span className="training-resource-topic">{formatTopic(resource.topic)}</span>}
-          <External href={resource.url}>
-            {plain(resource.title)}
-            <ArrowUpRight size={14} aria-hidden="true" />
-            <span className="sr-only"> (opens in a new tab)</span>
-          </External>
-          {resource.description && <p>{plain(resource.description)}</p>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function StepCard({
-  step,
-  number,
-  complete,
-  onToggle,
-  heading: Heading,
-}: {
-  step: TrainingStepRecord;
-  number: number;
-  complete: boolean;
-  onToggle: () => void;
-  heading: "h3" | "h4";
-}) {
-  return (
-    <li className={`training-step${complete ? " is-complete" : ""}`} id={`training-step-${step.id}`}>
-      <span className="training-step-number" aria-hidden="true">
-        {complete ? <Check size={18} /> : String(number).padStart(2, "0")}
-      </span>
-      <div className="training-step-content">
-        <div className="training-step-meta">
-          <span>{step.stageLabel}</span>
-          {step.topic && <span>{formatTopic(step.topic)}</span>}
-          {step.taxYear && <span>Tax year {step.taxYear}</span>}
-        </div>
-        <Heading>{plain(step.title)}</Heading>
-        {step.description && <p>{plain(step.description)}</p>}
-        <ResourceList resources={step.resources} />
-        <button
-          type="button"
-          className="training-check"
-          aria-pressed={complete}
-          onClick={onToggle}
-          data-testid={`button-training-step-${step.id}`}
-        >
-          {complete ? "Marked complete on this device" : "Mark this step complete"}
-        </button>
-      </div>
-    </li>
-  );
-}
-
-function RoleCard({
-  role,
-  selected,
-  onToggle,
-}: {
-  role: TrainingRoleRecord;
-  selected: boolean;
-  onToggle: () => void;
-}) {
-  const inputId = `training-role-${role.id}`;
-  return (
-    <label className={`training-role-option${selected ? " is-selected" : ""}`} htmlFor={inputId}>
-      <input
-        id={inputId}
-        type="checkbox"
-        checked={selected}
-        onChange={onToggle}
-        data-testid={`input-training-role-${role.id}`}
-      />
-      <span className="training-role-check" aria-hidden="true">{selected ? <Check size={16} /> : null}</span>
-      <span className="training-role-copy">
-        <strong>{plain(role.title)}</strong>
-        <span>{plain(role.duties)}</span>
-      </span>
-    </label>
-  );
-}
-
-function RolePath({
-  role,
-  completed,
-  onToggleStep,
-}: {
-  role: TrainingRoleRecord;
-  completed: string[];
-  onToggleStep: (id: string) => void;
-}) {
-  const roleSteps = role.steps.filter((step) => !step.isUniversal);
-  return (
-    <article className="training-role-path" aria-labelledby={`role-path-${role.id}`}>
-      <header className="training-role-path-head">
-        <div>
-          <p className="eyebrow">Selected volunteer role</p>
-          <h3 id={`role-path-${role.id}`}>{plain(role.title)}</h3>
-          <p>{plain(role.duties)}</p>
-        </div>
-      </header>
-      <div className="training-guidance">
-        <div>
-          <span className="training-guidance-label"><ShieldCheck size={16} /> Certification guidance</span>
-          <p>{plain(role.certificationGuidance) || "Check current IRS role guidance and confirm requirements with your site coordinator."}</p>
-        </div>
-        {role.guideHref && role.guideLabel && (
-          <Link href={role.guideHref} className="training-guide-link">
-            {plain(role.guideLabel)} <ArrowUpRight size={15} aria-hidden="true" />
-          </Link>
-        )}
-      </div>
-      <ResourceList resources={role.resources} className="training-role-resources" />
-      <h4 className="training-subhead">Learning steps for this role</h4>
-      {roleSteps.length ? (
-        <ol className="training-step-list">
-          {roleSteps.map((step, index) => (
-            <StepCard
-              heading="h4"
-              key={step.id}
-              step={step}
-              number={index + 1}
-              complete={completed.includes(step.id)}
-              onToggle={() => onToggleStep(step.id)}
-            />
-          ))}
-        </ol>
-      ) : (
-        <p className="training-no-steps">No role-specific learning steps are published yet. Check current IRS guidance and confirm your duties with your site coordinator.</p>
-      )}
-      <p className="training-coordinator-note">
-        <CircleHelp size={17} aria-hidden="true" />
-        If a task, scope, or certification requirement is unclear, pause and ask your site coordinator.
-      </p>
-    </article>
-  );
 }
 
 function TrainingPageContent({ data }: { data: SiteShellData & SiteTrainingData }) {
