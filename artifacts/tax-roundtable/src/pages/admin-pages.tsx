@@ -662,8 +662,8 @@ function IrsCalendarMilestoneManager() {
                   Tax year {milestone.taxYear} · {milestone.dateDisplay || formatDate(milestone.milestoneDate) || "Date unavailable"} · {milestone.category.replaceAll("_", " ")}
                 </p>
                 <p className="small">
-                  <a href={milestone.sourceUrl} target="_blank" rel="noreferrer" data-testid={`link-irs-milestone-source-${milestone.id}`}>
-                    {milestone.sourceLabel}
+                  <a href={milestone.sourceUrl} target="_blank" rel="noopener noreferrer" data-testid={`link-irs-milestone-source-${milestone.id}`}>
+                    {milestone.sourceLabel} <span className="sr-only">(opens in a new tab)</span>
                   </a>
                 </p>
                 <div className="btn-row">

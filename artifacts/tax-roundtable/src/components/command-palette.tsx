@@ -69,20 +69,52 @@ export function CommandPalette({
   const [, setLocation] = useLocation();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
     if (open) {
-      previousFocusRef.current = document.activeElement as HTMLElement | null;
       setQuery("");
       setActiveIndex(0);
-      window.setTimeout(() => inputRef.current?.focus(), 20);
-    } else if (previousFocusRef.current) {
-      previousFocusRef.current.focus();
-      previousFocusRef.current = null;
+      if (!dialog.open) dialog.showModal();
+      inputRef.current?.focus();
+    } else if (dialog.open) {
+      dialog.close();
     }
   }, [open]);
+
+  // Fallback for browsers that lack <dialog closedby="any"> light dismiss.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
+    const isOutside = (event: PointerEvent) => {
+      const rect = dialog.getBoundingClientRect();
+      return (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      );
+    };
+    let pressedOutside = false;
+    const onPointerDown = (event: PointerEvent) => {
+      pressedOutside = dialog.open && isOutside(event);
+    };
+    const onPointerUp = (event: PointerEvent) => {
+      if (pressedOutside && dialog.open && isOutside(event)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
+    dialog.addEventListener("pointerdown", onPointerDown);
+    dialog.addEventListener("pointerup", onPointerUp);
+    return () => {
+      dialog.removeEventListener("pointerdown", onPointerDown);
+      dialog.removeEventListener("pointerup", onPointerUp);
+    };
+  }, []);
 
   const trimmed = query.trim();
   const hasPrivacyBlock = trimmed.length > 0 && containsPersonalDetails(trimmed);
@@ -127,10 +159,7 @@ export function CommandPalette({
   useEffect(() => {
     if (!open) return;
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      } else if (event.key === "ArrowDown") {
+      if (event.key === "ArrowDown") {
         event.preventDefault();
         setActiveIndex((prev) => (items.length ? (prev + 1) % items.length : 0));
       } else if (event.key === "ArrowUp") {
@@ -161,50 +190,49 @@ export function CommandPalette({
     return <Icon size={16} aria-hidden="true" />;
   }
 
-  if (!open) return null;
   const activeOptionId = items[activeIndex] ? `cmdk-opt-${items[activeIndex].id}` : undefined;
 
   return (
-    <div
-      className="cmdk-backdrop"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+    <dialog
+      ref={dialogRef}
+      className="cmdk-dialog"
+      aria-label="Quick jump and search"
+      data-testid="dialog-command-palette"
+      onClose={() => {
+        if (open) onClose();
       }}
+      {...({ closedby: "any" } as Record<string, string>)}
     >
-      <div
-        className="cmdk-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Quick jump and search"
-        data-testid="dialog-command-palette"
-      >
-        <div className="cmdk-input-row">
-          <Search size={18} aria-hidden="true" className="cmdk-search-ic" />
-          <input
-            ref={inputRef}
-            type="search"
-            role="combobox"
-            aria-expanded="true"
-            aria-controls="cmdk-listbox"
-            aria-activedescendant={activeOptionId}
-            aria-autocomplete="list"
-            className="cmdk-input"
-            data-testid="input-command-palette"
-            placeholder="Letter number, reject code, tax number or a few words"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search the site"
-          />
-          <button
-            type="button"
-            className="chat-icon-btn"
-            aria-label="Close quick jump"
-            onClick={onClose}
-          >
-            <X size={17} aria-hidden="true" />
-          </button>
-        </div>
+      {open && (
+        <>
+          <div className="cmdk-input-row">
+            <Search size={18} aria-hidden="true" className="cmdk-search-ic" />
+            <input
+              ref={inputRef}
+              id="cmdk-search-input"
+              name="q"
+              type="search"
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="cmdk-listbox"
+              aria-activedescendant={activeOptionId}
+              aria-autocomplete="list"
+              className="cmdk-input"
+              data-testid="input-command-palette"
+              placeholder="Letter number, reject code, tax number or a few words"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              aria-label="Search the site"
+            />
+            <button
+              type="button"
+              className="chat-icon-btn"
+              aria-label="Close quick jump"
+              onClick={onClose}
+            >
+              <X size={17} aria-hidden="true" />
+            </button>
+          </div>
 
         <div className="cmdk-results" id="cmdk-listbox" role="listbox" aria-label="Matching results">
           {hasPrivacyBlock ? (
@@ -250,7 +278,8 @@ export function CommandPalette({
           </span>
           <span>Volunteer references and official source links</span>
         </footer>
-      </div>
-    </div>
+        </>
+      )}
+    </dialog>
   );
 }

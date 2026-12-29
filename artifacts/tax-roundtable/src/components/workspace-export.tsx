@@ -258,7 +258,7 @@ export function WorkspaceConfirmDialog({
             {result.url && (
               <p>
                 <a href={result.url} target="_blank" rel="noopener noreferrer">
-                  {result.linkLabel || "Open in Google Workspace"}
+                  {result.linkLabel || "Open in Google Workspace"} <span className="sr-only">(opens in a new tab)</span>
                 </a>
               </p>
             )}

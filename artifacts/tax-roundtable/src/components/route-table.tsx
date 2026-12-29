@@ -1,4 +1,4 @@
-import { lazy, Suspense , useEffect} from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
 import { SiteShell } from "@/components/content-ui";
 import {
@@ -78,8 +78,15 @@ function RouteLoadingFallback() {
 }
 function ScrollToTop() {
   const [location] = useLocation();
+  const prevLocationRef = useRef<string | null>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (prevLocationRef.current !== null && prevLocationRef.current !== location) {
+      window.requestAnimationFrame(() => {
+        document.getElementById("main-content")?.focus({ preventScroll: true });
+      });
+    }
+    prevLocationRef.current = location;
   }, [location]);
   return null;
 }
