@@ -11,7 +11,8 @@
     "validate:gitbook": "pnpm --filter @workspace/scripts run validate:gitbook",
     "audit:deps": "pnpm audit --audit-level=high",
     "format": "prettier --write",
-    "format:check": "prettier --check"
+    "format:check": "prettier --check",
+    "smoke:browser": "node scripts/smoke-browser.mjs"
   },
   "private": true,
   "packageManager": "pnpm@10.26.1",
@@ -19,6 +20,7 @@
     "node": ">=26 <27"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "typescript": "~5.9.3"
   }

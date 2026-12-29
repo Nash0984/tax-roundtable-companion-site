@@ -233,6 +233,7 @@ app.use(
         baseUri: ["'self'"],
         formAction: ["'self'"],
         frameAncestors: ["'self'"],
+        ...(process.env["NODE_ENV"] === "production" ? {} : { upgradeInsecureRequests: null }),
       },
     },
   }),
