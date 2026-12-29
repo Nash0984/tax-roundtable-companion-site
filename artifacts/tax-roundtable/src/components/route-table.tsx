@@ -3,16 +3,22 @@ import { Redirect, Route, Switch, useLocation } from "wouter";
 import { SiteShell } from "@/components/content-ui";
 import { GuideDetailPage } from "@/pages/guide-detail-page";
 import { GuideIndexPage } from "@/pages/guide-index-page";
-import {
-  ErrataPage,
-  FilesPage,
-  PrintGuidePage,
-  SiteOpsPage,
-} from "@/pages/public-pages";
 import { HomePage } from "@/pages/home-page";
 import { NotFoundPage } from "@/pages/not-found-page";
 import { PrworaPage } from "@/pages/prwora-page";
 
+const PrintGuidePage = lazy(() =>
+  import("@/pages/print-guide-page").then((m) => ({ default: m.PrintGuidePage })),
+);
+const ErrataPage = lazy(() =>
+  import("@/pages/errata-page").then((m) => ({ default: m.ErrataPage })),
+);
+const FilesPage = lazy(() =>
+  import("@/pages/files-page").then((m) => ({ default: m.FilesPage })),
+);
+const SiteOpsPage = lazy(() =>
+  import("@/pages/site-ops-page").then((m) => ({ default: m.SiteOpsPage })),
+);
 const AssistantPage = lazy(() =>
   import("@/pages/assistant-page").then((m) => ({ default: m.AssistantPage })),
 );

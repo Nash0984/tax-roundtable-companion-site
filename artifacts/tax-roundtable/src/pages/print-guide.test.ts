@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { GuideSection } from "@/site-content/site-content-types";
-import { PrintGuideSections } from "./public-pages";
+import { PrintGuideSections } from "./print-guide-page";
 
 // tsx executes .tsx files with the classic JSX runtime during Node tests.
 (globalThis as { React?: typeof React }).React = React;
