@@ -2280,6 +2280,12 @@ textarea.input { min-height: 128px; resize: vertical; }
   color: var(--navy, #162e51);
   font-size: 0.95rem;
 }
+.floating-assistant-title h2 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 700;
+  line-height: inherit;
+}
 .floating-assistant-controls {
   display: flex;
   align-items: center;
@@ -2345,27 +2351,34 @@ textarea.input { min-height: 128px; resize: vertical; }
   font-size: 0.72rem;
   font-weight: 600;
 }
-.cmdk-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: min(12vh, 96px) 16px 24px;
-  background: rgba(16, 33, 59, 0.48);
-  backdrop-filter: blur(2px);
-}
 .cmdk-dialog {
-  width: min(620px, 100%);
+  padding: 0;
+  margin: min(12vh, 96px) auto auto;
+  width: min(620px, calc(100% - 32px));
+  max-width: none;
   max-height: min(74vh, 560px);
-  display: flex;
-  flex-direction: column;
   background: #ffffff;
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: 0 24px 64px rgba(16, 33, 59, 0.28);
   overflow: hidden;
+  color: var(--ink);
+}
+.cmdk-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.cmdk-dialog:modal {
+  overscroll-behavior: contain;
+}
+.cmdk-dialog::backdrop {
+  background: rgba(16, 33, 59, 0.48);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+#main-content:focus:not(:focus-visible) {
+  outline: none;
 }
 .cmdk-input-row {
   display: flex;

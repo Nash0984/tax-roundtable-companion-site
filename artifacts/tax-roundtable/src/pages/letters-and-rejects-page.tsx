@@ -63,14 +63,17 @@ function EntryDetails({ entry, onPrint }: { entry: LookupEntry; onPrint: () => v
       )}
       <h3>What to do</h3>
       <ul className="reject-checklist">
-        {entry.steps.map((step) => (
-          <li key={step}>
-            <label>
-              <input type="checkbox" />
-              <span>{step}</span>
-            </label>
-          </li>
-        ))}
+        {entry.steps.map((step, stepIndex) => {
+          const id = `step-${entry.key}-${stepIndex}`;
+          return (
+            <li key={step}>
+              <label htmlFor={id}>
+                <input id={id} name={id} type="checkbox" />
+                <span>{step}</span>
+              </label>
+            </li>
+          );
+        })}
       </ul>
       {entry.papers.length > 0 && (
         <>
@@ -85,18 +88,21 @@ function EntryDetails({ entry, onPrint }: { entry: LookupEntry; onPrint: () => v
       {proofGroups.length > 0 && (
         <div className="lookup-proof-groups">
           <h3>Proof checklist (send copies only)</h3>
-          {proofGroups.map((group) => (
+          {proofGroups.map((group, groupIndex) => (
             <div key={group.heading}>
               <p><strong>{group.heading}</strong></p>
               <ul className="reject-checklist">
-                {group.items.map((item) => (
-                  <li key={item}>
-                    <label>
-                      <input type="checkbox" />
-                      <span>{item}</span>
-                    </label>
-                  </li>
-                ))}
+                {group.items.map((item, proofIndex) => {
+                  const id = `proof-${entry.key}-${groupIndex}-${proofIndex}`;
+                  return (
+                    <li key={item}>
+                      <label htmlFor={id}>
+                        <input id={id} name={id} type="checkbox" />
+                        <span>{item}</span>
+                      </label>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}
@@ -274,11 +280,13 @@ function LookupContent({ data }: { data: LettersAndRejectsData }) {
 
       <div className="wrap page">
         <div className="lookup-controls">
-          <label className="lookup-search">
+          <label className="lookup-search" htmlFor="lookup-query">
             <span>Letter number, reject code or a few words</span>
             <span className="search-field">
               <Search size={18} aria-hidden="true" />
               <input
+                id="lookup-query"
+                name="q"
                 type="search"
                 className="input"
                 data-testid="input-letter-or-reject"

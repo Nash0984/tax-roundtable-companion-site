@@ -116,7 +116,7 @@ function TurnSources({
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    {src.label}
+                    {src.label} <span className="sr-only">(opens in a new tab)</span>
                   </a>
                 ))}
               </div>
@@ -188,6 +188,12 @@ export function AssistantChat({
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns]);
+
+  useEffect(() => {
+    if (variant !== "drawer") return;
+    const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [variant]);
 
   useEffect(() => {
     const latest = turns[turns.length - 1];
@@ -392,6 +398,7 @@ export function AssistantChat({
           <textarea
             ref={inputRef}
             id={`chat-input-${variant}`}
+            name="question"
             data-testid="input-assistant-question"
             className="chat-textarea"
             rows={2}
@@ -506,18 +513,18 @@ export function FloatingAssistant() {
   if (!data) return null;
 
   return (
-    <div className="floating-assistant">
+    <aside className="floating-assistant" aria-label="Tax law assistant">
       {drawerOpen && (
         <section
           className="floating-assistant-panel"
           role="dialog"
-          aria-label="Tax law assistant"
+          aria-labelledby="floating-assistant-title"
           data-testid="panel-floating-assistant"
         >
           <header className="floating-assistant-header">
             <div className="floating-assistant-title">
               <Sparkles size={16} aria-hidden="true" />
-              <strong>Tax law assistant</strong>
+              <h2 id="floating-assistant-title">Tax law assistant</h2>
             </div>
             <div className="floating-assistant-controls">
               <Link
@@ -563,6 +570,6 @@ export function FloatingAssistant() {
           </span>
         )}
       </button>
-    </div>
+    </aside>
   );
 }

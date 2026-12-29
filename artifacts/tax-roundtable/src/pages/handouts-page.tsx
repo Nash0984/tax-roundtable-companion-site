@@ -4,6 +4,7 @@ import { Link, useRoute } from "wouter";
 import {
   Badge,
   Breadcrumbs,
+  External,
   PrepReferenceSubnav,
   safeHttpsHref,
   SiteShell,
@@ -15,6 +16,12 @@ import {
   type HandoutRecord,
   type HandoutSection,
 } from "@/lib/site-data";
+import {
+  isBilingualHeading,
+  sectionLanguage,
+  splitBilingualText,
+  splitTitleSpanishToken,
+} from "@/tools/handout-lang";
 import { NotFoundPage } from "@/pages/not-found-page";
 
 const AUDIENCE_LABELS: Record<HandoutRecord["audience"], string> = {
@@ -143,7 +150,18 @@ export function HandoutsPage() {
   );
 }
 
-function SectionBody({ section }: { section: HandoutSection }) {
+function renderBilingual(text: string) {
+  const parts = splitBilingualText(text);
+  if (!parts) return text;
+  return (
+    <>
+      {parts.en} / <span lang="es">{parts.es}</span>
+    </>
+  );
+}
+
+function SectionBody({ section, bilingual = false }: { section: HandoutSection; bilingual?: boolean }) {
+  const formatItem = (item: string) => (bilingual ? renderBilingual(item) : item);
   switch (section.kind) {
     case "table":
       return (
@@ -173,7 +191,7 @@ function SectionBody({ section }: { section: HandoutSection }) {
       return (
         <ol>
           {section.items.map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item}>{formatItem(item)}</li>
           ))}
         </ol>
       );
@@ -182,7 +200,7 @@ function SectionBody({ section }: { section: HandoutSection }) {
         <div className="handout-fields">
           {section.items.map((item) => (
             <p key={item}>
-              <span>{item}:</span>
+              <span>{formatItem(item)}:</span>
               <span className="handout-line" aria-hidden="true" />
             </p>
           ))}
@@ -193,7 +211,7 @@ function SectionBody({ section }: { section: HandoutSection }) {
       return (
         <ul className={section.kind === "checklist" ? "handout-checks" : undefined}>
           {section.items.map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item}>{formatItem(item)}</li>
           ))}
         </ul>
       );
@@ -207,6 +225,7 @@ export function HandoutPage() {
       {(handouts) => {
         const handout = handouts.find((item) => item.id === params?.id);
         if (!handout) return <NotFoundPage />;
+        const titleParts = splitTitleSpanishToken(handout.title);
         return (
           <SiteShell section="guides">
             <div className="wrap">
@@ -229,14 +248,30 @@ export function HandoutPage() {
                 </button>
               </div>
               <article className="sheet handout-sheet">
-                <h1>{handout.title}</h1>
+                <h1>
+                  {titleParts ? (
+                    <>
+                      {titleParts.before}
+                      <span lang="es">{titleParts.es}</span>
+                      {titleParts.after}
+                    </>
+                  ) : (
+                    handout.title
+                  )}
+                </h1>
                 {handout.intro && <p className="handout-intro">{handout.intro}</p>}
-                {handout.sections.map((section, index) => (
-                  <section key={index}>
-                    {section.heading && <h2>{section.heading}</h2>}
-                    <SectionBody section={section} />
-                  </section>
-                ))}
+                {handout.sections.map((section, index) => {
+                  const lang = sectionLanguage(section.heading);
+                  const bilingual = !lang && isBilingualHeading(section.heading);
+                  return (
+                    <section key={index} lang={lang}>
+                      {section.heading && (
+                        <h2>{bilingual ? renderBilingual(section.heading) : section.heading}</h2>
+                      )}
+                      <SectionBody section={section} bilingual={bilingual} />
+                    </section>
+                  );
+                })}
                 <div className="sh-foot">
                   <p>
                     General information from community tax volunteers. Not an official IRS page.
@@ -257,9 +292,7 @@ export function HandoutPage() {
                     .filter((source) => safeHttpsHref(source.url))
                     .map((source) => (
                       <li key={source.url}>
-                        <a href={source.url} target="_blank" rel="noopener noreferrer">
-                          {source.label}
-                        </a>
+                        <External href={source.url}>{source.label}</External>
                       </li>
                     ))}
                 </ul>
