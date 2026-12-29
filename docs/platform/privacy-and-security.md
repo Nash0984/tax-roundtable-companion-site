@@ -37,8 +37,8 @@ The car check sends its VIN in a `POST` body, never in the web address, so no re
 ## What Stays on Your Device
 
 - **Web service worker caches**: Static shell assets are cached in `roundtable-static-v1` and public read-only API reference snapshots (`/api/site/shell`, `/api/site/figures`, `/api/site/letters-and-rejects`, `/api/site/training`) in `roundtable-data-v1`. Moderator endpoints are never cached.
-- **Web local storage**: Keeps the `roundtable.auth.signedIn` marker and browser-only checklist preferences (no taxpayer data).
-- **Mobile app cache**: `artifacts/tax-roundtable-mobile/` caches public reference snapshots on the device via `AsyncStorage`.
+- **Web local storage**: Keeps the `roundtable.auth.signedIn` marker, optional `color-scheme` display preference, and browser-only checklist preferences (no taxpayer data).
+- **Mobile app cache**: `artifacts/tax-roundtable-mobile/` caches public reference snapshots and the optional appearance preference (`roundtable.mobile.themePreference`) on the device via `AsyncStorage`.
 
 ## The Public Privacy Page
 

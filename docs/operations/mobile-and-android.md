@@ -35,7 +35,9 @@ eas build --platform android --profile production
 
 ## Android App Links and Digital Asset Links
 
-`artifacts/tax-roundtable-mobile/app.json` configures verified HTTPS `intentFilters` for `https://tax-roundtable.cloud.run` paths `/figures`, `/letters-and-rejects`, and `/assistant`.
+`artifacts/tax-roundtable-mobile/app.json` configures verified HTTPS `intentFilters` for `https://tax-roundtable.cloud.run` paths `/figures`, `/letters-and-rejects`, and `/assistant`, backed by Expo Router redirects in `app/figures.tsx`, `app/letters-and-rejects.tsx`, and `app/assistant.tsx` that land on the matching tab.
+
+The app also supports **System / Light / Dark** appearance modes (`lib/theme-context.tsx`), synced to `StatusBar` and the dark splash screen in `app.json`.
 
 The API server serves `GET /.well-known/assetlinks.json` using the `ANDROID_APP_SHA256_CERT_FINGERPRINTS` environment variable (comma-separated SHA-256 signing certificate fingerprints). When unset or invalid, the endpoint returns `[]`.
 
@@ -49,4 +51,4 @@ Users can visit `/mobile/` for Android Chrome PWA install instructions ("Install
 
 ## Zero-PII policy
 
-The mobile app caches public tax figures, IRS letters, and e-file reject codes in AsyncStorage for offline use. Do not enter client names, SSNs, ITINs, or bank account numbers in searches, assistant prompts, or outdated-fix reports.
+The mobile app caches public tax figures, IRS letters, e-file reject codes, and the local appearance preference in AsyncStorage for offline use. Do not enter client names, SSNs, ITINs, or bank account numbers in searches, assistant prompts, or outdated-fix reports.

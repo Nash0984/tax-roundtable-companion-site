@@ -18,9 +18,18 @@ import { useColors } from "@/hooks/useColors";
 import { buildWebToolUrl } from "@/lib/mobile-lookup";
 import { getApiBaseUrl, getApiEnvironmentInfo } from "@/lib/roundtable-api";
 import { useRoundtable } from "@/lib/roundtable-context";
+import { useTheme } from "@/lib/theme-context";
+import type { ThemePreference } from "@/lib/theme-preference";
+
+const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; label: string }> = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
 
 export default function FieldHomeScreen() {
   const colors = useColors();
+  const { preference, setPreference } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const apiEnv = getApiEnvironmentInfo();
@@ -266,6 +275,58 @@ export default function FieldHomeScreen() {
             </>
           )}
 
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderRadius: colors.radius,
+              },
+            ]}
+          >
+            <View style={styles.themeHeader}>
+              <Feather name="moon" size={16} color={colors.primary} />
+              <Text style={[styles.cardTitle, { color: colors.foreground }]}>Appearance</Text>
+            </View>
+            <View style={styles.themeSegmentRow}>
+              {THEME_OPTIONS.map((opt) => {
+                const selected = preference === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    testID={`button-theme-${opt.value}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      if (Platform.OS !== "web") {
+                        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      }
+                      setPreference(opt.value);
+                    }}
+                    style={({ pressed }) => [
+                      styles.themeOption,
+                      {
+                        backgroundColor: selected ? colors.primary : colors.secondary,
+                        borderColor: selected ? colors.primary : colors.border,
+                        opacity: pressed ? 0.85 : 1,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.themeOptionText,
+                        { color: selected ? colors.primaryForeground : colors.secondaryForeground },
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
           {data?.contentAsOf ? (
             <Text style={[styles.footerNote, { color: colors.mutedForeground }]}>
               Verified sources as of {data.contentAsOf} ·{" "}
@@ -358,5 +419,17 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignSelf: "flex-start",
   },
+  themeHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+  themeSegmentRow: { flexDirection: "row", gap: 8, marginTop: 4 },
+  themeOption: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 40,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+  },
+  themeOptionText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   footerNote: { fontSize: 12, textAlign: "center", marginTop: 8, lineHeight: 18 },
 });

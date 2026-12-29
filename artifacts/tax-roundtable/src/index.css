@@ -31,6 +31,7 @@
 
 /* USWDS 3.14.0-aligned theme tokens for Tailwind utilities */
 :root {
+  color-scheme: light dark;
   --background: 60 17% 95%;
   --foreground: 0 0% 11%;
   --border: 60 8% 89%;
@@ -49,4 +50,46 @@
   --input: 207 4% 46%;
   --ring: 210 100% 57%;
   --radius: 0.625rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --background: 218 53% 9%;
+    --foreground: 210 40% 96%;
+    --border: 216 42% 26%;
+    --card: 217 49% 15%;
+    --card-foreground: 210 40% 96%;
+    --primary: 213 94% 68%;
+    --primary-foreground: 218 53% 9%;
+    --secondary: 217 46% 22%;
+    --secondary-foreground: 214 95% 93%;
+    --muted: 217 46% 19%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 217 46% 22%;
+    --accent-foreground: 214 95% 93%;
+    --destructive: 0 91% 71%;
+    --destructive-foreground: 218 53% 9%;
+    --input: 215 16% 47%;
+    --ring: 213 94% 68%;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  --background: 218 53% 9%;
+  --foreground: 210 40% 96%;
+  --border: 216 42% 26%;
+  --card: 217 49% 15%;
+  --card-foreground: 210 40% 96%;
+  --primary: 213 94% 68%;
+  --primary-foreground: 218 53% 9%;
+  --secondary: 217 46% 22%;
+  --secondary-foreground: 214 95% 93%;
+  --muted: 217 46% 19%;
+  --muted-foreground: 215 20% 65%;
+  --accent: 217 46% 22%;
+  --accent-foreground: 214 95% 93%;
+  --destructive: 0 91% 71%;
+  --destructive-foreground: 218 53% 9%;
+  --input: 215 16% 47%;
+  --ring: 213 94% 68%;
 }

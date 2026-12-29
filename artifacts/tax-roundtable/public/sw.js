@@ -3,6 +3,7 @@ const DATA_CACHE = "roundtable-data-v1";
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",
+  "/theme-init.js",
   "/favicon.svg",
   "/icon-192.png",
   "/icon-512.png",
@@ -19,6 +20,7 @@ const OFFLINE_READONLY_API_PATHS = new Set([
 const IMMUTABLE_STATIC_PREFIX = "/assets/";
 const STATIC_SHELL_FILES = new Set([
   "/manifest.webmanifest",
+  "/theme-init.js",
   "/favicon.svg",
   "/icon-192.png",
   "/icon-512.png",
