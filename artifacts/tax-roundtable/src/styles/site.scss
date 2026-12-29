@@ -99,6 +99,10 @@ a:hover { color: var(--blueh); text-decoration-thickness: 2px; }
 .peer-bar { background: var(--sunk); color: var(--ink2); font-size: 14px; line-height: 1.45; border-bottom: 1px solid var(--line); min-height: 40px; }
 .peer-bar p { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 9px 0; max-width: none; }
 
+/* offline status bar */
+.offline-bar { background: #fef3c7; color: #78350f; font-size: 14px; line-height: 1.45; border-bottom: 1px solid #f59e0b; }
+.offline-bar p { margin: 0; padding: 9px 0; max-width: none; }
+
 /* header */
 .site-header { position: sticky; top: 0; z-index: 30; background: #fff; border-bottom: 1px solid var(--line); }
 .hdr-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 14px; min-height: 68px; }
@@ -1710,7 +1714,7 @@ textarea.input { min-height: 128px; resize: vertical; }
 @media print {
   body { background: #fff; color: #111; }
   main { min-height: 0; }
-  .usa-skipnav, .peer-bar, .site-header, .site-footer, .crumbs, .subnav-tabs, .print-ctl, .helpful, .actions, .floating-assistant { display: none !important; }
+  .usa-skipnav, .peer-bar, .offline-bar, .site-header, .site-footer, .crumbs, .subnav-tabs, .print-ctl, .helpful, .actions, .floating-assistant { display: none !important; }
   .sheet { border: 0; box-shadow: none; padding: 0; max-width: none; min-height: 0; }
   .card, .callout, .step, table, tr, blockquote { break-inside: avoid; }
   thead { display: table-header-group; }
@@ -2593,7 +2597,7 @@ textarea.input { min-height: 128px; resize: vertical; }
 .figures-action-btn.is-ai:hover { opacity: 0.92; }
 
 @media print {
-  .site-header, .site-footer, .peer-bar, .subnav-tabs, .floating-assistant,
+  .site-header, .site-footer, .peer-bar, .offline-bar, .subnav-tabs, .floating-assistant,
   .figures-toolbar, .figures-print-btn, .no-print {
     display: none !important;
   }

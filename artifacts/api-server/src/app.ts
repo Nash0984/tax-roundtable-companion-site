@@ -237,6 +237,7 @@ app.use(
         fontSrc: ["'self'", "data:"],
         imgSrc: ["'self'", "data:", "https:"],
         mediaSrc: ["'self'"],
+        workerSrc: ["'self'"],
         connectSrc: [
           "'self'",
           "https://accounts.google.com/gsi/",
@@ -438,6 +439,17 @@ if (staticDir && fs.existsSync(staticDir)) {
       immutable: true,
     }),
   );
+
+  app.get("/sw.js", (_req, res) => {
+    const swPath = path.join(resolvedStaticDir, "sw.js");
+    if (!fs.existsSync(swPath)) {
+      res.status(404).type("text/plain").send("Not found");
+      return;
+    }
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Service-Worker-Allowed", "/");
+    res.type("application/javascript").sendFile(swPath);
+  });
 
   app.use(
     express.static(resolvedStaticDir, {

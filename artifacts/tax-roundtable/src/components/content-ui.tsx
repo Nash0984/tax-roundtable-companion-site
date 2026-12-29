@@ -32,6 +32,9 @@ export function SiteShell({
 }) {
   const [open, setOpen] = useState(false);
   const [cmdkOpen, setCmdkOpen] = useState(false);
+  const [isOffline, setIsOffline] = useState(
+    () => typeof navigator !== "undefined" && navigator.onLine === false,
+  );
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   const [location] = useLocation();
   const { data, isLoading } = useSiteData();
@@ -40,6 +43,17 @@ export function SiteShell({
     location.startsWith("/sign-up") ||
     location.startsWith("/admin") ||
     location.startsWith("/calendar/submit");
+
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -172,6 +186,22 @@ export function SiteShell({
           </nav>
         </div>
       </header>
+      {isOffline && (
+        <div
+          className="offline-bar"
+          role="status"
+          aria-live="polite"
+          data-testid="status-offline-banner"
+        >
+          <div className="wrap">
+            <p>
+              You are offline. Previously loaded tax figures, IRS letters and rejects, handouts,
+              and calculators remain available. Live search and the Tax law assistant require an
+              internet connection.
+            </p>
+          </div>
+        </div>
+      )}
       <main id="main-content" tabIndex={-1}>
         {children}
       </main>

@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 
 import App from './App';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { registerServiceWorker } from '@/lib/register-sw';
 
 import '@fontsource/public-sans/400.css';
 import '@fontsource/public-sans/500.css';
@@ -24,3 +25,5 @@ createRoot(document.getElementById('root')!, {
     <App />
   </ErrorBoundary>,
 );
+
+registerServiceWorker();
