@@ -43,6 +43,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build shared workspace library declarations
+        run: pnpm run typecheck:libs
+
       - name: Typecheck mobile companion app
         run: pnpm --filter @workspace/tax-roundtable-mobile run typecheck
 
