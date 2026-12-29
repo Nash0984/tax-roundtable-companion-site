@@ -17,7 +17,7 @@ function NativeTabLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="rejects">
         <NativeTabs.Trigger.Icon sf={{ default: "wrench", selected: "wrench.fill" }} />
-        <NativeTabs.Trigger.Label>Rejects</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Notices</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="figures">
         <NativeTabs.Trigger.Icon sf={{ default: "number", selected: "number.square.fill" }} />
@@ -83,7 +83,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="rejects"
         options={{
-          title: "Rejects",
+          title: "Notices",
           tabBarIcon: ({ color, focused }) =>
             isIOS ? (
               <SymbolView name="wrench" tintColor={color} size={22} />

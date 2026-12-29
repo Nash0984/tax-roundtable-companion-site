@@ -83,6 +83,12 @@ const pages: Record<string, PageMetadata> = {
       "Low Income Taxpayer Clinic (LITC) and Taxpayer Advocate Service (TAS) referral guide: Offset Bypass Refund, Currently Not Collectible, Offer in Compromise, and 6-year compliance.",
     noIndex: false,
   },
+  "/mobile": {
+    title: "Mobile and Android companion app",
+    description:
+      "Install Free Tax Prep Roundtable on Android or iOS for offline-cached tax figures, IRS letters and e-file reject lookup, and the cited Tax law assistant.",
+    noIndex: false,
+  },
   "/privacy": {
     title: "Privacy",
     description: "What this site saves, what it sends, and who gets it. It has no place for client information.",
