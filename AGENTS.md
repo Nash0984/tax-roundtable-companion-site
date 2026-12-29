@@ -18,7 +18,7 @@ A live, PostgreSQL-backed reference site for VITA and TCE volunteers, providing 
 
 ## Toolchain & Package Manager
 
-- Use **`pnpm` 10 (`10.26.1`)** and **Node.js 24** (matches `Dockerfile` and `.github/workflows/ci.yml`). Never run `npm install` or `yarn` (`preinstall` blocks them).
+- Use **`pnpm` 10 (`10.26.1`)** and **Node.js 26 (`>=26 <27`, `.nvmrc`)** (matches `Dockerfile`, `package.json`, `README.md`, and `.github/workflows/ci.yml`). Never run `npm install` or `yarn` (`preinstall` blocks them).
 - **Never disable `minimumReleaseAge: 1440`** in `pnpm-workspace.yaml` (supply-chain protection).
 
 ## Database & Deployment Invariants
@@ -26,7 +26,7 @@ A live, PostgreSQL-backed reference site for VITA and TCE volunteers, providing 
 - **Single live database**: Uses Google Cloud SQL for PostgreSQL 16 (`tax-roundtable-prod:us-east1:tax-roundtable-db`, database `tax_roundtable`, user `roundtable_app`) mounted via Secret Manager (`DATABASE_URL=database-url:latest`; legacy `NEON_DATABASE_URL` fallback remains supported in `lib/db/src/neon.ts`). Do not assume or create a separate development database unless explicitly requested.
 - **Explicit failure over silent fallback**: When `DATABASE_URL` (and `NEON_DATABASE_URL`) is missing or PostgreSQL is unreachable, the API must return HTTP `503` and the UI must show a clear error banner rather than falling back to stale sample data.
 - **Database updates apply on deploy**: The server applies pending SQL before listening (`APPLY_DB_UPDATES=true`, set in the `Dockerfile`), and a failure rolls back and stops the new revision. Append every new `.sql` file to `lib/db/src/update-list.ts`, keep it compatible with the version already serving, and never edit a file that has run. See `docs/operations/deployment-and-runbook.md`.
-- **Production deployment**: Deploys to Google Cloud Run (project `tax-roundtable-prod`, service `tax-roundtable`, region `us-east1`, `--memory=1Gi`, Cloud SQL socket attached, secrets via Cloud Secret Manager) using `Dockerfile` and `.gcloudignore`. Do not rely on GitHub Actions CI — run verification locally or via Cloud Build.
+- **Production deployment & CI**: GitHub Actions CI (`.github/workflows/ci.yml`) runs the full verification suite including PostgreSQL 16 + pgvector DB update tests (`DB_UPDATES_TEST_URL`) on every push and pull request. Merging or pushing to `main` automatically runs Cloud Build trigger `rmgpgab-tax-roundtable-us-east1-Nash0984-tax-roundtable-compoqt` and deploys to Google Cloud Run (project `tax-roundtable-prod`, service `tax-roundtable`, region `us-east1`, custom domain `https://tax-roundtable.cloud.run`, `--memory=1Gi`, Cloud SQL socket attached, secrets via Cloud Secret Manager) using `Dockerfile` and `.gcloudignore`.
 - **Authentication**: Uses Firebase Auth (Google Sign-In, `FIREBASE_PROJECT_ID=tax-roundtable-prod`) with Bearer ID tokens verified against Google's JWKS in `artifacts/api-server/src/lib/partner-auth.ts`, then matched against Groups.io (`GROUPS_IO_API_KEY`) and the `moderators` table.
 
 ## Product & Privacy Invariants
@@ -52,6 +52,13 @@ See `.env.example` for the full list of variables read by active code (never com
 - **Mobile (`@workspace/tax-roundtable-mobile`)**: `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_DOMAIN`, `PORT` (default `3000`, `24498` in dev), `BASE_PATH` (`/mobile/`).
 
 ## Verification Commands
+
+```bash
+bash .agents/scripts/env-setup.sh
+./scripts/verify.sh
+```
+
+Individual commands (or `./scripts/verify.sh --fast` for audit + GitBook + typecheck):
 
 ```bash
 pnpm run audit:deps

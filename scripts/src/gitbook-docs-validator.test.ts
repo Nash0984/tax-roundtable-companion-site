@@ -77,7 +77,7 @@ describe("GitBook docs configuration validator", () => {
     assert.equal(result.summary.spaces, 4);
     assert.equal(result.summary.openapiSpecs, 1);
     assert.equal(result.summary.summaryFiles, 4);
-    assert.equal(result.summary.markdownPages, 13);
+    assert.equal(result.summary.markdownPages, 14);
     assert.ok(
       result.summary.relativeLinks >= 9,
       `Expected repository docs to contain relative links, got ${result.summary.relativeLinks}`,
