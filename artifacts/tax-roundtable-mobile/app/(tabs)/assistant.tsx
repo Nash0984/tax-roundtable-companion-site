@@ -37,12 +37,6 @@ function nextId() {
   return `m-${Date.now()}-${msgCounter}`;
 }
 
-const FALLBACK_STARTERS = [
-  "What is the standard deduction for Married Filing Jointly?",
-  "How do I fix IRS e-file reject IND-181-01 (missing IP PIN)?",
-  "When is Form 8962 required for Marketplace coverage?",
-];
-
 export default function AssistantScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -56,7 +50,7 @@ export default function AssistantScreen() {
   const liveStarters = (data?.prompts ?? [])
     .filter((p) => p.placement === "assistant_starter" && p.label.trim().length > 0)
     .map((p) => p.label);
-  const starters = liveStarters.length > 0 ? liveStarters : FALLBACK_STARTERS;
+  const starters = liveStarters;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [taxYear, setTaxYear] = useState<number | undefined>(activeYear);
@@ -223,21 +217,23 @@ export default function AssistantScreen() {
           <Text style={[styles.emptySub, { color: colors.mutedForeground }]}>
             {PERSONAL_DETAILS_GUIDANCE}
           </Text>
-          <View style={styles.starterList}>
-            {starters.map((s) => (
-              <Pressable
-                key={s}
-                onPress={() => void sendQuestion(s)}
-                style={[
-                  styles.starterCard,
-                  { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius },
-                ]}
-              >
-                <Text style={[styles.starterText, { color: colors.foreground }]}>{s}</Text>
-                <Feather name="arrow-up-right" size={16} color={colors.accent} />
-              </Pressable>
-            ))}
-          </View>
+          {starters.length > 0 && (
+            <View style={styles.starterList}>
+              {starters.map((s) => (
+                <Pressable
+                  key={s}
+                  onPress={() => void sendQuestion(s)}
+                  style={[
+                    styles.starterCard,
+                    { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius },
+                  ]}
+                >
+                  <Text style={[styles.starterText, { color: colors.foreground }]}>{s}</Text>
+                  <Feather name="arrow-up-right" size={16} color={colors.accent} />
+                </Pressable>
+              ))}
+            </View>
+          )}
         </View>
       ) : (
         <FlatList
