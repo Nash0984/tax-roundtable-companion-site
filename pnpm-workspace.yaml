@@ -179,6 +179,8 @@ overrides:
   "css-what@<8.1.0": "^8.1.0"
   # Patch advisories in ableplayer's dompurify dependency
   "dompurify@^3": "^3.5.1"
+  # Patch GHSA-9qhm-wq3j-j774 and GHSA-q5xr-2c22-5qfr (high) in Expo's @expo/cli -> node-forge chain
+  "node-forge@<1.5.0": "^1.5.0"
 
 patchedDependencies:
   ableplayer@5.1.0: patches/ableplayer@5.1.0.patch
