@@ -29,7 +29,12 @@ export function RoundtableProvider({ children }: { children: React.ReactNode }) 
     void AsyncStorage.getItem(CACHE_KEY).then((raw) => {
       if (!raw) return;
       try {
-        setCachedData(JSON.parse(raw) as MobileBootstrapData);
+        const parsed = JSON.parse(raw) as MobileBootstrapData;
+        setCachedData({
+          ...parsed,
+          letters: Array.isArray(parsed.letters) ? parsed.letters : [],
+          rejectCodes: Array.isArray(parsed.rejectCodes) ? parsed.rejectCodes : [],
+        });
       } catch {}
     });
   }, []);

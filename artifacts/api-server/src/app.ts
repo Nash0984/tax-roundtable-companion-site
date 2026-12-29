@@ -359,6 +359,31 @@ app.use(healthRouter);
 app.use("/api", router);
 app.use("/api", apiNotFoundHandler);
 
+const SHA256_FINGERPRINT_PATTERN = /^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/;
+
+export function buildAndroidAssetLinks(rawFingerprints?: string) {
+  const validFingerprints = (rawFingerprints ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toUpperCase())
+    .filter((entry) => SHA256_FINGERPRINT_PATTERN.test(entry));
+  if (validFingerprints.length === 0) return [];
+  return [
+    {
+      relation: ["delegate_permission/common.handle_all_urls"],
+      target: {
+        namespace: "android_app",
+        package_name: "com.taxroundtable.mobile",
+        sha256_cert_fingerprints: validFingerprints,
+      },
+    },
+  ];
+}
+
+app.get("/.well-known/assetlinks.json", (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.json(buildAndroidAssetLinks(process.env["ANDROID_APP_SHA256_CERT_FINGERPRINTS"]));
+});
+
 const staticDir = process.env["STATIC_PUBLIC_DIR"]?.trim();
 if (staticDir && fs.existsSync(staticDir)) {
   const resolvedStaticDir = path.resolve(staticDir);

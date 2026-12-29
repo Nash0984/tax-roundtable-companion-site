@@ -15,7 +15,11 @@ import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { ReportOutdatedModal, type ReportTarget } from "@/components/ReportOutdatedModal";
-import { type RejectCodeItem } from "@/lib/roundtable-api";
+import {
+  buildMobileLookupEntries,
+  filterMobileLookupEntries,
+  type MobileLookupEntry,
+} from "@/lib/mobile-lookup";
 import { useRoundtable } from "@/lib/roundtable-context";
 
 export default function RejectCodesScreen() {
@@ -23,10 +27,13 @@ export default function RejectCodesScreen() {
   const insets = useSafeAreaInsets();
   const { data, isRefreshing, refresh, askInAssistant } = useRoundtable();
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
+  const [filter, setFilter] = useState("all");
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
+  const letters = data?.letters ?? [];
   const codes = data?.rejectCodes ?? [];
+
+  const entries = useMemo(() => buildMobileLookupEntries(letters, codes), [letters, codes]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -34,29 +41,32 @@ export default function RejectCodesScreen() {
     return Array.from(set);
   }, [codes]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return codes.filter((item) => {
-      if (category !== "all" && item.category !== category) return false;
-      if (!q) return true;
-      return (
-        item.code.toLowerCase().includes(q) ||
-        item.title.toLowerCase().includes(q) ||
-        item.summary.toLowerCase().includes(q) ||
-        item.taxslayerPath.toLowerCase().includes(q) ||
-        item.relatedForms.some((f) => f.toLowerCase().includes(q))
-      );
-    });
-  }, [codes, query, category]);
+  const filtered = useMemo(
+    () => filterMobileLookupEntries(entries, query, filter),
+    [entries, query, filter],
+  );
 
-  const shareFix = async (item: RejectCodeItem) => {
+  const shareEntry = async (item: MobileLookupEntry) => {
     if (Platform.OS !== "web") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const msg = [
-      `${item.code} — ${item.title}`,
-      `TaxSlayer: ${item.taxslayerPath}`,
-      ...item.fixSteps.map((s, i) => `${i + 1}. ${s}`),
-      `Source: ${item.authorityCitation}`,
-    ].join("\n");
+    const codeLabel = item.codes.join(" / ");
+    const msg =
+      item.kind === "letter"
+        ? [
+            `${codeLabel}: ${item.title}`,
+            item.deadline ? `Deadline: ${item.deadline}` : "",
+            ...item.steps.map((s, i) => `${i + 1}. ${s}`),
+            item.sources[0]?.label ? `Source: ${item.sources[0].label}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n")
+        : [
+            `${codeLabel}: ${item.title}`,
+            item.taxslayerPath ? `TaxSlayer: ${item.taxslayerPath}` : "",
+            ...item.steps.map((s, i) => `${i + 1}. ${s}`),
+            item.sources[0]?.label ? `Source: ${item.sources[0].label}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n");
     await Share.share({ message: msg });
   };
 
@@ -65,7 +75,7 @@ export default function RejectCodesScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: topPad }]}>
       <View style={styles.headerBlock}>
-        <Text style={[styles.heading, { color: colors.foreground }]}>E-File Reject Codes</Text>
+        <Text style={[styles.heading, { color: colors.foreground }]}>IRS Letters &amp; Rejects</Text>
         <View
           style={[
             styles.searchBox,
@@ -76,7 +86,7 @@ export default function RejectCodesScreen() {
           <TextInput
             testID="input-mobile-reject-search"
             style={[styles.searchInput, { color: colors.foreground }]}
-            placeholder="Code or topic (IND-031-04, F8962, IP PIN…)"
+            placeholder="Code or notice (CP75, 5071C, IND-507, F8962…)"
             placeholderTextColor={colors.mutedForeground}
             value={query}
             onChangeText={setQuery}
@@ -94,31 +104,17 @@ export default function RejectCodesScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipsRow}
         >
-          <Pressable
-            onPress={() => setCategory("all")}
-            style={[
-              styles.chip,
-              {
-                backgroundColor: category === "all" ? colors.primary : colors.card,
-                borderColor: category === "all" ? colors.primary : colors.border,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.chipText,
-                { color: category === "all" ? colors.primaryForeground : colors.foreground },
-              ]}
-            >
-              All ({codes.length})
-            </Text>
-          </Pressable>
-          {categories.map((cat) => {
-            const active = category === cat;
+          {[
+            { id: "all", label: `All (${entries.length})` },
+            { id: "letter", label: `IRS Letters (${letters.length})` },
+            { id: "reject", label: `Reject Codes (${codes.length})` },
+            ...categories.map((cat) => ({ id: cat, label: cat })),
+          ].map((chip) => {
+            const active = filter === chip.id;
             return (
               <Pressable
-                key={cat}
-                onPress={() => setCategory(cat)}
+                key={chip.id}
+                onPress={() => setFilter(chip.id)}
                 style={[
                   styles.chip,
                   {
@@ -133,7 +129,7 @@ export default function RejectCodesScreen() {
                     { color: active ? colors.primaryForeground : colors.foreground },
                   ]}
                 >
-                  {cat}
+                  {chip.label}
                 </Text>
               </Pressable>
             );
@@ -143,7 +139,7 @@ export default function RejectCodesScreen() {
 
       <FlatList
         data={filtered}
-        keyExtractor={(item) => item.code}
+        keyExtractor={(item) => item.key}
         refreshing={isRefreshing}
         onRefresh={refresh}
         scrollEnabled={filtered.length > 0}
@@ -153,110 +149,147 @@ export default function RejectCodesScreen() {
           <View style={styles.emptyBox}>
             <Feather name="search" size={28} color={colors.mutedForeground} />
             <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-              No reject codes matched "{query}".
+              No letters or reject codes matched "{query}".
             </Text>
           </View>
         }
-        renderItem={({ item }) => (
-          <View
-            testID={`mobile-reject-${item.code}`}
-            style={[
-              styles.card,
-              { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius },
-            ]}
-          >
-            <View style={styles.codeRow}>
-              <View style={[styles.codePill, { backgroundColor: colors.secondary }]}>
-                <Text style={[styles.codeText, { color: colors.primary }]}>{item.code}</Text>
-              </View>
-              <View
-                style={[
-                  styles.sevPill,
-                  {
-                    backgroundColor:
-                      item.severity === "very-common" ? colors.warnBg : colors.muted,
-                  },
-                ]}
-              >
-                <Text
+        renderItem={({ item }) => {
+          const primaryCode = item.codes[0] ?? "";
+          return (
+            <View
+              testID={`mobile-lookup-${primaryCode}`}
+              style={[
+                styles.card,
+                { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius },
+              ]}
+            >
+              <View style={styles.codeRow}>
+                <View style={[styles.codePill, { backgroundColor: colors.secondary }]}>
+                  <Text style={[styles.codeText, { color: colors.primary }]}>
+                    {item.codes.join(" / ")}
+                  </Text>
+                </View>
+                <View
                   style={[
-                    styles.sevText,
+                    styles.sevPill,
                     {
-                      color:
-                        item.severity === "very-common"
-                          ? colors.warnText
-                          : colors.mutedForeground,
+                      backgroundColor:
+                        item.urgent || item.tag === "Very common" ? colors.warnBg : colors.muted,
                     },
                   ]}
                 >
-                  {item.severity === "very-common" ? "Very common" : item.category}
+                  <Text
+                    style={[
+                      styles.sevText,
+                      {
+                        color:
+                          item.urgent || item.tag === "Very common"
+                            ? colors.warnText
+                            : colors.mutedForeground,
+                      },
+                    ]}
+                  >
+                    {item.tag}
+                  </Text>
+                </View>
+              </View>
+              <Text style={[styles.title, { color: colors.foreground }]}>{item.title}</Text>
+              <Text style={[styles.summary, { color: colors.mutedForeground }]}>{item.summary}</Text>
+
+              {item.deadline ? (
+                <View style={[styles.pathBox, { backgroundColor: colors.warnBg }]}>
+                  <Feather name="clock" size={14} color={colors.warnText} />
+                  <Text style={[styles.pathText, { color: colors.warnText }]}>
+                    Deadline: {item.deadline}
+                  </Text>
+                </View>
+              ) : null}
+
+              {item.taxslayerPath ? (
+                <View style={[styles.pathBox, { backgroundColor: colors.muted }]}>
+                  <Feather name="sliders" size={14} color={colors.primary} />
+                  <Text style={[styles.pathText, { color: colors.foreground }]}>
+                    {item.taxslayerPath}
+                  </Text>
+                </View>
+              ) : null}
+
+              {item.steps.length > 0 && (
+                <View style={styles.stepsList}>
+                  {item.steps.map((step, i) => (
+                    <Text key={i} style={[styles.stepText, { color: colors.foreground }]}>
+                      {i + 1}. {step}
+                    </Text>
+                  ))}
+                </View>
+              )}
+
+              {item.kind === "letter" && item.papers.length > 0 && (
+                <Text style={[styles.summary, { color: colors.foreground }]}>
+                  <Text style={{ fontFamily: "Inter_600SemiBold" }}>Documents: </Text>
+                  {item.papers.join("; ")}
                 </Text>
+              )}
+
+              {item.siteNote ? (
+                <Text style={[styles.summary, { color: colors.mutedForeground }]}>
+                  <Text style={{ fontFamily: "Inter_600SemiBold" }}>Site note: </Text>
+                  {item.siteNote}
+                </Text>
+              ) : null}
+
+              <View style={[styles.footRow, { borderTopColor: colors.border }]}>
+                <Text style={[styles.citeText, { color: colors.mutedForeground }]} numberOfLines={2}>
+                  {item.sources[0]?.label ?? ""}
+                </Text>
+                <View style={styles.actions}>
+                  <Pressable
+                    onPress={() => shareEntry(item)}
+                    style={[styles.actionBtn, { borderColor: colors.border }]}
+                  >
+                    <Feather name="share-2" size={14} color={colors.foreground} />
+                    <Text style={[styles.actionText, { color: colors.foreground }]}>Share</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() =>
+                      setReportTarget({
+                        publication:
+                          item.kind === "letter"
+                            ? `IRS Letter ${primaryCode}`
+                            : `E-File Reject ${primaryCode}`,
+                        page: item.taxslayerPath
+                          ? item.taxslayerPath.slice(0, 40)
+                          : item.taxYear
+                            ? `TY ${item.taxYear}`
+                            : item.deadline.slice(0, 40) || "Notice details",
+                        initialNote: `Outdated guidance for ${primaryCode} (${item.title}): `,
+                        sourceUrl: item.sources[0]?.url,
+                      })
+                    }
+                    style={[styles.actionBtn, { borderColor: colors.border }]}
+                    accessibilityLabel={`Report outdated guidance for ${primaryCode}`}
+                  >
+                    <Feather name="flag" size={13} color={colors.foreground} />
+                    <Text style={[styles.actionText, { color: colors.foreground }]}>Report</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() =>
+                      askInAssistant(
+                        item.kind === "letter"
+                          ? `How should a free tax prep site help a client with IRS notice ${primaryCode} (${item.title})?`
+                          : `How do I resolve IRS e-file reject ${primaryCode} (${item.title}) at a free tax prep site?`,
+                      )
+                    }
+                    style={[styles.actionBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                  >
+                    <Feather name="message-circle" size={14} color={colors.primaryForeground} />
+                    <Text style={[styles.actionText, { color: colors.primaryForeground }]}>Ask</Text>
+                  </Pressable>
+                </View>
               </View>
             </View>
-            <Text style={[styles.title, { color: colors.foreground }]}>{item.title}</Text>
-            <Text style={[styles.summary, { color: colors.mutedForeground }]}>{item.summary}</Text>
-
-            {item.taxslayerPath ? (
-              <View style={[styles.pathBox, { backgroundColor: colors.muted }]}>
-                <Feather name="sliders" size={14} color={colors.primary} />
-                <Text style={[styles.pathText, { color: colors.foreground }]}>
-                  {item.taxslayerPath}
-                </Text>
-              </View>
-            ) : null}
-
-            <View style={styles.stepsList}>
-              {item.fixSteps.map((step, i) => (
-                <Text key={i} style={[styles.stepText, { color: colors.foreground }]}>
-                  {i + 1}. {step}
-                </Text>
-              ))}
-            </View>
-
-            <View style={[styles.footRow, { borderTopColor: colors.border }]}>
-              <Text style={[styles.citeText, { color: colors.mutedForeground }]} numberOfLines={2}>
-                {item.authorityCitation}
-              </Text>
-              <View style={styles.actions}>
-                <Pressable
-                  onPress={() => shareFix(item)}
-                  style={[styles.actionBtn, { borderColor: colors.border }]}
-                >
-                  <Feather name="share-2" size={14} color={colors.foreground} />
-                  <Text style={[styles.actionText, { color: colors.foreground }]}>Share</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() =>
-                    setReportTarget({
-                      publication: `E-File Reject ${item.code}`,
-                      page: item.taxslayerPath
-                        ? item.taxslayerPath.slice(0, 40)
-                        : `TY ${item.taxYear}`,
-                      initialNote: `Outdated fix or TaxSlayer path for ${item.code} (${item.title}): `,
-                      sourceUrl: item.authorityUrl,
-                    })
-                  }
-                  style={[styles.actionBtn, { borderColor: colors.border }]}
-                  accessibilityLabel={`Report outdated fix for ${item.code}`}
-                >
-                  <Feather name="flag" size={13} color={colors.foreground} />
-                  <Text style={[styles.actionText, { color: colors.foreground }]}>Report</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() =>
-                    askInAssistant(
-                      `How do I resolve IRS e-file reject ${item.code} (${item.title}) at a free tax prep site?`,
-                    )
-                  }
-                  style={[styles.actionBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]}
-                >
-                  <Feather name="message-circle" size={14} color={colors.primaryForeground} />
-                  <Text style={[styles.actionText, { color: colors.primaryForeground }]}>Ask</Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        )}
+          );
+        }}
       />
       <ReportOutdatedModal target={reportTarget} onClose={() => setReportTarget(null)} />
     </View>

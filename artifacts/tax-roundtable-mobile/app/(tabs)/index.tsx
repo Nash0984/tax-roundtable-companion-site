@@ -12,9 +12,11 @@ import {
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
-import { getApiEnvironmentInfo } from "@/lib/roundtable-api";
+import { buildWebToolUrl } from "@/lib/mobile-lookup";
+import { getApiBaseUrl, getApiEnvironmentInfo } from "@/lib/roundtable-api";
 import { useRoundtable } from "@/lib/roundtable-context";
 
 export default function FieldHomeScreen() {
@@ -30,6 +32,13 @@ export default function FieldHomeScreen() {
   const go = (path: "/(tabs)/rejects" | "/(tabs)/figures" | "/(tabs)/assistant") => {
     if (Platform.OS !== "web") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push(path);
+  };
+
+  const openWebTool = (path: "/prwora/" | "/tools/" | "/handouts/") => {
+    const url = buildWebToolUrl(getApiBaseUrl(), path);
+    if (!url) return;
+    if (Platform.OS !== "web") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void WebBrowser.openBrowserAsync(url);
   };
 
   return (
@@ -105,9 +114,11 @@ export default function FieldHomeScreen() {
               <View style={[styles.iconWrap, { backgroundColor: colors.secondary }]}>
                 <Feather name="tool" size={20} color={colors.primary} />
               </View>
-              <Text style={[styles.quickTitle, { color: colors.foreground }]}>E-File Rejects</Text>
+              <Text style={[styles.quickTitle, { color: colors.foreground }]}>
+                Letters &amp; Rejects
+              </Text>
               <Text style={[styles.quickSub, { color: colors.mutedForeground }]}>
-                {data?.rejectCodes.length ?? 0} verified TaxSlayer fixes
+                {(data?.letters?.length ?? 0) + (data?.rejectCodes?.length ?? 0)} IRS letters &amp; fixes
               </Text>
             </Pressable>
 
@@ -162,6 +173,36 @@ export default function FieldHomeScreen() {
             </View>
             <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
           </Pressable>
+
+          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
+            WEB CALCULATORS &amp; HANDOUTS
+          </Text>
+          <View style={styles.webToolsRow}>
+            {(
+              [
+                { path: "/prwora/", label: "Credits check", icon: "shield" },
+                { path: "/tools/", label: "Calculators", icon: "sliders" },
+                { path: "/handouts/", label: "Handouts", icon: "file-text" },
+              ] as const
+            ).map((tool) => (
+              <Pressable
+                key={tool.path}
+                onPress={() => openWebTool(tool.path)}
+                style={({ pressed }) => [
+                  styles.webToolChip,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                    borderRadius: colors.radius,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <Feather name={tool.icon} size={14} color={colors.primary} />
+                <Text style={[styles.webToolText, { color: colors.foreground }]}>{tool.label}</Text>
+              </Pressable>
+            ))}
+          </View>
 
           {data && data.hotTopics.length > 0 && (
             <>
@@ -228,7 +269,7 @@ export default function FieldHomeScreen() {
             <Text style={[styles.footerNote, { color: colors.mutedForeground }]}>
               Verified sources as of {data.contentAsOf} ·{" "}
               {apiEnv.isProduction ? "Production API" : "Development API"}. Independent volunteer
-              reference — not an official IRS app.
+              reference, not an official IRS app.
             </Text>
           ) : null}
         </>
@@ -284,6 +325,23 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 16,
     borderWidth: 1.5,
+  },
+  webToolsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  webToolChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+  },
+  webToolText: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
   },
   card: { padding: 15, borderWidth: 1, gap: 6 },
   topicHead: { flexDirection: "row", alignItems: "center", gap: 8 },
