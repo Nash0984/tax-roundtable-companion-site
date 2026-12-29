@@ -8,7 +8,7 @@ import {
   resolveConfiguredLlmProvider,
 } from "./llm-provider";
 import { generateCheckedAnswer, generateCheckedStreamAnswer } from "./assistant-answer";
-import { addSiteWords } from "./assistant-retrieval";
+import { addSiteWords, parseSharedRulesPayload } from "./assistant-retrieval";
 import {
   buildGroundedPrompt,
   isNotCovered,
@@ -364,5 +364,43 @@ describe("Grounded assistant verification", () => {
     assert.equal(parsed.question, "What about for 2025?");
     assert.equal(parsed.conversationHistory?.length, 1);
     assert.equal(parsed.conversationHistory?.[0]?.question, "What is the 2026 limit?");
+  });
+
+  it("parses both live Rules API title/firstEffective entries and legacy summary/updated_at entries", () => {
+    const baseUrl = "https://rules.appliedpolicysystems.com";
+    const parsed = parseSharedRulesPayload(
+      {
+        rules: [
+          {
+            id: "fr-state-ca-tax-eitc-agi-ceiling",
+            title: "California CalEITC - AGI Ceiling $32,900, tax year 2025",
+            program: "earned-income-tax-credit",
+            jurisdiction: "CA",
+            firstEffective: "2024-01-01",
+          },
+          {
+            rule_id: "fed-eitc-2026",
+            summary: "Federal EITC maximum credit rules.",
+            program: "eitc",
+            jurisdiction: "US",
+            updated_at: "2026-12-20T12:00:00Z",
+          },
+          { id: "missing-text" },
+          { title: "missing-id" },
+          null,
+        ],
+      },
+      baseUrl,
+    );
+    assert.equal(parsed.length, 2);
+    assert.equal(parsed[0]?.id, "shared_rule:fr-state-ca-tax-eitc-agi-ceiling");
+    assert.equal(parsed[0]?.text, "California CalEITC - AGI Ceiling $32,900, tax year 2025");
+    assert.equal(parsed[0]?.effectiveFrom, "2024-01-01");
+    assert.equal(parsed[0]?.asOf, "2024-01-01");
+    assert.equal(parsed[0]?.url, `${baseUrl}/v1/rules/fr-state-ca-tax-eitc-agi-ceiling`);
+    assert.equal(parsed[1]?.id, "shared_rule:fed-eitc-2026");
+    assert.equal(parsed[1]?.text, "Federal EITC maximum credit rules.");
+    assert.equal(parsed[1]?.asOf, "2026-12-20");
+    assert.deepEqual(parseSharedRulesPayload(null, baseUrl), []);
   });
 });

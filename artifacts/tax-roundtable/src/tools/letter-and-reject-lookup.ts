@@ -102,3 +102,81 @@ export function findLettersAndRejects(entries: LookupEntry[], query: string): Lo
     return words.every((word) => haystack.includes(word));
   });
 }
+
+export interface ProofChecklistGroup {
+  heading: string;
+  items: string[];
+}
+
+/** Zero-PII proof categories for common frozen-refund and identity-verification letters. */
+export function proofChecklistForEntry(entry: LookupEntry): ProofChecklistGroup[] {
+  const codes = new Set(entry.codes.map(squash));
+  if (codes.has("CP75") || codes.has("CP75A")) {
+    return [
+      {
+        heading: "Relationship proof (Form 886-H-EIC)",
+        items: [
+          "Birth certificates showing child and parent names",
+          "Marriage certificate, adoption decree, or court placement order",
+        ],
+      },
+      {
+        heading: "Residency proof (more than half the year, same address)",
+        items: [
+          "School, daycare, or medical records showing child name, parent name, address, and dates",
+          "Lease, landlord statement, or official letterhead verification if records are missing",
+        ],
+      },
+      {
+        heading: "Income and support proof (if requested)",
+        items: [
+          "Form W-2, Form 1099, bank statements, or signed business income/expense logs",
+          "Send copies only, never originals",
+        ],
+      },
+    ];
+  }
+  if (codes.has("5071C") || codes.has("CP5071") || codes.has("6331C")) {
+    return [
+      {
+        heading: "Identity check pack (online or phone)",
+        items: [
+          "The 5071C or 6331C letter with the control number",
+          "Tax return named in the letter plus prior-year return (if filed)",
+          "All W-2 and 1099 income forms for that tax year",
+          "Government-issued photo ID (plus phone or webcam for online verification)",
+        ],
+      },
+    ];
+  }
+  if (codes.has("4883C") || codes.has("6330C")) {
+    return [
+      {
+        heading: "Phone verification pack",
+        items: [
+          "The 4883C or 6330C letter with the IRS phone number and control number",
+          "Tax return named in the letter plus prior-year return (if filed)",
+          "All W-2 and 1099 forms so you can confirm amounts asked on the call",
+        ],
+      },
+    ];
+  }
+  return [];
+}
+
+/** True when a notice warrants offering a Low Income Taxpayer Clinic (LITC) warm-handoff sheet. */
+export function needsLitcHandoff(entry: LookupEntry): boolean {
+  if (entry.kind !== "letter") return false;
+  if (entry.urgent) return true;
+  return entry.codes.some((raw) => {
+    const code = squash(raw);
+    return (
+      code.startsWith("CP75") ||
+      code.startsWith("CP79") ||
+      code.startsWith("CP3219") ||
+      code.startsWith("CP504") ||
+      code === "LT11" ||
+      code === "LETTER1058"
+    );
+  });
+}
