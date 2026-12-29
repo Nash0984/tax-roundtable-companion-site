@@ -118,7 +118,20 @@ describe("site search", () => {
     assert.deepEqual(expandQuery("What is the education credit?", synonyms)[1], ["american", "opportunity"]);
   });
 
-  it("indexes the dependent qualifier and 1099-R Simplified Method calculators", () => {
+  it("normalizes spaced IRS forms, notices, rejects, and schedules", async () => {
+    const { normalizeIrsCodes } = await import("./site-search");
+    assert.equal(normalizeIrsCodes("cp 75"), "cp75");
+    assert.equal(normalizeIrsCodes("5071 c"), "5071c");
+    assert.equal(normalizeIrsCodes("ind 507"), "ind507");
+    assert.equal(normalizeIrsCodes("1099 da"), "1099da");
+    assert.equal(normalizeIrsCodes("sch 1a"), "schedule 1a");
+    assert.equal(normalizeIrsCodes("sch 1 a"), "schedule 1a");
+    assert.equal(normalizeIrsCodes("w 7"), "w7");
+    assert.equal(normalizeIrsCodes("sch c"), "schedule c");
+    assert.equal(normalizeIrsCodes("sch 3a"), "schedule 3a");
+  });
+
+  it("indexes the dependent qualifier, 1099-R, PR 81, and new zero-PII calculators", () => {
     const emptyBootstrap = {
       activeTaxYear: 2026,
       parameters: [],
@@ -145,5 +158,13 @@ describe("site search", () => {
     assert.equal(searchSite(builtIndex, "ttoc box 14b tipped occupation")[0]?.id, "page-tipped-jobs");
     assert.equal(searchSite(builtIndex, "2027 w4 step 3 credits")[0]?.id, "page-w4-step3");
     assert.equal(searchSite(builtIndex, "litc tas offset bypass refund")[0]?.id, "page-taxpayer-resources");
+    assert.equal(searchSite(builtIndex, "aca 1095-a payback cliff")[0]?.id, "page-aca-payback");
+    assert.equal(searchSite(builtIndex, "gig rideshare schedule c mileage")[0]?.id, "page-gig-schedule-c");
+    assert.equal(searchSite(builtIndex, "unbanked form 8888")[0]?.id, "page-unbanked-refund");
+    assert.equal(searchSite(builtIndex, "13614-c intake slip")[0]?.id, "page-intake-qr-slip");
+    assert.equal(searchSite(builtIndex, "form 15373 quality review")[0]?.id, "page-qr-runner");
+    assert.equal(searchSite(builtIndex, "filing status considered unmarried")[0]?.id, "page-filing-status");
+    assert.equal(searchSite(builtIndex, "form 8863 aotc llc")[0]?.id, "page-education-credits");
+    assert.equal(searchSite(builtIndex, "ssa-1099 provisional income")[0]?.id, "page-ss-tax");
   });
 });

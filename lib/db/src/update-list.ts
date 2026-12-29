@@ -387,4 +387,5 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "seeds/0044-seed-2027-w4-parameters.sql" },
   { file: "seeds/0045-add-federal-scholarship-tax-credit-topic.sql" },
   { file: "seeds/0046-seed-drive-prwora-litc-and-greeter-handouts.sql" },
+  { file: "seeds/0047-seed-tools-params-and-bilingual-handouts.sql" },
 ];
