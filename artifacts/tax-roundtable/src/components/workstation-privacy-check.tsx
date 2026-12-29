@@ -6,7 +6,7 @@ const PRIVACY_ITEMS = [
   { id: "payments", label: "The browser does not save or fill in payment and bank details" },
   { id: "addresses", label: "The browser does not save or fill in names and addresses" },
   { id: "downloads", label: "Downloads and history clear when the browser closes, and no client file is saved on the laptop" },
-  { id: "form13715", label: "Form 13715 (Rev. 10-2026) and the security plan, Form 15272, are sent to the IRS" },
+  { id: "form13715", label: "Current Form 13715 and the security plan, Form 15272, are sent to the IRS" },
 ];
 
 export function WorkstationPrivacyCheck() {

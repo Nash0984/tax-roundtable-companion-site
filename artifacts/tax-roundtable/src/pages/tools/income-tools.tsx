@@ -237,7 +237,7 @@ export function Schedule1AEstimator({
       />
 
       <div className="tools-num-grid">
-        <NumberField label="Adjusted gross income ($)" hint="Form 1040, line 11b" value={entries.modifiedAgi} onChange={enter("modifiedAgi")} />
+        <NumberField label="Modified adjusted gross income (MAGI) ($)" hint="Usually Form 1040, line 11b (add back certain excluded foreign income if applicable)" value={entries.modifiedAgi} onChange={enter("modifiedAgi")} />
         <NumberField label="Qualified tips ($)" hint="W-2 box 12, code TP" value={entries.tips} onChange={enter("tips")} />
         <NumberField label="Overtime premium ($)" hint="W-2 box 12, code TT" value={entries.overtimePremium} onChange={enter("overtimePremium")} />
         <NumberField label="Car loan interest ($)" hint="New car assembled in the U.S." value={entries.carLoanInterest} onChange={enter("carLoanInterest")} />
@@ -268,7 +268,7 @@ export function Schedule1AEstimator({
         <div className="tools-num-grid">
           <NumberField
             label="Total time-and-a-half pay ($)"
-            hint="Only the extra half is deductible, which is one third of this total."
+            hint="Only the FLSA half-time premium is deductible: 1/3 of time-and-a-half (1.5x) pay, or 1/4 of double-time (2x) pay."
             value={timeAndAHalf}
             onChange={setTimeAndAHalf}
           />
@@ -321,7 +321,7 @@ export function Schedule1AEstimator({
             <p className="check-result-text">
               {filingStatus === "separate"
                 ? "A married client must file jointly to deduct tips or overtime, or to take the age 65 deduction."
-                : "Each person who had the tips or overtime, or who is 65 or older, needs a valid Social Security number."}
+                : "Tips and overtime require an SSN valid for employment; the age 65 or older deduction requires a valid Social Security number."}
             </p>
           </div>
         )}
@@ -345,6 +345,7 @@ export function Schedule1AEstimator({
 export function SimplifiedMethodTool() {
   const [startPeriod, setStartPeriod] = useState<AnnuityStartPeriod>("after-1997");
   const [planType, setPlanType] = useState<AnnuityPlanType>("single");
+  const [primaryAge75, setPrimaryAge75] = useState<"no" | "yes">("no");
   const [ageAtStart, setAgeAtStart] = useState("");
   const [grossDistribution, setGrossDistribution] = useState("");
   const [planCost, setPlanCost] = useState("");
@@ -375,6 +376,7 @@ export function SimplifiedMethodTool() {
         planCost: parsedCost,
         previouslyRecovered: Number.isFinite(parsedRecovered) ? parsedRecovered : 0,
         monthsPaid: Number.isFinite(parsedMonths) ? parsedMonths : 12,
+        primaryAge75OrOlder: isJointAfter1997 ? primaryAge75 === "yes" : undefined,
       })
     : null;
 
@@ -388,6 +390,7 @@ export function SimplifiedMethodTool() {
   const reset = () => {
     setStartPeriod("after-1997");
     setPlanType("single");
+    setPrimaryAge75("no");
     setAgeAtStart("");
     setGrossDistribution("");
     setPlanCost("");
@@ -426,6 +429,19 @@ export function SimplifiedMethodTool() {
           ]}
           value={planType}
           onChange={setPlanType}
+        />
+      )}
+
+      {isJointAfter1997 && (
+        <ChoiceGroup<"no" | "yes">
+          legend="Was the primary annuitant age 75 or older when payments started?"
+          hint="Used only to check whether the General Rule scope warning applies."
+          choices={[
+            { value: "no", label: "No (under age 75)" },
+            { value: "yes", label: "Yes (age 75 or older)" },
+          ]}
+          value={primaryAge75}
+          onChange={setPrimaryAge75}
         />
       )}
 
@@ -831,9 +847,9 @@ export function GigScheduleCTool({ taxYear }: { taxYear: number }) {
   return (
     <div className="card tools-panel">
       <div>
-        <h2>Gig, cash and rideshare Schedule C scope &amp; 2026 mileage</h2>
+        <h2>Gig, cash and rideshare Schedule C scope &amp; {taxYear} mileage</h2>
         <p className="hint">
-          Uses the split 2026 business mileage rates ({params.firstHalfCentsPerMile}¢ Jan to Jun,{" "}
+          Uses the split {taxYear} business mileage rates ({params.firstHalfCentsPerMile}¢ Jan to Jun,{" "}
           {params.secondHalfCentsPerMile}¢ Jul to Dec) and checks Pub. 4012 VITA scope (limit{" "}
           {dollars(params.expenseLimit)}, no net loss). Never enter client names or EINs.
         </p>

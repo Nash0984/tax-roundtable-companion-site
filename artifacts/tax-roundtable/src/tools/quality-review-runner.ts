@@ -80,7 +80,7 @@ export const QR_ITEMS: readonly QrItem[] = [
     id: "credits",
     number: 12,
     group: "Return accuracy",
-    label: "All credits (including Form 8867 checks when required) are accurate.",
+    label: "All credits (including Pub. 4012 / Form 13614-C interview checks for EITC, CTC, AOTC, and HoH) are accurate.",
   },
   {
     id: "aca-health",
@@ -156,7 +156,7 @@ export function summarizeQr(statuses: QrStatuses): QrSummary {
 
   const readyToSign = pending === 0 && needsFix === 0;
   const lines = [
-    "Form 15373 / Pub. 5838 Quality Review (zero PII)",
+    "Form 6729-C / Pub. 5838 Quality Review (zero PII)",
     `Status: ${readyToSign ? "Ready for taxpayer signature" : "Hold: complete or fix open items before signing"}`,
     `Pass: ${passed} | Needs fix: ${needsFix} | N/A: ${notApplicable} | Pending: ${pending}`,
     ...(fixItems.length > 0

@@ -2,6 +2,8 @@
 
 Snapshot of `Nash0984/tax-roundtable-companion-site` onboarding conducted on **2026-12-28 / 2026-12-29** from `main` (`9dba9b5`), grounded in the Google Cloud Well-Architected Framework skills (`google-cloud-waf-operational-excellence`, `google-cloud-waf-security`) and `google-cicd-pipeline-design`.
 
+> **Updated Status (2026-12-29):** The PR triage list below reflects the 2026-12-28 onboarding snapshot and is kept as historical context. Since then, PRs #80 through #100 have merged (including onboarding, Drive VITA tools and rules sync, accessibility/SEO/UX polish, bilingual search, Android mobile companion integration, pnpm/Dependabot alignment, PWA offline service worker, Vite 8 / major upgrades, repository hardening, modularization, CodeQL + Playwright smoke tests, rate-limiting/ReDoS fixes in PR #99, and content fixes in PR #100). Owner-gated GitHub and Google Cloud hardening items remain applicable until executed.
+
 ## Verified Baseline
 
 - **Toolchain:** Node.js `26` (`.nvmrc`, bootstrapped via `.agents/scripts/env-setup.sh`) and `pnpm@10.26.1` (preserving `minimumReleaseAge: 1440` and `patchedDependencies`).

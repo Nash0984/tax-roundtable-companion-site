@@ -37,8 +37,8 @@ function nextId() {
   return `m-${Date.now()}-${msgCounter}`;
 }
 
-const STARTERS = [
-  "What is the 2026 standard deduction for Married Filing Jointly?",
+const FALLBACK_STARTERS = [
+  "What is the standard deduction for Married Filing Jointly?",
   "How do I fix IRS e-file reject IND-181-01 (missing IP PIN)?",
   "When is Form 8962 required for Marketplace coverage?",
 ];
@@ -47,13 +47,27 @@ export default function AssistantScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { pendingQuestion, consumePendingQuestion, data } = useRoundtable();
+  const activeYear = data?.activeTaxYear ?? new Date().getFullYear();
+  const seasonYears = (data?.taxSeasons ?? [])
+    .map((s) => s.taxYear)
+    .filter((yr) => yr <= activeYear)
+    .sort((a, b) => b - a);
+  const availableYears = seasonYears.length > 0 ? seasonYears : [activeYear, activeYear - 1];
+  const liveStarters = (data?.prompts ?? [])
+    .filter((p) => p.placement === "assistant_starter" && p.label.trim().length > 0)
+    .map((p) => p.label);
+  const starters = liveStarters.length > 0 ? liveStarters : FALLBACK_STARTERS;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
-  const [taxYear, setTaxYear] = useState<number | undefined>(data?.activeTaxYear ?? 2026);
+  const [taxYear, setTaxYear] = useState<number | undefined>(activeYear);
   const [isStreaming, setIsStreaming] = useState(false);
   const [privacyError, setPrivacyError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  useEffect(() => {
+    if (data?.activeTaxYear) setTaxYear(data.activeTaxYear);
+  }, [data?.activeTaxYear]);
 
   const sendQuestion = async (raw: string) => {
     const text = raw.trim();
@@ -159,7 +173,7 @@ export default function AssistantScreen() {
       <View style={[styles.headerRow, { borderBottomColor: colors.border }]}>
         <Text style={[styles.heading, { color: colors.foreground }]}>Tax Law Assistant</Text>
         <View style={styles.yearRow}>
-          {[2026, 2025].map((yr) => (
+          {availableYears.map((yr) => (
             <Pressable
               key={yr}
               onPress={() => setTaxYear(yr)}
@@ -210,7 +224,7 @@ export default function AssistantScreen() {
             {PERSONAL_DETAILS_GUIDANCE}
           </Text>
           <View style={styles.starterList}>
-            {STARTERS.map((s) => (
+            {starters.map((s) => (
               <Pressable
                 key={s}
                 onPress={() => void sendQuestion(s)}

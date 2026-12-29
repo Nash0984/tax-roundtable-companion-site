@@ -34,5 +34,5 @@ If `DATABASE_URL` (and legacy `NEON_DATABASE_URL`) is missing or blank, `getNeon
 
 ## Contents
 
-- [Database Schema](database-schema.md) — Complete reference for all 14 relational tables, constraints, and indexes.
+- [Database Schema](database-schema.md) — Complete reference for the core schema and summary of all 35 application tables (plus `schema_migrations`), constraints, and indexes.
 - [API Endpoints](api-endpoints.md) — Request/response documentation for every route in `artifacts/api-server/`.

@@ -52,11 +52,22 @@ export default function FiguresScreen() {
     return Array.from(grouped.values())
       .map((row) => {
         if (row.current?.valueNumeric != null && row.prior?.valueNumeric != null) {
-          const diff = row.current.valueNumeric - row.prior.valueNumeric;
+          const diff = Math.round((row.current.valueNumeric - row.prior.valueNumeric) * 100) / 100;
+          const abs = Math.abs(diff);
+          const prefix = diff > 0 ? "+" : "-";
+          const isCents =
+            row.current.valueType === "decimal" &&
+            row.current.valueText.toLowerCase().includes("cent");
           row.deltaLabel =
             diff === 0
               ? "Unchanged"
-              : `${diff > 0 ? "+" : "-"}${row.current.valueType === "currency" ? "$" : ""}${Math.abs(diff).toLocaleString()}`;
+              : row.current.valueType === "currency"
+                ? `${prefix}$${abs.toLocaleString()}`
+                : row.current.valueType === "percent"
+                  ? `${prefix}${abs.toLocaleString()}%`
+                  : isCents
+                    ? `${prefix}${abs.toLocaleString()}¢`
+                    : `${prefix}${abs.toLocaleString()}`;
         }
         return row;
       })

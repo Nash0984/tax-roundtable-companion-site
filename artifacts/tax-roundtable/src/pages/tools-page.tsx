@@ -69,7 +69,7 @@ const TOOL_TABS: Array<{
 }> = [
   { id: "triage", label: "Can we prepare it?", category: "intake", Icon: Compass },
   { id: "intake-qr-slip", label: "13614-C / QR slip", category: "intake", Icon: ClipboardCheck },
-  { id: "qr-runner", label: "Form 15373 QR runner", category: "intake", Icon: ShieldCheck },
+  { id: "qr-runner", label: "Form 6729-C QR runner", category: "intake", Icon: ShieldCheck },
   { id: "filing-status", label: "Filing status tree", category: "intake", Icon: GitBranch },
   { id: "unbanked-refund", label: "Unbanked / Form 8888", category: "intake", Icon: Wallet },
   { id: "refund-cutoff", label: "Old refund deadline", category: "intake", Icon: Clock },
@@ -77,7 +77,7 @@ const TOOL_TABS: Array<{
   { id: "dependent", label: "Can they claim a dependent?", category: "credits", Icon: Users },
   { id: "education-credits", label: "Education credits (8863)", category: "credits", Icon: BookOpen },
   { id: "aca-payback", label: "ACA 1095-A payback", category: "credits", Icon: HeartPulse },
-  { id: "w4-step3", label: "2027 W-4 Step 3", category: "credits", Icon: FileSpreadsheet },
+  { id: "w4-step3", label: "Form W-4 Step 3", category: "credits", Icon: FileSpreadsheet },
   { id: "530a", label: "Child account and $1,000", category: "credits", Icon: Baby },
   { id: "ss-tax", label: "Social Security tax", category: "income", Icon: Landmark },
   { id: "gig-schedule-c", label: "Gig / Schedule C & miles", category: "income", Icon: Receipt },
@@ -197,7 +197,7 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
         {(
           [
             { id: "triage", node: <FreeFilingTool data={data} /> },
-            { id: "intake-qr-slip", node: <IntakeQrSlipTool /> },
+            { id: "intake-qr-slip", node: <IntakeQrSlipTool data={data} /> },
             { id: "qr-runner", node: <QualityReviewRunnerTool /> },
             { id: "filing-status", node: <FilingStatusTreeTool /> },
             { id: "dependent", node: <DependentQualifierTool data={data} /> },
@@ -214,7 +214,7 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
               ),
             },
             { id: "tipped-jobs", node: <TippedOccupationsTool /> },
-            { id: "w4-step3", node: <W4Step3Tool /> },
+            { id: "w4-step3", node: <W4Step3Tool data={data} /> },
             { id: "vin", node: <VinDecoderTool /> },
             { id: "refund-cutoff", node: <RefundDeadlineTool activeTaxYear={data.activeTaxYear} /> },
             { id: "spt", node: <SubstantialPresenceTool taxYear={data.activeTaxYear} /> },

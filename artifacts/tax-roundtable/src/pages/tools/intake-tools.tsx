@@ -92,12 +92,12 @@ export function SubstantialPresenceTool({ taxYear }: { taxYear: number }) {
             </div>
             <p className="check-result-text">
               {exempt === "yes"
-                ? "Exempt days do not count. The client also files Form 8843. Only a volunteer with the Foreign Student certification can prepare this return."
+                ? "Exempt days do not count. The client also files Form 8843. Only a volunteer with the Foreign Student & Scholar certification can prepare this return (covers F, J, M, and Q visas only)."
                 : counted.under31Days
-                  ? `The client was here fewer than 31 days in ${taxYear}. Only a volunteer with the Foreign Student certification can prepare this return.`
+                  ? `The client was here fewer than 31 days in ${taxYear}. Foreign Student & Scholar certification covers F, J, M, and Q visa holders only; nonresidents on other visas (such as B-1/B-2 or H-1B) are out of VITA/TCE scope.`
                   : resident
                     ? `The count is ${counted.countedDays.toFixed(1)} days, and 183 meets the test. A tax treaty or a closer connection to another country can change this.`
-                    : `The count is ${counted.countedDays.toFixed(1)} days, under the 183 that meet the test. Only a volunteer with the Foreign Student certification can prepare this return.`}
+                    : `The count is ${counted.countedDays.toFixed(1)} days, under the 183 that meet the test. Foreign Student & Scholar certification covers F, J, M, and Q visa holders only; nonresidents on other visas (such as B-1/B-2 or H-1B) are out of VITA/TCE scope.`}
             </p>
           </div>
         )}
@@ -124,12 +124,13 @@ export function FreeFilingTool({ data }: { data: SiteShellData }) {
   const irsFreeFile = limit("irs_free_file_agi_limit");
   const figuresError = figures.error && !figures.data ? formatApiError(figures.error, "bootstrap") : null;
 
-  const ready = scope === "yes" || (scope === "no" && Number.isFinite(parseFloat(income)) && mustFile !== null);
+  const parsedIncome = parseFloat(income);
+  const ready = scope === "yes" || (scope === "no" && Number.isFinite(parsedIncome) && mustFile !== null);
   const options =
     ready && vita?.valueNumeric && irsFreeFile?.valueNumeric
       ? freeFilingOptions(
           {
-            income: Number(income),
+            income: Number.isFinite(parsedIncome) ? parsedIncome : 0,
             outsideVolunteerScope: scope === "yes",
             notRequiredToFile: mustFile === "no",
             home,
@@ -162,6 +163,17 @@ export function FreeFilingTool({ data }: { data: SiteShellData }) {
         value={scope}
         onChange={setScope}
       />
+
+      {scope === "yes" && (
+        <div className="tools-num-grid">
+          <NumberField
+            label="Household income for the year ($)"
+            hint="Optional: narrows whether IRS Free File guided software applies."
+            value={income}
+            onChange={setIncome}
+          />
+        </div>
+      )}
 
       {scope === "no" && (
         <>
@@ -433,9 +445,18 @@ export function UnbankedRefundTool() {
   );
 }
 
-export function IntakeQrSlipTool() {
+export function IntakeQrSlipTool({ data }: { data: SiteShellData }) {
+  const figures = useSiteFigures();
   const [flags, setFlags] = useState<IntakeSituationFlags>(EMPTY_INTAKE_FLAGS);
-  const slip = buildIntakeQrSlip(flags);
+  const num = (key: string) =>
+    figures.data?.parameters.find((p) => p.parameterKey === key && p.taxYear === data.activeTaxYear)
+      ?.valueNumeric ?? undefined;
+  const slip = buildIntakeQrSlip(flags, {
+    taxYear: data.activeTaxYear,
+    scheduleCExpenseLimit: num("vita_schedule_c_expense_limit"),
+    militaryH1Cents: num("mileage_moving_first_half"),
+    militaryH2Cents: num("mileage_moving_second_half"),
+  });
 
   const toggle = (key: keyof IntakeSituationFlags) =>
     setFlags((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -443,7 +464,7 @@ export function IntakeQrSlipTool() {
   return (
     <div className="card tools-panel">
       <div>
-        <h2>Form 13614-C &amp; Form 8867 intake / QR workpaper slip</h2>
+        <h2>Form 13614-C intake &amp; QR workpaper slip</h2>
         <p className="hint">
           Pick return situations to see the volunteer certification tier, documents to verify, and
           Quality Review checkpoints. Never add names, SSNs, or account numbers.
@@ -460,7 +481,7 @@ export function IntakeQrSlipTool() {
               ["hsaOrMarketplace1095A", "Marketplace health coverage (1095-A) or HSA (1099-SA)"],
               ["foreignStudent1040NR", "Foreign student or nonresident scholar (Form 1040-NR)"],
               ["militaryMoveOrCombat", "Military pay, combat zone, or PCS move"],
-              ["claimingRefundableCreditsOrHoh", "Claiming EITC, CTC, AOTC, or Head of Household (Form 8867)"],
+              ["claimingRefundableCreditsOrHoh", "Claiming EITC, CTC, AOTC, or Head of Household (Pub. 4012 interview check)"],
               ["itinOrMixedStatus", "ITIN / Form W-7 or mixed-status household (/prwora/ check)"],
               ["priorYearOrAmended", "Prior-year return or amendment (Form 1040-X)"],
             ] as const
@@ -485,7 +506,7 @@ export function IntakeQrSlipTool() {
             <li key={item}>{item}</li>
           ))}
         </ul>
-        <h3>Quality Review / Form 8867 checkpoints</h3>
+        <h3>Quality Review &amp; Pub. 4012 checkpoints</h3>
         <ul>
           {slip.qrCheckpoints.map((item) => (
             <li key={item}>{item}</li>
@@ -523,9 +544,9 @@ export function QualityReviewRunnerTool() {
   return (
     <div className="card tools-panel">
       <div>
-        <h2>Form 15373 quality review checklist runner</h2>
+        <h2>Form 6729-C quality review checklist runner</h2>
         <p className="hint">
-          Walk through all 18 IRS Pub. 5838 / Form 15373 quality review items before taxpayer
+          Walk through all 18 IRS Pub. 5838 / Form 6729-C quality review items before taxpayer
           signature. Nothing entered is saved or sent. Never add client names, SSNs, ITINs, or bank
           numbers.
         </p>
@@ -604,7 +625,7 @@ export function QualityReviewRunnerTool() {
       <p className="hint">
         Source:{" "}
         <External href="https://www.irs.gov/pub/irs-pdf/p5838.pdf">IRS Pub. 5838</External> ·{" "}
-        <External href="https://www.irs.gov/pub/irs-pdf/f15373.pdf">IRS Form 15373</External> ·{" "}
+        <External href="https://www.irs.gov/pub/irs-pdf/f6729c.pdf">IRS Form 6729-C</External> ·{" "}
         <Link href="/handouts/quality-review-checklist/">Printable QR checklist</Link>
       </p>
     </div>
@@ -654,6 +675,7 @@ export function FilingStatusTreeTool() {
 
       <ChoiceGroup
         legend="Was the filer legally married on December 31 of the tax year?"
+        hint="Select Yes if the filer's spouse died during the tax year and the filer did not remarry before December 31 (IRS Pub. 501 considers them married for the year of death)."
         choices={yesNo}
         value={input.marriedAtYearEnd}
         onChange={(value) =>

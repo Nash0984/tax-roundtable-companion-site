@@ -19,6 +19,10 @@ export interface CreditAnswers {
   spouse?: CreditPerson;
   /** Married filing separately, lived apart for the last six months, and had the child at home. */
   livedApartWithChild: boolean;
+  /** Married filing separately under a written separation agreement or decree and not living together at year-end, with a qualifying child. */
+  legallySeparatedWithChild?: boolean;
+  /** Married filing separately and paid more than half the cost of keeping up the home (required for Adoption Credit). */
+  paidOverHalfHomeCost?: boolean;
 }
 
 export type CreditResult = "yes" | "no" | "ask" | "none";
@@ -46,11 +50,13 @@ export function refundedPartStatus({ filing, taxpayer, spouse }: CreditAnswers):
 }
 
 export function refundableCredits(answers: CreditAnswers): CreditRow[] {
-  const { filing, taxpayer, spouse, livedApartWithChild } = answers;
+  const { filing, taxpayer, spouse, livedApartWithChild, legallySeparatedWithChild, paidOverHalfHomeCost } = answers;
   const people = filing === "joint" && spouse ? [taxpayer, spouse] : [taxpayer];
   const everyoneHasSsn = people.every((person) => person.workSsn);
   const someoneHasSsn = people.some((person) => person.workSsn);
   const separate = filing === "separate";
+  const eitcSeparateAllowed = livedApartWithChild || Boolean(legallySeparatedWithChild);
+  const adoptionSeparateAllowed = livedApartWithChild && paidOverHalfHomeCost !== false;
   const refunded = refundedPartStatus(answers);
   const row = (credit: string, form: string, blocked: string, note: string): CreditRow => ({
     credit,
@@ -78,11 +84,11 @@ export function refundableCredits(answers: CreditAnswers): CreditRow[] {
         ? filing === "joint"
           ? "Both spouses need an SSN valid for work."
           : noSsn
-        : separate && !livedApartWithChild
-          ? "Not on a separate return, unless the couple lived apart and a child lived with the filer."
+        : separate && !eitcSeparateAllowed
+          ? "Not on a separate return, unless spouses lived apart the last 6 months (or were legally separated under a written agreement at year-end) with a qualifying child."
           : "",
       separate
-        ? "Allowed on a separate return because the couple lived apart and a child lived with the filer."
+        ? "Allowed under the separated-spouse rule (qualifying child also needs an SSN valid for work)."
         : "A child without an SSN valid for work does not count for a larger credit.",
     ),
     row(
@@ -94,8 +100,8 @@ export function refundableCredits(answers: CreditAnswers): CreditRow[] {
     row(
       "Adoption Credit",
       "Form 8839",
-      separate && !livedApartWithChild
-        ? "Not on a separate return, unless the couple lived apart and the child lived with the filer."
+      separate && !adoptionSeparateAllowed
+        ? "Not on a separate return, unless spouses lived apart the last 6 months, the eligible child lived with the filer over half the year, and the filer paid over half the home cost."
         : "",
       "An ITIN is enough for the filer.",
     ),

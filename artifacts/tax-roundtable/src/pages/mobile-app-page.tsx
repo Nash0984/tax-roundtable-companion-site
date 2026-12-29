@@ -44,12 +44,20 @@ export function MobileAppPage() {
         </section>
 
         <section className="card stack-gap" aria-labelledby="android-pwa-heading">
-          <h2 id="android-pwa-heading">Option 1: Install from Android Chrome (no APK needed)</h2>
+          <h2 id="android-pwa-heading">Option 1: Add to your home screen (Android &amp; iOS)</h2>
+          <h3>Android (Chrome)</h3>
           <ol className="steps">
             <li>Open this site in Chrome on your Android phone or tablet.</li>
             <li>Tap the three-dot menu in the top-right corner of Chrome.</li>
             <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
             <li>Launch <strong>Tax Roundtable</strong> from your home screen in standalone view.</li>
+          </ol>
+          <h3>iPhone &amp; iPad (Safari)</h3>
+          <ol className="steps">
+            <li>Open this site in Safari on your iPhone or iPad.</li>
+            <li>Tap the <strong>Share</strong> button (square with an arrow pointing up).</li>
+            <li>Scroll down and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</li>
+            <li>Launch <strong>Tax Roundtable</strong> from your home screen.</li>
           </ol>
           <p className="stack-gap">
             Once visited online, key read-only references (tax figures, IRS letters and rejects,
@@ -59,19 +67,16 @@ export function MobileAppPage() {
         </section>
 
         <section className="card stack-gap" aria-labelledby="android-native-heading">
-          <h2 id="android-native-heading">Option 2: Native Android app (com.taxroundtable.mobile)</h2>
+          <h2 id="android-native-heading">Option 2: Native companion app</h2>
           <p>
-            Site coordinators and testers can build an internal Android APK with Expo Application
-            Services (EAS) using the <code>preview</code> profile in{" "}
-            <code>artifacts/tax-roundtable-mobile/eas.json</code>. Play Store releases use the{" "}
-            <code>production</code> Android App Bundle (AAB) profile.
+            Site coordinators and volunteer testers can request the preview Android build or watch
+            for the Google Play release once store distribution is published. Build and signing
+            instructions for maintainers live in the project documentation.
           </p>
           <p>
-            Verified Android App Links are enabled for <code>/figures</code>,{" "}
-            <code>/letters-and-rejects</code>, and <code>/assistant</code> once the signing
-            certificate SHA-256 fingerprint is configured in{" "}
-            <code>ANDROID_APP_SHA256_CERT_FINGERPRINTS</code> for{" "}
-            <code>/.well-known/assetlinks.json</code>.
+            Once verified for the release app, supported reference links (tax figures, IRS letters
+            and rejects, and the Tax law assistant) will open directly inside the installed Android
+            app.
           </p>
         </section>
 

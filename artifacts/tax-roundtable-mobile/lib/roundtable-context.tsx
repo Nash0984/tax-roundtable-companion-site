@@ -32,6 +32,8 @@ export function RoundtableProvider({ children }: { children: React.ReactNode }) 
         const parsed = JSON.parse(raw) as MobileBootstrapData;
         setCachedData({
           ...parsed,
+          taxSeasons: Array.isArray(parsed.taxSeasons) ? parsed.taxSeasons : [],
+          prompts: Array.isArray(parsed.prompts) ? parsed.prompts : [],
           letters: Array.isArray(parsed.letters) ? parsed.letters : [],
           rejectCodes: Array.isArray(parsed.rejectCodes) ? parsed.rejectCodes : [],
         });

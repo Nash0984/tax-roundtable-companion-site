@@ -160,16 +160,29 @@ describe("calculateSimplifiedMethod", () => {
     assert.equal(single75.showAge75GuaranteeWarning, true);
     assert.equal(single75.showPre1997Caution, false);
 
-    const joint140 = calculateSimplifiedMethod({
+    const jointPrimary76 = calculateSimplifiedMethod({
       startPeriod: "after-1997",
       planType: "joint",
-      ageAtStart: 140,
+      ageAtStart: 126,
+      primaryAnnuitantAge: 76,
       grossDistribution: 10_000,
       planCost: 26_000,
       previouslyRecovered: 0,
       monthsPaid: 12,
     });
-    assert.equal(joint140.showAge75GuaranteeWarning, true);
+    assert.equal(jointPrimary76.showAge75GuaranteeWarning, true);
+
+    const jointPrimary71 = calculateSimplifiedMethod({
+      startPeriod: "after-1997",
+      planType: "joint",
+      ageAtStart: 142,
+      primaryAnnuitantAge: 71,
+      grossDistribution: 10_000,
+      planCost: 26_000,
+      previouslyRecovered: 0,
+      monthsPaid: 12,
+    });
+    assert.equal(jointPrimary71.showAge75GuaranteeWarning, false);
 
     const pre1997 = calculateSimplifiedMethod({
       startPeriod: "on-or-before-nov-18-1996",

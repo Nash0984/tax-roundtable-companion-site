@@ -69,9 +69,23 @@ export interface GuideSummary {
   lastReviewedOn: string;
 }
 
+export interface MobilePromptItem {
+  id: string;
+  placement: string;
+  label: string;
+  href: string;
+}
+
+export interface MobileTaxSeasonItem {
+  taxYear: number;
+  isActive: boolean;
+}
+
 export interface MobileBootstrapData {
   contentAsOf: string;
   activeTaxYear: number;
+  taxSeasons: MobileTaxSeasonItem[];
+  prompts: MobilePromptItem[];
   parameters: TaxParameterItem[];
   letters: IrsLetterItem[];
   rejectCodes: RejectCodeItem[];
@@ -198,9 +212,12 @@ async function fetchBootstrapJson<T>(url: string): Promise<Partial<T>> {
 export async function fetchMobileBootstrap(): Promise<MobileBootstrapData> {
   const baseUrl = getApiBaseUrl();
   const [shell, figures, lettersAndRejects, hotTopics] = await Promise.all([
-    fetchBootstrapJson<Pick<MobileBootstrapData, "contentAsOf" | "activeTaxYear" | "guides" | "settings">>(
-      `${baseUrl}/api/site/shell`
-    ),
+    fetchBootstrapJson<
+      Pick<
+        MobileBootstrapData,
+        "contentAsOf" | "activeTaxYear" | "taxSeasons" | "prompts" | "guides" | "settings"
+      >
+    >(`${baseUrl}/api/site/shell`),
     fetchBootstrapJson<Pick<MobileBootstrapData, "parameters">>(
       `${baseUrl}/api/site/figures`
     ),
@@ -219,7 +236,9 @@ export async function fetchMobileBootstrap(): Promise<MobileBootstrapData> {
       : [];
   return {
     contentAsOf: shell.contentAsOf ?? "",
-    activeTaxYear: shell.activeTaxYear ?? 2026,
+    activeTaxYear: shell.activeTaxYear ?? new Date().getFullYear(),
+    taxSeasons: Array.isArray(shell.taxSeasons) ? shell.taxSeasons : [],
+    prompts: Array.isArray(shell.prompts) ? shell.prompts : [],
     parameters: Array.isArray(figures.parameters) ? figures.parameters : [],
     letters: Array.isArray(lettersAndRejects.letters) ? lettersAndRejects.letters : [],
     rejectCodes: Array.isArray(lettersAndRejects.rejectCodes) ? lettersAndRejects.rejectCodes : [],

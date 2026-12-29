@@ -9,7 +9,7 @@ A live, PostgreSQL-backed reference site for VITA and TCE volunteers, providing 
 ## Monorepo Layout
 
 - `artifacts/api-server` (`@workspace/api-server`) — Express 5 API server (`pg` Pool via `@workspace/db/neon`, Zod validation, Pino logging, port `8080`).
-- `artifacts/tax-roundtable` (`@workspace/tax-roundtable`) — React 19 + Vite 7 + TanStack Query + Wouter + Tailwind CSS v4 + USWDS web app (port `20756`).
+- `artifacts/tax-roundtable` (`@workspace/tax-roundtable`) — React 19 + Vite 8 + TanStack Query + Wouter + Tailwind CSS v4 + USWDS web app (port `20756`).
 - `artifacts/tax-roundtable-mobile` (`@workspace/tax-roundtable-mobile`) — Expo / React Native mobile companion app.
 - `lib/db` (`@workspace/db`) — PostgreSQL connection pool (`src/neon.ts`), SQL migrations (`migrations/`), and seeds (`seeds/`).
 - `lib/api-spec`, `lib/api-zod`, `lib/api-client-react` — shared API schema, Zod validators, and React Query client.

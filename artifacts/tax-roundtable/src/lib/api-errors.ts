@@ -50,9 +50,9 @@ export class ApiRequestError extends Error {
 }
 
 const ERRATA_FIELD_LABELS: Record<string, string> = {
-  publication: "Which publication? (at least 2 characters)",
+  publication: "Publication (at least 2 characters)",
   page: "Page or tab (40 characters or fewer)",
-  whatIsWrong: "What does the publication get wrong? (at least 5 characters)",
+  whatIsWrong: "What needs review? (at least 5 characters)",
   primarySourceUrl: "IRS source link (must start with https://)",
 };
 
@@ -167,7 +167,7 @@ export function formatApiError(
         return {
           title: "Invalid guide link",
           message:
-            "This guide link is not valid, so your feedback could not be recorded. Return to How-to guides and open the guide again.",
+            "This guide link is not valid, so your feedback could not be recorded. Return to Tax prep guides and open the guide again.",
           retryable: false,
           code,
         };

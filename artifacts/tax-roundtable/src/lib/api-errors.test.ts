@@ -28,8 +28,8 @@ describe("formatApiError", () => {
     const formatted = formatApiError(err, "errata");
     assert.equal(formatted.code, "INVALID_ERRATA_REPORT");
     assert.equal(formatted.retryable, false);
-    assert.match(formatted.message, /Which publication\?/);
-    assert.match(formatted.message, /What does the publication get wrong\?/);
+    assert.match(formatted.message, /Publication/);
+    assert.match(formatted.message, /What needs review\?/);
     assert.match(formatted.message, /https:\/\//);
   });
 
@@ -47,7 +47,7 @@ describe("formatApiError", () => {
 
     const badSlug = formatApiError(new ApiRequestError("raw", 400, "INVALID_GUIDE_SLUG"), "helpful");
     assert.equal(badSlug.retryable, false);
-    assert.match(badSlug.message, /How-to guides/);
+    assert.match(badSlug.message, /Tax prep guides/);
 
     const badBody = formatApiError(new ApiRequestError("raw", 400, "INVALID_REQUEST_BODY"), "helpful");
     assert.equal(badBody.retryable, false);

@@ -92,7 +92,7 @@ export function routeUnbankedRefund(input: UnbankedRefundInput): UnbankedRefundP
     ],
     warnings: [
       "Paper checks take longer and carry mail-theft or lost-check risk.",
-      "Under 26 U.S.C. 6409, federal tax refunds do not count as income for SNAP or Medicaid.",
+      "Under 26 U.S.C. 6409, federal tax refunds do not count as income, and do not count as resources for 12 months, for federally funded programs such as SNAP, Medicaid, SSI, and TANF.",
     ],
   };
 }

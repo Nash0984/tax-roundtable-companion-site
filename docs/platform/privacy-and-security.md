@@ -10,7 +10,7 @@ Free Tax Prep Roundtable is built for VITA and TCE volunteers who handle sensiti
 
 ## Client-Side and Server-Side PII Blocking
 
-Both the browser (`artifacts/tax-roundtable/src/privacy/find-taxpayer-id-numbers.ts`) and the API server (`artifacts/api-server/src/lib/privacy.ts`) block inputs matching personal detail patterns:
+Both the web app (`artifacts/tax-roundtable/src/privacy/find-taxpayer-id-numbers.ts`), the mobile companion app (`artifacts/tax-roundtable-mobile/components/ReportOutdatedModal.tsx` via `@workspace/api-zod/privacy`), and the API server (`artifacts/api-server/src/lib/privacy.ts`) block inputs matching personal detail patterns:
 
 | Pattern Type | Server Regex (`artifacts/api-server/src/lib/privacy.ts`) |
 | --- | --- |
@@ -28,13 +28,21 @@ In `artifacts/api-server/src/app.ts`, `pino-http` configures a custom request se
 
 The car check sends its VIN in a `POST` body, never in the web address, so no request log holds it.
 
-## Google sign-in
+## Authentication & External Services
 
-Google's sign-in script loads only when someone exports to Google (`loadGoogleSignIn`), not on every page.
+- **Firebase Google Sign-In**: Partner and moderator authentication uses Firebase Auth (`FIREBASE_PROJECT_ID=tax-roundtable-prod`) with Bearer ID tokens verified against Google's JWKS in `artifacts/api-server/src/lib/partner-auth.ts`, then matched against Groups.io (`GROUPS_IO_API_KEY`) and the `moderators` table.
+- **Google export script**: Google's sign-in script for Drive/Docs export loads only when someone exports to Google (`loadGoogleSignIn`), not on every page.
+- **Assistant embeddings & external rules API**: When configured, Tax Law Assistant questions may generate embeddings via the configured embedding provider (e.g., Gemini embeddings) and query the configured external benefit-and-tax-rules API (`RULES_API_BASE_URL`).
 
-## The public privacy page
+## What Stays on Your Device
 
-`/privacy/` describes all of this in plain words. Its text is in `site_pages`. When the code changes what is stored, sent or logged, change that text in the same pull request.
+- **Web service worker caches**: Static shell assets are cached in `roundtable-static-v1` and public read-only API reference snapshots (`/api/site/shell`, `/api/site/figures`, `/api/site/letters-and-rejects`, `/api/site/training`) in `roundtable-data-v1`. Moderator endpoints are never cached.
+- **Web local storage**: Keeps the `roundtable.auth.signedIn` marker and browser-only checklist preferences (no taxpayer data).
+- **Mobile app cache**: `artifacts/tax-roundtable-mobile/` caches public reference snapshots on the device via `AsyncStorage`.
+
+## The Public Privacy Page
+
+`/privacy/` describes all of this in plain words. Its text is in `site_pages`. When the code changes what is stored, sent, or logged, change that text in the same pull request.
 
 ## Input & URL Validation
 

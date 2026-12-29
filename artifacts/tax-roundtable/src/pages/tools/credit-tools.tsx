@@ -48,8 +48,8 @@ export function ChildAccountTool() {
       <div>
         <h2>Can this child get a savings account and $1,000?</h2>
         <p className="hint">
-          Form 4547 opens a Trump Account, a savings account for a child under 18. The Treasury adds
-          $1,000 for some children.
+          Form 4547 opens a Trump Account, a savings account for a child under age 18 at the end of
+          the calendar year (IRC &sect; 530A(b)(1)(A)). The Treasury adds $1,000 for some children.
         </p>
       </div>
 
@@ -57,8 +57,8 @@ export function ChildAccountTool() {
         legend="When was the child born?"
         choices={[
           { value: "2025-2028", label: "2025 to 2028" },
-          { value: "under-18", label: "Before 2025, and under 18" },
-          { value: "adult", label: "18 or older" },
+          { value: "under-18", label: "Before 2025, and under 18 at year-end" },
+          { value: "adult", label: "Turns 18 or older during the calendar year" },
         ]}
         value={born}
         onChange={setBorn}
@@ -86,7 +86,7 @@ export function ChildAccountTool() {
                 ? "File Form 4547 and complete Part III to ask for the deposit."
                 : canOpen
                   ? "File Form 4547. The deposit is only for U.S. citizen children born from 2025 to 2028."
-                  : "The child must be under 18 and have a Social Security number before the form is filed."}
+                  : "The child must be under age 18 at the end of the calendar year and have a Social Security number before the form is filed."}
             </p>
           </div>
         )}
@@ -98,11 +98,14 @@ export function ChildAccountTool() {
           <External href="https://secure.ssa.gov/apps10/poms.nsf/lnx/0501120250">
             SSA POMS SI 01120.250
           </External>
-          , families receiving SSI or means-tested Medicaid should check how restricted accounts
-          and distributions at age 18 affect resource limits. For eligible children with
-          disabilities, ask a benefits navigator about the Age-17 ABLE account rollover option
-          (IRC &sect; 529A / &sect; 530A). Separately, under 26 U.S.C. &sect; 6409, federal tax
-          refunds remain excluded from income for SNAP and Medicaid.
+          , the account is excluded from SSI resources during the growth period, but the entire
+          withdrawable balance becomes a countable SSI resource on January 1 of the calendar year
+          the child turns 18 (even without taking a withdrawal). For eligible children with
+          disabilities, ask a benefits navigator about the Age-17 ABLE account rollover option,
+          which must occur during the calendar year the child turns 17 (IRC &sect; 529A /
+          &sect; 530A). Separately, under 26 U.S.C. &sect; 6409, federal tax refunds are excluded
+          from income, and from resources for 12 months, for federally funded programs (SNAP,
+          Medicaid, SSI, TANF, and others).
         </p>
       </div>
 
@@ -343,7 +346,7 @@ export function DependentQualifierTool({ data }: { data: SiteShellData }) {
                 label="Person's gross income for the year ($)"
                 hint={
                   typeof qrLimit === "number"
-                    ? `Must be less than ${dollars(qrLimit)} for tax year ${data.activeTaxYear} (taxable income only).`
+                    ? `Must be less than ${dollars(qrLimit)} for tax year ${data.activeTaxYear} (taxable gross income only).`
                     : "Taxable gross income only (loading active year limit…)."
                 }
                 value={grossIncomeInput}
@@ -443,7 +446,7 @@ export function DependentQualifierTool({ data }: { data: SiteShellData }) {
   );
 }
 
-export function W4Step3Tool() {
+export function W4Step3Tool({ data }: { data: SiteShellData }) {
   const figures = useSiteFigures();
   const [joint, setJoint] = useState<"no" | "yes">("no");
   const [income, setIncome] = useState("");
@@ -451,18 +454,26 @@ export function W4Step3Tool() {
   const [otherDeps, setOtherDeps] = useState("0");
   const [otherCredits, setOtherCredits] = useState("0");
 
-  const paramFor2027 = (key: string) =>
-    figures.data?.parameters.find((p) => p.parameterKey === key && p.taxYear === 2027);
-  const ctc2027 = paramFor2027("child_tax_credit_max");
-  const odc2027 = paramFor2027("credit_for_other_dependents_max");
+  const ctcYears = (figures.data?.parameters ?? [])
+    .filter((p) => p.parameterKey === "child_tax_credit_max")
+    .map((p) => p.taxYear);
+  const w4Year =
+    ctcYears.length > 0
+      ? Math.max(...ctcYears)
+      : Math.max(...data.taxSeasons.map((s) => s.taxYear), data.activeTaxYear + 1);
+
+  const paramForW4 = (key: string) =>
+    figures.data?.parameters.find((p) => p.parameterKey === key && p.taxYear === w4Year);
+  const ctcW4 = paramForW4("child_tax_credit_max");
+  const odcW4 = paramForW4("credit_for_other_dependents_max");
   const figuresError =
     figures.error && !figures.data ? formatApiError(figures.error, "bootstrap") : null;
 
   const ready =
     income.trim() !== "" &&
     Number.isFinite(parseFloat(income)) &&
-    typeof ctc2027?.valueNumeric === "number" &&
-    typeof odc2027?.valueNumeric === "number";
+    typeof ctcW4?.valueNumeric === "number" &&
+    typeof odcW4?.valueNumeric === "number";
 
   const result = ready
     ? calculateW4Step3({
@@ -470,8 +481,8 @@ export function W4Step3Tool() {
         totalIncome: Number(income),
         qualifyingChildrenUnder17: Number(children),
         otherDependents: Number(otherDeps),
-        childTaxCreditPerChild: ctc2027.valueNumeric!,
-        otherDependentCredit: odc2027.valueNumeric!,
+        childTaxCreditPerChild: ctcW4.valueNumeric!,
+        otherDependentCredit: odcW4.valueNumeric!,
         otherCredits: Number(otherCredits),
       })
     : null;
@@ -487,9 +498,9 @@ export function W4Step3Tool() {
   return (
     <div className="card tools-panel">
       <div>
-        <h2>2027 Form W-4 Step 3 (Credits)</h2>
+        <h2>{w4Year} Form W-4 Step 3 (Credits)</h2>
         <p className="hint">
-          Helps workers estimate Step 3 on the 8-page 2027 Form W-4. Nothing entered here leaves
+          Helps workers estimate Step 3 on the 8-page {w4Year} Form W-4. Nothing entered here leaves
           your browser.
         </p>
       </div>
@@ -517,7 +528,7 @@ export function W4Step3Tool() {
       <ChoiceGroup<"no" | "yes">
         legend="Will the worker file Married Filing Jointly?"
         choices={[
-          { value: "no", label: "No (Single, HoH, or MFS — $200,000 limit)" },
+          { value: "no", label: "No (Single, HoH, QSS, or MFS — $200,000 limit)" },
           { value: "yes", label: "Yes (Married Filing Jointly — $400,000 limit)" },
         ]}
         value={joint}
@@ -526,16 +537,16 @@ export function W4Step3Tool() {
 
       <div className="tools-num-grid">
         <NumberField
-          label="Expected 2027 total income ($)"
+          label={`Expected ${w4Year} total income ($)`}
           value={income}
           onChange={setIncome}
         />
         <NumberField
           label="Qualifying children under age 17"
           hint={
-            ctc2027
-              ? `${dollars(ctc2027.valueNumeric ?? 0)} per child on 2027 Form W-4 Step 3(a).`
-              : "Loading 2027 amount…"
+            ctcW4
+              ? `${dollars(ctcW4.valueNumeric ?? 0)} per child on ${w4Year} Form W-4 Step 3(a).`
+              : `Loading ${w4Year} amount…`
           }
           value={children}
           onChange={setChildren}
@@ -543,9 +554,9 @@ export function W4Step3Tool() {
         <NumberField
           label="Other dependents"
           hint={
-            odc2027
-              ? `${dollars(odc2027.valueNumeric ?? 0)} per dependent on 2027 Form W-4 Step 3(b).`
-              : "Loading 2027 amount…"
+            odcW4
+              ? `${dollars(odcW4.valueNumeric ?? 0)} per dependent on ${w4Year} Form W-4 Step 3(b).`
+              : `Loading ${w4Year} amount…`
           }
           value={otherDeps}
           onChange={setOtherDeps}
@@ -559,7 +570,7 @@ export function W4Step3Tool() {
       </div>
 
       <div role="status" aria-live="polite">
-        {!figuresError && !figures.data && <p>Loading 2027 credit amounts…</p>}
+        {!figuresError && !figures.data && <p>Loading {w4Year} credit amounts…</p>}
         {result && (
           <div className="check-result is-eligible">
             <div className="check-result-bar">
@@ -570,7 +581,7 @@ export function W4Step3Tool() {
               <div className="figures-row-actions">
                 <CopyNoteButton
                   text={[
-                    `2027 Form W-4 Step 3 total: ${dollars(result.step3Total)}`,
+                    `${w4Year} Form W-4 Step 3 total: ${dollars(result.step3Total)}`,
                     `Step 3(a) children: ${dollars(result.step3a)}`,
                     `Step 3(b) other dependents: ${dollars(result.step3b)}`,
                     `Other worksheet credits: ${dollars(result.otherCredits)}`,
@@ -610,12 +621,12 @@ export function W4Step3Tool() {
       </div>
 
       <p className="hint">
-        Source: <External href="https://www.irs.gov/pub/irs-pdf/fw4.pdf">IRS Form W-4 (2027)</External>{" "}
-        · <Link href="/guides/form-w4-2027-withholding-and-credits-worksheet/">2027 Form W-4 guide</Link>
-        {ctc2027 && (
+        Source: <External href="https://www.irs.gov/pub/irs-pdf/fw4.pdf">IRS Form W-4 ({w4Year})</External>{" "}
+        · <Link href="/guides/form-w4-2027-withholding-and-credits-worksheet/">Form W-4 guide</Link>
+        {ctcW4 && (
           <>
             {" "}
-            · Checked {formatDate(ctc2027.verifiedOn)}.
+            · Checked {formatDate(ctcW4.verifiedOn)}.
           </>
         )}
       </p>
@@ -630,6 +641,7 @@ export function AcaPaybackTool({ taxYear }: { taxYear: number }) {
   const [aptc, setAptc] = useState("");
   const [age50, setAge50] = useState<"no" | "yes">("no");
   const [hsaCoverage, setHsaCoverage] = useState<HsaCoverage>("none");
+  const [age55ForHsa, setAge55ForHsa] = useState<"no" | "yes">("no");
 
   const num = (key: string, fallback: number) => {
     const match = figures.data?.parameters.find(
@@ -649,6 +661,7 @@ export function AcaPaybackTool({ taxYear }: { taxYear: number }) {
     iraLimit50Plus: num("ira_contribution_limit_50", DEFAULT_ACA_PAYBACK_PARAMS_2026.iraLimit50Plus),
     hsaLimitSelf: num("hsa_limit_self", DEFAULT_ACA_PAYBACK_PARAMS_2026.hsaLimitSelf),
     hsaLimitFamily: num("hsa_limit_family", DEFAULT_ACA_PAYBACK_PARAMS_2026.hsaLimitFamily),
+    hsaCatchUp55Plus: DEFAULT_ACA_PAYBACK_PARAMS_2026.hsaCatchUp55Plus,
   };
 
   const magiVal = parseAmount(magi);
@@ -663,6 +676,7 @@ export function AcaPaybackTool({ taxYear }: { taxYear: number }) {
           annualAptc: aptcVal,
           age50OrOlder: age50 === "yes",
           hsaCoverage,
+          age55OrOlderForHsa: hsaCoverage !== "none" && age55ForHsa === "yes",
         },
         params,
       )
@@ -674,12 +688,13 @@ export function AcaPaybackTool({ taxYear }: { taxYear: number }) {
     setAptc("");
     setAge50("no");
     setHsaCoverage("none");
+    setAge55ForHsa("no");
   };
 
   return (
     <div className="card tools-panel">
       <div>
-        <h2>Form 1095-A and 2026 APTC payback check</h2>
+        <h2>Form 1095-A and {taxYear} APTC payback check</h2>
         <p className="hint">
           Starting with 2026 returns, there is no repayment cap for extra advance Premium Tax
           Credit (APTC). Over 400% of the federal poverty line, all advance credit must be paid
@@ -724,8 +739,22 @@ export function AcaPaybackTool({ taxYear }: { taxYear: number }) {
           { value: "family", label: `Family (${dollars(params.hsaLimitFamily)})` },
         ]}
         value={hsaCoverage}
-        onChange={setHsaCoverage}
+        onChange={(next) => {
+          setHsaCoverage(next);
+          if (next === "none") setAge55ForHsa("no");
+        }}
       />
+      {hsaCoverage !== "none" && (
+        <ChoiceGroup
+          legend="Is the HSA-eligible individual age 55 or older at year-end?"
+          choices={[
+            { value: "no", label: "No" },
+            { value: "yes", label: `Yes (+${dollars(params.hsaCatchUp55Plus ?? 1_000)} catch-up)` },
+          ]}
+          value={age55ForHsa}
+          onChange={setAge55ForHsa}
+        />
+      )}
       <div role="status" aria-live="polite">
         {result && (
           <div className={`check-result ${result.exceeds400Cliff ? "is-restricted" : "is-eligible"}`}>
@@ -751,17 +780,24 @@ export function AcaPaybackTool({ taxYear }: { taxYear: number }) {
                       : result.canMitigateCombined
                         ? `Combined traditional IRA + HSA contributions up to ${dollars(result.maxCombinedMitigation)} before April 15 could bring MAGI to 400% FPL.`
                         : `Even max IRA/HSA contributions (${dollars(result.maxCombinedMitigation)}) do not reach 400% FPL; double-check all income adjustments.`)
-                : `400% FPL limit for size ${Math.floor(sizeVal!)}: ${dollars(result.threshold400Fpl)}. Note: in 2026, any excess advance credit below 400% FPL is still repaid in full with no cap.`}
+                : `400% FPL limit for size ${Math.floor(sizeVal!)}: ${dollars(result.threshold400Fpl)}. ${taxYear >= 2026 ? `Note: in ${taxYear}, any excess advance credit below 400% FPL is still repaid in full with no cap.` : `Check Form 8962 repayment caps for ${taxYear}.`}`}
+            </p>
+            <p className="hint">
+              Important: Traditional IRA deductibility phases out for filers (or spouses) covered by
+              a workplace retirement plan above IRS MAGI limits, and HSA contributions require
+              eligible HDHP coverage during {taxYear} (no disqualifying coverage).
             </p>
             <div className="figures-row-actions">
               <CopyNoteButton
                 text={[
-                  "ACA APTC payback check (zero PII)",
+                  `ACA APTC payback check (${taxYear}, zero PII)`,
                   `Household size: ${Math.floor(sizeVal!)}; 400% FPL limit (48 states/DC): ${dollars(result.threshold400Fpl)}`,
                   `MAGI: ${dollars(magiVal!)} (${result.percentOfFpl}% FPL); APTC received: ${dollars(aptcVal!)}`,
                   result.exceeds400Cliff
                     ? `Over cliff by ${dollars(result.dollarsOverCliff)}. Max IRA/HSA mitigation: ${dollars(result.maxCombinedMitigation)}.`
-                    : "Below 400% FPL; remember 2026 has no APTC repayment cap for excess advance credit.",
+                    : taxYear >= 2026
+                      ? `Below 400% FPL; remember ${taxYear} has no APTC repayment cap for excess advance credit.`
+                      : `Below 400% FPL; check Form 8962 repayment caps for ${taxYear}.`,
                 ].join("\n")}
                 label="Copy note"
               />
@@ -772,8 +808,8 @@ export function AcaPaybackTool({ taxYear }: { taxYear: number }) {
       </div>
       <p className="hint">
         Source:{" "}
-        <External href="https://www.irs.gov/pub/irs-dft/i8962--dft.pdf">
-          IRS draft 2026 Form 8962 instructions
+        <External href="https://www.irs.gov/forms-pubs/about-form-8962">
+          IRS Form 8962 and instructions
         </External>{" "}
         · <Link href="/guides/marketplace-form-1095a-and-form-8962/">Marketplace 1095-A &amp; 8962 guide</Link>
       </p>

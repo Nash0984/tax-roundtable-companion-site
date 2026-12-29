@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Flag, Printer, Search, Sparkles } from "lucide-react";
 import { Link, useSearch } from "wouter";
 import { ChoiceGroup } from "@/components/choice-group";
@@ -242,8 +242,18 @@ function PrintSheet({ entry }: { entry: LookupEntry }) {
 }
 
 function LookupContent({ data }: { data: LettersAndRejectsData }) {
-  const [query, setQuery] = useState(new URLSearchParams(useSearch()).get("q") ?? "");
-  const [kind, setKind] = useState<LookupKind | "all">("all");
+  const searchString = useSearch();
+  const parseKind = (raw: string | null): LookupKind | "all" =>
+    raw === "letter" || raw === "reject" ? raw : "all";
+  const [query, setQuery] = useState(() => new URLSearchParams(searchString).get("q") ?? "");
+  const [kind, setKind] = useState<LookupKind | "all">(() =>
+    parseKind(new URLSearchParams(searchString).get("kind")),
+  );
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    setQuery(params.get("q") ?? "");
+    setKind(parseKind(params.get("kind")));
+  }, [searchString]);
   const [printing, setPrinting] = useState<LookupEntry | null>(null);
   const entries = useMemo(() => lookupEntries(data.letters, data.rejectCodes ?? []), [data]);
   const found = findLettersAndRejects(entries, query).filter((entry) => kind === "all" || entry.kind === kind);

@@ -21,7 +21,7 @@ Narration: "The Tax Numbers table compares effective-dated federal limits side b
 
 5. Refundable Credits Check and Desk Calculators (1:18-1:37)
 Scene: The volunteer runs the browser-only Refundable Credits Check under Treasury Decision 10064 for a sample married filing jointly return, then opens Calculators and Checks to run the Schedule 1-A estimator and a live federal NHTSA VIN assembly check (5YJ3E1EA9PF000001 -> 2023 TESLA Model 3, Fremont, CA).
-Narration: "The Refundable Credits Check runs entirely in the browser under Treasury Decision 10064 with zero data saved. Calculators and Checks adds six front-desk tools, including Schedule 1-A deductions and a live federal NHTSA VIN lookup that confirms U.S. vehicle assembly."
+Narration: "The Refundable Credits Check runs entirely in the browser under Treasury Decision 10064 with zero data saved. Calculators and Checks adds six front-desk tools, including Schedule 1-A deductions and a live federal NHTSA VIN lookup that confirms U.S. vehicle assembly." [Note: Calculators and Checks has since expanded to 18 desk calculators and checks.]
 
 6. Handouts, Site Operations, and Grounded Assistant (1:37-2:00)
 Scene: The volunteer filters printable handouts by audience, reviews the IRS Publication 4299 laptop privacy steps under Site Operations, and asks a starter question in the Tax Law Assistant to open its clickable inline IRS citations.

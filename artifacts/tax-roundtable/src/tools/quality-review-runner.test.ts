@@ -3,12 +3,14 @@ import { describe, it } from "node:test";
 import { emptyQrStatuses, QR_ITEMS, summarizeQr } from "./quality-review-runner";
 
 describe("quality review runner", () => {
-  it("tracks 18 Form 15373 / Pub. 5838 items starting as pending", () => {
+  it("tracks 18 Form 6729-C / Pub. 5838 items starting as pending", () => {
     assert.equal(QR_ITEMS.length, 18);
+    assert.ok(QR_ITEMS.every((item) => !/Form 8867/.test(item.label)));
     const summary = summarizeQr(emptyQrStatuses());
     assert.equal(summary.total, 18);
     assert.equal(summary.pending, 18);
     assert.equal(summary.readyToSign, false);
+    assert.match(summary.workpaperNote, /Form 6729-C/);
   });
 
   it("blocks signing when any item needs a fix and lists it in the note", () => {

@@ -167,7 +167,7 @@ const VERDICTS = {
   yes: {
     tone: "is-eligible",
     title: "The refunded part can be paid",
-    text: "Someone on the return is a U.S. citizen, U.S. national or qualified alien. They say so themselves on Schedule 3-A (Form 1040), under penalty of perjury. Check where the form stands, below, before you file. The other rules for each credit still apply.",
+    text: "Someone on the return is a U.S. citizen, U.S. national or qualified alien (the federal law's term for certain eligible noncitizens). They say so themselves on Schedule 3-A (Form 1040), under penalty of perjury. Check where the form stands, below, before you file. The other rules for each credit still apply.",
   },
   no: {
     tone: "is-restricted",
@@ -219,7 +219,8 @@ function CreditsForm({
   embedded: boolean;
 }) {
   const [filing, setFiling] = useState<CreditFiling | null>(null);
-  const [apart, setApart] = useState<"yes" | "no" | null>(null);
+  const [separateRule, setSeparateRule] = useState<"apart-6-months" | "written-agreement" | "no" | null>(null);
+  const [paidHome, setPaidHome] = useState<"yes" | "no" | null>(null);
   const [taxpayer, setTaxpayer] = useState(BLANK);
   const [spouse, setSpouse] = useState(BLANK);
   const [round, setRound] = useState(0);
@@ -231,14 +232,25 @@ function CreditsForm({
   };
   const first = person(taxpayer);
   const second = filing === "joint" ? person(spouse) : null;
+  const separateAnswered =
+    filing !== "separate" ||
+    (separateRule !== null && (separateRule !== "apart-6-months" || paidHome !== null));
   const complete =
-    filing && first && (filing !== "joint" || second) && (filing !== "separate" || apart)
-      ? { filing, taxpayer: first, spouse: second ?? undefined, livedApartWithChild: apart === "yes" }
+    filing && first && (filing !== "joint" || second) && separateAnswered
+      ? {
+          filing,
+          taxpayer: first,
+          spouse: second ?? undefined,
+          livedApartWithChild: separateRule === "apart-6-months",
+          legallySeparatedWithChild: separateRule === "written-agreement",
+          paidOverHalfHomeCost: separateRule === "apart-6-months" ? paidHome === "yes" : false,
+        }
       : null;
 
   function reset() {
     setFiling(null);
-    setApart(null);
+    setSeparateRule(null);
+    setPaidHome(null);
     setTaxpayer(BLANK);
     setSpouse(BLANK);
     setRound((n) => n + 1);
@@ -315,18 +327,43 @@ function CreditsForm({
           { value: "separate", label: "Married filing separately" },
         ]}
         value={filing}
-        onChange={setFiling}
+        onChange={(next) => {
+          setFiling(next);
+          if (next !== "separate") {
+            setSeparateRule(null);
+            setPaidHome(null);
+          }
+        }}
       />
       {filing === "separate" && (
-        <ChoiceGroup
-          legend="Did they live apart for the last six months of the year, with a child in the filer’s home for more than half the year?"
-          choices={[
-            { value: "yes", label: "Yes" },
-            { value: "no", label: "No" },
-          ]}
-          value={apart}
-          onChange={setApart}
-        />
+        <>
+          <ChoiceGroup
+            legend="Did a qualifying child live with the filer for more than half the year, and did the spouses live apart?"
+            hint="For EITC on a separate return, either living apart the last 6 months or living apart at year-end under a written separation agreement qualifies. For the Adoption Credit, only living apart the last 6 months counts."
+            choices={[
+              { value: "apart-6-months", label: "Yes — lived apart for the last 6 months" },
+              { value: "written-agreement", label: "Yes — lived apart at year-end under a written separation agreement" },
+              { value: "no", label: "No" },
+            ]}
+            value={separateRule}
+            onChange={(next) => {
+              setSeparateRule(next);
+              if (next !== "apart-6-months") setPaidHome(null);
+            }}
+          />
+          {separateRule === "apart-6-months" && (
+            <ChoiceGroup
+              legend="Did the filer also pay more than half the cost of keeping up the home?"
+              hint="Required for the Adoption Credit on a separate return; not required for the EITC separated-spouse rule."
+              choices={[
+                { value: "yes", label: "Yes" },
+                { value: "no", label: "No" },
+              ]}
+              value={paidHome}
+              onChange={setPaidHome}
+            />
+          )}
+        </>
       )}
       {filing && (
         <div className={`credits-people${filing === "joint" ? " is-pair" : ""}`} key={round}>

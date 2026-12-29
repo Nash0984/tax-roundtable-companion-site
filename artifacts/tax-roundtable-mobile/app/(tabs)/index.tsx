@@ -26,6 +26,7 @@ export default function FieldHomeScreen() {
   const apiEnv = getApiEnvironmentInfo();
   const { data, isLoading, isRefreshing, isOfflineCache, error, refresh, askInAssistant } =
     useRoundtable();
+  const activeYear = data?.activeTaxYear ?? new Date().getFullYear();
 
   const topPad = Platform.OS === "web" ? 67 : insets.top + 12;
 
@@ -54,7 +55,7 @@ export default function FieldHomeScreen() {
         <View style={styles.heroTopRow}>
           <View style={styles.seasonPill}>
             <Text style={styles.seasonPillText}>
-              Tax Year {data?.activeTaxYear ?? 2026} Field Guide
+              Tax Year {activeYear} Field Guide
             </Text>
           </View>
           {isOfflineCache && (
@@ -139,7 +140,7 @@ export default function FieldHomeScreen() {
                 <Feather name="hash" size={20} color={colors.primary} />
               </View>
               <Text style={[styles.quickTitle, { color: colors.foreground }]}>
-                {data?.activeTaxYear ?? 2026} Figures
+                {activeYear} Figures
               </Text>
               <Text style={[styles.quickSub, { color: colors.mutedForeground }]}>
                 Deductions &amp; credits desk sheet
@@ -216,7 +217,7 @@ export default function FieldHomeScreen() {
                     topic.topicAreaId === "software-and-efile"
                       ? go("/(tabs)/rejects")
                       : askInAssistant(
-                          `What are the most important 2026 IRS rules and scope checks for ${topic.topicName}?`,
+                          `What are the most important ${activeYear} IRS rules and scope checks for ${topic.topicName}?`,
                         )
                   }
                   style={({ pressed }) => [

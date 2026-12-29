@@ -17,7 +17,10 @@ import { useLocation } from "wouter";
 import { useAssistantChat } from "@/lib/assistant-context";
 import { useSiteData } from "@/lib/site-data";
 import { useSearchIndex } from "@/lib/use-search-index";
-import { containsPersonalDetails } from "@/privacy/find-taxpayer-id-numbers";
+import {
+  containsPersonalDetails,
+  PERSONAL_DETAILS_BLOCKED_MESSAGE,
+} from "@/privacy/find-taxpayer-id-numbers";
 import { groupHits, searchSite, type SearchGroup } from "@/tools/site-search";
 
 interface PaletteItem {
@@ -237,7 +240,7 @@ export function CommandPalette({
         <div className="cmdk-results" id="cmdk-listbox" role="listbox" aria-label="Matching results">
           {hasPrivacyBlock ? (
             <p className="cmdk-empty" role="alert">
-              A taxpayer ID, email or phone pattern was detected. Remove personal details before searching.
+              {PERSONAL_DETAILS_BLOCKED_MESSAGE}
             </p>
           ) : trimmed && error ? (
             <p className="cmdk-empty" role="alert">

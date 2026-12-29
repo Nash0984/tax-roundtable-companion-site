@@ -68,6 +68,16 @@ describe("refundable credits", () => {
     assert.equal(apart["Adoption Credit"]![0], "yes");
     assert.equal(apart["American Opportunity Credit"]![0], "no");
     assert.equal(apart["Lifetime Learning Credit"]![0], "no");
+    const legallySeparated = results({ filing: "separate", legallySeparatedWithChild: true });
+    assert.equal(legallySeparated["Earned Income Tax Credit"]![0], "yes");
+    assert.equal(legallySeparated["Adoption Credit"]![0], "no");
+    const apartWithoutHomeCost = results({
+      filing: "separate",
+      livedApartWithChild: true,
+      paidOverHalfHomeCost: false,
+    });
+    assert.equal(apartWithoutHomeCost["Earned Income Tax Credit"]![0], "yes");
+    assert.equal(apartWithoutHomeCost["Adoption Credit"]![0], "no");
   });
 
   it("lets one qualifying spouse settle a joint return, whichever spouse it is", () => {
