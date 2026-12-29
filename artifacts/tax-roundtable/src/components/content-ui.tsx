@@ -5,6 +5,7 @@ import { Link, useLocation } from "wouter";
 import { FloatingAssistant } from "@/components/assistant-chat";
 import { CommandPalette } from "@/components/command-palette";
 import { SourceInfoTooltip } from "@/components/source-info-tooltip";
+import { ThemeToggle } from "@/components/theme-toggle";
 import type { GuideSection } from "@/site-content/site-content-types";
 import { updatePageMetadata, type HandoutPageMetadata } from "@/components/page-metadata";
 import {
@@ -181,6 +182,9 @@ export function SiteShell({
                   <span className="sr-only"> reference content (Command K)</span>
                   <kbd aria-hidden="true">⌘K</kbd>
                 </button>
+              </li>
+              <li>
+                <ThemeToggle />
               </li>
             </ul>
           </nav>
