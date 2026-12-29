@@ -108,7 +108,7 @@ function TaxNumbers({ data, figures }: { data: SiteShellData; figures: SiteFigur
               type="search"
               className="input"
               data-testid="input-figures-filter"
-              placeholder="Mileage, EITC or $16,100"
+              placeholder="Mileage, EITC, or standard deduction"
               aria-label="Find a tax number"
               value={filter}
               onChange={(event) => setFilter(event.target.value)}

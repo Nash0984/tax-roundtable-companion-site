@@ -6,6 +6,8 @@ export interface FilingLimits {
   /** The IRS guide for VITA. Sites can set their own. */
   vita: number;
   irsFreeFile: number;
+  getYourRefundAssist?: number;
+  getYourRefundSelf?: number;
 }
 
 export interface FilingQuestions {
@@ -29,7 +31,7 @@ const dollars = (value: number) => `$${value.toLocaleString("en-US")}`;
 
 export function freeFilingOptions(answers: FilingQuestions, limits: FilingLimits): FilingOption[] {
   if (answers.outsideVolunteerScope) {
-    return [
+    const outOfScopeOptions: FilingOption[] = [
       {
         id: "paid-or-clinic",
         name: "Refer to a paid preparer",
@@ -38,9 +40,27 @@ export function freeFilingOptions(answers: FilingQuestions, limits: FilingLimits
         href: "https://www.irs.gov/advocate/low-income-taxpayer-clinics",
       },
     ];
+    if (!Number.isFinite(answers.income) || answers.income <= 0 || answers.income <= limits.irsFreeFile) {
+      outOfScopeOptions.push({
+        id: "irs-free-file",
+        name: "IRS Free File guided software",
+        detail: `For AGI up to ${dollars(limits.irsFreeFile)}. Guided partners can often prepare returns outside VITA scope (such as rental income or Schedule C losses); each partner sets its own rules.`,
+        href: "https://www.irs.gov/e-file-do-your-taxes-for-free",
+      });
+    }
+    outOfScopeOptions.push({
+      id: "fillable-forms",
+      name: "Free File Fillable Forms",
+      detail:
+        "No income limit. Supports most federal forms without guidance (no state return). Can be used for returns outside VITA scope.",
+      href: "https://www.irs.gov/e-file-do-your-taxes-for-free",
+    });
+    return outOfScopeOptions;
   }
 
   const options: FilingOption[] = [];
+  const assistLimit = limits.getYourRefundAssist ?? GETYOURREFUND_ASSIST_LIMIT;
+  const selfLimit = limits.getYourRefundSelf ?? GETYOURREFUND_SELF_LIMIT;
 
   if (answers.notRequiredToFile && answers.home !== "elsewhere") {
     options.push({
@@ -69,19 +89,19 @@ export function freeFilingOptions(answers: FilingQuestions, limits: FilingLimits
           href: "https://freetaxassistance.for.irs.gov/s/sitelocator",
         },
   );
-  if (answers.income < GETYOURREFUND_ASSIST_LIMIT) {
+  if (answers.income < assistLimit) {
     options.push({
       id: "getyourrefund-assist",
       name: "GetYourRefund, prepared online by a volunteer",
-      detail: "Takes 2 to 3 weeks. It can also help with recent prior years.",
+      detail: "Takes 2 to 3 weeks. It can also help with recent prior years. Verify current season income limit at getyourrefund.org.",
       href: "https://www.getyourrefund.org/",
     });
   }
-  if (answers.income < GETYOURREFUND_SELF_LIMIT) {
+  if (answers.income < selfLimit) {
     options.push({
       id: "getyourrefund-self",
       name: "GetYourRefund, done by the client with help",
-      detail: "For the current tax year only. It supports Form 1040-NR.",
+      detail: "For the current tax year only. It supports Form 1040-NR. Verify current season income limit at getyourrefund.org.",
       href: "https://www.getyourrefund.org/",
     });
   }

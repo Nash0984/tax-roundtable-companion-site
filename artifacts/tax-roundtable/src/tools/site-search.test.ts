@@ -162,7 +162,7 @@ describe("site search", () => {
     assert.equal(searchSite(builtIndex, "gig rideshare schedule c mileage")[0]?.id, "page-gig-schedule-c");
     assert.equal(searchSite(builtIndex, "unbanked form 8888")[0]?.id, "page-unbanked-refund");
     assert.equal(searchSite(builtIndex, "13614-c intake slip")[0]?.id, "page-intake-qr-slip");
-    assert.equal(searchSite(builtIndex, "form 15373 quality review")[0]?.id, "page-qr-runner");
+    assert.equal(searchSite(builtIndex, "form 6729-c quality review")[0]?.id, "page-qr-runner");
     assert.equal(searchSite(builtIndex, "filing status considered unmarried")[0]?.id, "page-filing-status");
     assert.equal(searchSite(builtIndex, "form 8863 aotc llc")[0]?.id, "page-education-credits");
     assert.equal(searchSite(builtIndex, "ssa-1099 provisional income")[0]?.id, "page-ss-tax");

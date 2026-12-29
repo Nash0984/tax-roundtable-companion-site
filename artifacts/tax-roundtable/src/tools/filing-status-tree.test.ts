@@ -13,6 +13,7 @@ describe("filing status decision tree", () => {
       fileJointly: "yes",
     });
     assert.equal(result?.status, "Married Filing Jointly");
+    assert.match(result?.reason ?? "", /spouse died during the tax year/i);
   });
 
   it("returns Head of Household under the considered-unmarried MFS rule", () => {
@@ -27,6 +28,8 @@ describe("filing status decision tree", () => {
     });
     assert.equal(result?.status, "Head of Household");
     assert.match(result?.reason ?? "", /considered unmarried/i);
+    assert.match((result?.notes ?? []).join(" "), /Form 13614-C/);
+    assert.match((result?.notes ?? []).join(" "), /Form 8867 does not apply/i);
   });
 
   it("returns Head of Household for nonresident alien spouse exception", () => {
@@ -41,6 +44,19 @@ describe("filing status decision tree", () => {
     });
     assert.equal(result?.status, "Head of Household");
     assert.match(result?.reason ?? "", /nonresident alien/i);
+  });
+
+  it("returns Head of Household when unmarried with a qualifying person", () => {
+    const result = determineFilingStatus({
+      ...EMPTY_FILING_STATUS_INPUT,
+      marriedAtYearEnd: "no",
+      spouseDiedInPrior2Years: "no",
+      hasHohQualifyingPerson: "yes",
+      paidOverHalfHomeCost: "yes",
+    });
+    assert.equal(result?.status, "Head of Household");
+    assert.match((result?.notes ?? []).join(" "), /Form 13614-C/);
+    assert.match((result?.notes ?? []).join(" "), /Form 8867 does not apply/i);
   });
 
   it("returns Married Filing Separately when exceptions are not met", () => {

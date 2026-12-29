@@ -39,7 +39,15 @@ describe("free filing options", () => {
     assert.ok(!ids({ home: "colorado" }).includes("simplefile"));
   });
 
-  it("refers a return outside volunteer scope, whatever the income", () => {
-    assert.deepEqual(ids({ outsideVolunteerScope: true }), ["paid-or-clinic"]);
+  it("refers a return outside volunteer scope, adding Free File options when eligible", () => {
+    assert.deepEqual(ids({ outsideVolunteerScope: true, income: 30_000 }), [
+      "paid-or-clinic",
+      "irs-free-file",
+      "fillable-forms",
+    ]);
+    assert.deepEqual(ids({ outsideVolunteerScope: true, income: 95_001 }), [
+      "paid-or-clinic",
+      "fillable-forms",
+    ]);
   });
 });

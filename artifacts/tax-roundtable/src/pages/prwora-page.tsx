@@ -16,7 +16,7 @@ export function PrworaPage() {
         <h1>Refundable credits check</h1>
         <p className="lead">
           Some credits pay out money above the tax owed. A federal rule now limits that part to U.S.
-          citizens, U.S. nationals and qualified aliens. See which credits fit the people on a return.
+          citizens, U.S. nationals and qualified aliens (the federal law&apos;s term for certain eligible noncitizens). See which credits fit the people on a return.
         </p>
         <RefundableCreditsCheck />
         <div className="btn-row actions" style={{ marginTop: "20px" }}>

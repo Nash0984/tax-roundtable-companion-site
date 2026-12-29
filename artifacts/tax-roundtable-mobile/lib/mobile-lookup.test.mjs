@@ -48,7 +48,7 @@ const entries = buildMobileLookupEntries(
       taxslayerPath: "Basic Information > Dependents",
       authorityCitation: "IRS MeF",
       authorityUrl: "https://www.irs.gov/",
-      relatedForms: ["Form 8867"],
+      relatedForms: ["Schedule EIC"],
       taxYear: 2026,
       verifiedOn: "2026-12-25",
     },

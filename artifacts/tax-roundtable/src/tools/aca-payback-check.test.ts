@@ -63,4 +63,42 @@ describe("ACA APTC payback shock estimator", () => {
     assert.equal(res.fullAptcAtRisk, 0);
     assert.equal(res.percentOfFpl, 400);
   });
+
+  it("adds the $1,000 HSA catch-up when age 55+ with eligible coverage only", () => {
+    const selfRes = evaluateAcaPayback({
+      householdSize: 1,
+      magi: 67_500,
+      annualAptc: 4_800,
+      age50OrOlder: true,
+      hsaCoverage: "self",
+      age55OrOlderForHsa: true,
+    });
+    assert.equal(
+      selfRes.maxHsaDeduction,
+      DEFAULT_ACA_PAYBACK_PARAMS_2026.hsaLimitSelf + 1_000,
+    );
+
+    const familyRes = evaluateAcaPayback({
+      householdSize: 2,
+      magi: 90_000,
+      annualAptc: 6_000,
+      age50OrOlder: true,
+      hsaCoverage: "family",
+      age55OrOlderForHsa: true,
+    });
+    assert.equal(
+      familyRes.maxHsaDeduction,
+      DEFAULT_ACA_PAYBACK_PARAMS_2026.hsaLimitFamily + 1_000,
+    );
+
+    const noneRes = evaluateAcaPayback({
+      householdSize: 1,
+      magi: 67_500,
+      annualAptc: 4_800,
+      age50OrOlder: true,
+      hsaCoverage: "none",
+      age55OrOlderForHsa: true,
+    });
+    assert.equal(noneRes.maxHsaDeduction, 0);
+  });
 });

@@ -15,6 +15,10 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useColors } from "@/hooks/useColors";
 import { submitMobileErrataReport } from "@/lib/roundtable-api";
+import {
+  containsPersonalDetails,
+  PERSONAL_DETAILS_BLOCKED_MESSAGE,
+} from "@workspace/api-zod/privacy";
 
 export interface ReportTarget {
   publication: string;
@@ -52,6 +56,10 @@ export function ReportOutdatedModal({
     const trimmed = whatIsWrong.trim();
     if (trimmed.length < 5) {
       setErrorMsg("Describe what changed or looks outdated (at least 5 characters).");
+      return;
+    }
+    if (containsPersonalDetails(`${target.publication} ${target.page} ${trimmed} ${sourceUrl}`)) {
+      setErrorMsg(PERSONAL_DETAILS_BLOCKED_MESSAGE);
       return;
     }
     setSubmitting(true);

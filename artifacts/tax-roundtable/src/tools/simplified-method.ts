@@ -21,6 +21,10 @@ export interface SimplifiedMethodInput {
   previouslyRecovered: number;
   /** Number of monthly payments received during the tax year (1 to 12). */
   monthsPaid: number;
+  /** Optional explicit flag for joint after-1997 annuities when the primary annuitant was age 75+ at start. */
+  primaryAge75OrOlder?: boolean;
+  /** Optional primary annuitant age at start date for joint after-1997 annuities. */
+  primaryAnnuitantAge?: number;
 }
 
 export interface SimplifiedMethodResult {
@@ -110,7 +114,13 @@ export function calculateSimplifiedMethod(
   const costFullyRecoveredThisYear =
     remainingBeforeThisYear > 0 && remainingCostAfterThisYear === 0;
   const showAge75GuaranteeWarning =
-    input.startPeriod === "after-1997" && input.planType === "joint" ? age >= 140 : age >= 75;
+    input.startPeriod === "after-1997" && input.planType === "joint"
+      ? typeof input.primaryAge75OrOlder === "boolean"
+        ? input.primaryAge75OrOlder
+        : typeof input.primaryAnnuitantAge === "number" && Number.isFinite(input.primaryAnnuitantAge)
+          ? Math.floor(input.primaryAnnuitantAge) >= 75
+          : false
+      : age >= 75;
 
   return {
     tableUsed,

@@ -37,7 +37,7 @@ export function SourceInfoTooltip({
         {variant === "privacy" && (
           <p>
             <strong>Privacy:</strong> Questions are not saved here. To look up IRS passages and
-            stream a cited answer, your question is sent to our AI research service. Never enter
+            stream a cited answer, your question is sent to our AI research service.{" "}
             {PERSONAL_DETAILS_GUIDANCE}
           </p>
         )}

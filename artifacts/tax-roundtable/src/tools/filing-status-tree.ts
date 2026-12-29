@@ -60,7 +60,7 @@ export function determineFilingStatus(input: FilingStatusInput): FilingStatusRes
     if (input.fileJointly === "yes") {
       return buildResult(
         "Married Filing Jointly",
-        "Married on the last day of the tax year and both spouses choose to file jointly.",
+        "Married on the last day of the tax year (or spouse died during the tax year and filer did not remarry) and both spouses choose to file jointly.",
         [
           "Both spouses must sign the return and are jointly responsible for the tax.",
           "Check /prwora/ rules separately if either spouse uses an ITIN or has limited work authorization.",
@@ -94,7 +94,7 @@ export function determineFilingStatus(input: FilingStatusInput): FilingStatusRes
         "Married filing separately, but considered unmarried because spouses lived apart for the last 6 months and the filer paid more than half the home cost for a qualifying child.",
         [
           "The qualifying person must be the filer's child, stepchild, or foster child (not a parent or sibling) and live in the home over half the year.",
-          "Keep Form 8867 due diligence notes when claiming Head of Household.",
+          "Document residency and support answers on Form 13614-C per Pub. 4012 (paid-preparer Form 8867 does not apply to VITA/TCE volunteers).",
         ],
       );
     }
@@ -153,7 +153,7 @@ export function determineFilingStatus(input: FilingStatusInput): FilingStatusRes
         "Unmarried at year-end, paid more than half the cost of keeping up a home, and has a qualifying person.",
         [
           "A qualifying parent does not have to live in your home if you paid over half the cost of their main home.",
-          "Complete Form 8867 if HOH applies and keep residency/support notes in the site's approved records.",
+          "Document residency and support answers on Form 13614-C per Pub. 4012 (paid-preparer Form 8867 does not apply to VITA/TCE volunteers).",
         ],
       );
     }

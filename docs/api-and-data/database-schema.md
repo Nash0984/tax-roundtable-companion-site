@@ -55,7 +55,7 @@ Errata and corrections to IRS training publications (such as Pub. 4012).
 
 | Table | Primary Key | Purpose |
 | --- | --- | --- |
-| `site_links` | `id` (`text`) | Starter links and verified external tools (`kind` in `('starter-link', 'tool')`, `url` must start with `https://`) |
+| `site_links` | `id` (`text`) | Starter links, verified external tools, and official IRS training resources (`kind` in `('starter-link', 'tool', 'training')`, `url` must start with `https://`) |
 | `site_prompts` | `id` (`text`) | Home quick tasks and assistant starter prompts (`placement` in `('home_task', 'assistant_starter')`) |
 | `site_settings` | `setting_key` (`text`) | Key-value site configuration strings |
 
@@ -67,3 +67,24 @@ Errata and corrections to IRS training publications (such as Pub. 4012).
 | `topic_signals` | `id` (`serial`) | Privacy-preserving monthly message counts per `(month, topic_area, subgroup_name)` (`month` matches `^[0-9]{4}-[0-9]{2}$`) |
 | `guide_suggestions` | `id` (`uuid`) | Moderator queue of suggested guide topics and draft outlines (`status` in `('open', 'closed')`) |
 | `moderators` | `email` (`text`) | Moderator allowlist (`role` in `('owner', 'moderator', 'reviewer')`, `is_active` flag) |
+
+## Additional Tables (Migrations `0003`–`0019`)
+
+Beyond the 14 core tables from `0002` (and `schema_migrations` from `0001`), additive migrations add 21 tables for a total of 35 application tables:
+
+| Migration | Tables | Purpose |
+| --- | --- | --- |
+| `0003` | `rag_chunks`, `rag_embedding_checkpoints` | Hybrid FTS + pgvector guide/source chunks and embedding progress checkpoints |
+| `0004` | `partner_events` | National partner events and moderator review submissions |
+| `0006` | `training_steps`, `training_step_resources`, `training_tracks` | Volunteer certification tracks, steps, and linked IRS training resources |
+| `0007` | `training_roles`, `training_role_steps`, `training_role_resources`, `partner_event_roles` | Role-based training mappings and event audience roles |
+| `0008` | `training_source_types`, `training_stages` | Controlled metadata for training sources and stages |
+| `0009` | `irs_calendar_milestones` | National IRS filing season calendar milestones |
+| `0012` | `efile_reject_codes` | TaxSlayer and IRS MeF e-file reject code reference entries |
+| `0013` | `handouts` | Bilingual and audience-filtered printable client handouts |
+| `0014` | `immigration_statuses` | Immigration status definitions and work-permit code lookups for `/prwora/` |
+| `0015` | `irs_letters` | IRS notice and letter reference guides |
+| `0016` | `search_synonyms` | Search synonym expansions for client-side and server-side lookup |
+| `0017` | `tax_number_topics` | Grouping metadata for `/figures/` tax parameters |
+| `0018` | `site_pages` | Database-backed public pages (`/privacy/`, `/accessibility/`) |
+| `0019` | `tipped_occupations` | IRS qualified tipped occupation codes for Schedule 1-A |

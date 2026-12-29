@@ -11,6 +11,8 @@ export interface AcaPaybackParams {
   iraLimit50Plus: number;
   hsaLimitSelf: number;
   hsaLimitFamily: number;
+  /** Added to self or family HSA limit when eligible individual is age 55 or older. */
+  hsaCatchUp55Plus?: number;
 }
 
 export const DEFAULT_ACA_PAYBACK_PARAMS_2026: AcaPaybackParams = {
@@ -20,6 +22,7 @@ export const DEFAULT_ACA_PAYBACK_PARAMS_2026: AcaPaybackParams = {
   iraLimit50Plus: 8_600,
   hsaLimitSelf: 4_400,
   hsaLimitFamily: 8_750,
+  hsaCatchUp55Plus: 1_000,
 };
 
 export interface AcaPaybackInput {
@@ -28,6 +31,7 @@ export interface AcaPaybackInput {
   annualAptc: number;
   age50OrOlder: boolean;
   hsaCoverage: HsaCoverage;
+  age55OrOlderForHsa?: boolean;
 }
 
 export interface AcaPaybackResult {
@@ -65,11 +69,12 @@ export function evaluateAcaPayback(
   const exceeds400Cliff = magi > threshold400Fpl;
   const dollarsOverCliff = exceeds400Cliff ? Math.round((magi - threshold400Fpl) * 100) / 100 : 0;
   const maxIraDeduction = input.age50OrOlder ? params.iraLimit50Plus : params.iraLimitUnder50;
+  const hsaCatchUp = input.age55OrOlderForHsa ? (params.hsaCatchUp55Plus ?? 1_000) : 0;
   const maxHsaDeduction =
     input.hsaCoverage === "self"
-      ? params.hsaLimitSelf
+      ? params.hsaLimitSelf + hsaCatchUp
       : input.hsaCoverage === "family"
-        ? params.hsaLimitFamily
+        ? params.hsaLimitFamily + hsaCatchUp
         : 0;
   const maxCombinedMitigation = maxIraDeduction + maxHsaDeduction;
 

@@ -313,10 +313,12 @@ function TrainingPageContent({ data }: { data: SiteShellData & SiteTrainingData 
                     answering certification questions.
                   </li>
                   <li>
-                    <strong>Compare against Pub. 4189 and active errata:</strong> Check the updated
-                    Pub. 4189 answer keys (including Scenarios 7–9) and{" "}
-                    <Link href="/errata/">publication corrections</Link> for any Link &amp; Learn
-                    scoring updates.
+                    <strong>Check active errata and Volunteer Tax Alerts:</strong> Review{" "}
+                    <Link href="/errata/">publication corrections</Link> and IRS Volunteer Tax
+                    Alerts (such as VTA 2027-01) for Link &amp; Learn scoring updates. Note: Pub.
+                    4189 answer keys are restricted to IRS-authorized instructors and site
+                    coordinators grading paper tests or verifying scoring updates, not volunteer
+                    test-takers.
                   </li>
                 </ul>
                 <p className="hint">

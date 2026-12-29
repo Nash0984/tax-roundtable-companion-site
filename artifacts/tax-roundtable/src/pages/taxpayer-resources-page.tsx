@@ -29,11 +29,13 @@ function TaxpayerResourcesContent() {
           <p>
             <strong>Hold before filing — Offset Bypass Refund (OBR):</strong> If a client expects a
             refund, has a past-due federal tax debt, and is facing immediate economic hardship (such
-            as utility shutoff or eviction), <strong>do not e-file the return yet</strong>. The
-            Taxpayer Advocate Service (TAS) can only request an Offset Bypass Refund{" "}
-            <em>before</em> the return is filed and the IRS applies the refund to the debt. Call
-            the Treasury Offset Program at <strong>1-800-304-3107</strong> to check for non-tax
-            offsets (child support, student loans, state debt).
+            as utility shutoff or eviction), contact the IRS (<strong>1-800-829-1040</strong>) or
+            the Taxpayer Advocate Service (TAS){" "}
+            <em>prior to or right when filing</em>, before the IRS processes the return and offsets
+            the refund. The original return must still be filed with the IRS (sending a copy to TAS
+            does not file it). OBR applies only to federal tax debts, not non-tax Treasury Offset
+            Program (TOP) offsets (child support, federal student loans, or state debt). Call TOP
+            at <strong>1-800-304-3107</strong> to check for non-tax offsets.
           </p>
         </div>
 
@@ -83,9 +85,12 @@ function TaxpayerResourcesContent() {
             </li>
             <li>
               <strong>6-year filing compliance rule:</strong> The IRS generally requires the last 6
-              years of returns to be filed before approving CNC, an OIC, or an installment
-              agreement. VITA/TCE sites can only prepare the current year plus the prior 3 years;
-              refer older unfiled years to an LITC or qualified preparer.
+              years of returns to be filed before approving an Offer in Compromise or an installment
+              agreement. However, Currently Not Collectible (CNC) economic-hardship status and
+              hardship levy releases (IRC &sect; 6343(e)) can still be granted even with unfiled
+              returns, so do not delay referring a client in immediate hardship. VITA/TCE sites can
+              only prepare the current year plus the prior 3 years; refer older unfiled years to an
+              LITC or qualified preparer.
             </li>
           </ul>
           <p className="hint">
