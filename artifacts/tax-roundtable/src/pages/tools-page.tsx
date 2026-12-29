@@ -2949,25 +2949,39 @@ function SocialSecurityTaxTool({ taxYear }: { taxYear: number }) {
   );
 }
 
-const TOOL_TABS: Array<{ id: ToolTab; label: string; Icon: typeof Car }> = [
-  { id: "triage", label: "Can we prepare it?", Icon: Compass },
-  { id: "intake-qr-slip", label: "13614-C / QR slip", Icon: ClipboardCheck },
-  { id: "qr-runner", label: "Form 15373 QR runner", Icon: ShieldCheck },
-  { id: "filing-status", label: "Filing status tree", Icon: GitBranch },
-  { id: "dependent", label: "Can they claim a dependent?", Icon: Users },
-  { id: "education-credits", label: "Education credits (8863)", Icon: BookOpen },
-  { id: "ss-tax", label: "Social Security tax", Icon: Landmark },
-  { id: "aca-payback", label: "ACA 1095-A payback", Icon: HeartPulse },
-  { id: "gig-schedule-c", label: "Gig / Schedule C & miles", Icon: Receipt },
-  { id: "unbanked-refund", label: "Unbanked / Form 8888", Icon: Wallet },
-  { id: "1099r", label: "Pension tax-free part (1099-R)", Icon: Landmark },
-  { id: "obbba", label: "Tips, overtime, age 65", Icon: Calculator },
-  { id: "tipped-jobs", label: "Tipped jobs (TTOC)", Icon: Briefcase },
-  { id: "w4-step3", label: "2027 W-4 Step 3", Icon: FileSpreadsheet },
-  { id: "vin", label: "Car assembly check", Icon: Car },
-  { id: "refund-cutoff", label: "Old refund deadline", Icon: Clock },
-  { id: "spt", label: "1040 or 1040-NR", Icon: Globe2 },
-  { id: "530a", label: "Child account and $1,000", Icon: Baby },
+type ToolCategory = "all" | "intake" | "credits" | "income";
+
+const TOOL_CATEGORIES: Array<{ id: ToolCategory; label: string }> = [
+  { id: "all", label: "All tools" },
+  { id: "intake", label: "Intake and scope" },
+  { id: "credits", label: "Family and credits" },
+  { id: "income", label: "Income and deductions" },
+];
+
+const TOOL_TABS: Array<{
+  id: ToolTab;
+  label: string;
+  category: Exclude<ToolCategory, "all">;
+  Icon: typeof Car;
+}> = [
+  { id: "triage", label: "Can we prepare it?", category: "intake", Icon: Compass },
+  { id: "intake-qr-slip", label: "13614-C / QR slip", category: "intake", Icon: ClipboardCheck },
+  { id: "qr-runner", label: "Form 15373 QR runner", category: "intake", Icon: ShieldCheck },
+  { id: "filing-status", label: "Filing status tree", category: "intake", Icon: GitBranch },
+  { id: "unbanked-refund", label: "Unbanked / Form 8888", category: "intake", Icon: Wallet },
+  { id: "refund-cutoff", label: "Old refund deadline", category: "intake", Icon: Clock },
+  { id: "spt", label: "1040 or 1040-NR", category: "intake", Icon: Globe2 },
+  { id: "dependent", label: "Can they claim a dependent?", category: "credits", Icon: Users },
+  { id: "education-credits", label: "Education credits (8863)", category: "credits", Icon: BookOpen },
+  { id: "aca-payback", label: "ACA 1095-A payback", category: "credits", Icon: HeartPulse },
+  { id: "w4-step3", label: "2027 W-4 Step 3", category: "credits", Icon: FileSpreadsheet },
+  { id: "530a", label: "Child account and $1,000", category: "credits", Icon: Baby },
+  { id: "ss-tax", label: "Social Security tax", category: "income", Icon: Landmark },
+  { id: "gig-schedule-c", label: "Gig / Schedule C & miles", category: "income", Icon: Receipt },
+  { id: "1099r", label: "Pension tax-free part (1099-R)", category: "income", Icon: Landmark },
+  { id: "obbba", label: "Tips, overtime, age 65", category: "income", Icon: Calculator },
+  { id: "tipped-jobs", label: "Tipped jobs (TTOC)", category: "income", Icon: Briefcase },
+  { id: "vin", label: "Car assembly check", category: "income", Icon: Car },
 ];
 
 function ToolsPageContent({ data }: { data: SiteShellData }) {
@@ -2975,24 +2989,48 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
     const param = new URLSearchParams(window.location.search).get("tab");
     return TOOL_TABS.find((tab) => tab.id === param)?.id ?? "triage";
   });
+  const [category, setCategory] = useState<ToolCategory>("all");
 
-  function selectTab(tab: ToolTab) {
+  const visibleTabs =
+    category === "all" ? TOOL_TABS : TOOL_TABS.filter((tab) => tab.category === category);
+
+  function activateTab(tab: ToolTab, { focus = false }: { focus?: boolean } = {}) {
     setActiveTab(tab);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     const button = document.getElementById(`tool-tab-${tab}`);
-    button?.focus();
+    if (focus) button?.focus();
     button?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }
 
+  function selectTab(tab: ToolTab) {
+    const target = TOOL_TABS.find((item) => item.id === tab);
+    if (target && category !== "all" && target.category !== category) {
+      setCategory("all");
+    }
+    activateTab(tab, { focus: true });
+  }
+
+  function selectCategory(next: ToolCategory) {
+    setCategory(next);
+    const nextTabs = next === "all" ? TOOL_TABS : TOOL_TABS.filter((tab) => tab.category === next);
+    if (nextTabs.length > 0 && !nextTabs.some((tab) => tab.id === activeTab)) {
+      activateTab(nextTabs[0].id);
+    }
+  }
+
   function handleTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    const currentIndex = TOOL_TABS.findIndex((t) => t.id === activeTab);
+    const currentIndex = visibleTabs.findIndex((t) => t.id === activeTab);
     let nextIndex = -1;
-    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % TOOL_TABS.length;
-    else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + TOOL_TABS.length) % TOOL_TABS.length;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % visibleTabs.length;
+    else if (event.key === "ArrowLeft")
+      nextIndex = (currentIndex - 1 + visibleTabs.length) % visibleTabs.length;
     else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = TOOL_TABS.length - 1;
+    else if (event.key === "End") nextIndex = visibleTabs.length - 1;
     if (nextIndex >= 0) {
       event.preventDefault();
-      selectTab(TOOL_TABS[nextIndex].id);
+      activateTab(visibleTabs[nextIndex].id, { focus: true });
     }
   }
 
@@ -3013,13 +3051,27 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
           Security number. Also see the <Link href="/prwora/">Refundable credits check</Link>.
         </p>
 
+        <div className="tools-category-row" role="group" aria-label="Filter calculators by category">
+          {TOOL_CATEGORIES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="chip"
+              aria-pressed={category === item.id}
+              onClick={() => selectCategory(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
         <div
           className="tools-tab-list tools-tabs"
           role="tablist"
           aria-label="Volunteer calculators and checks"
           onKeyDown={handleTabKeyDown}
         >
-          {TOOL_TABS.map(({ id, label, Icon }) => {
+          {visibleTabs.map(({ id, label, Icon }) => {
             const selected = activeTab === id;
             return (
               <button
@@ -3028,9 +3080,10 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
                 type="button"
                 role="tab"
                 aria-selected={selected}
+                aria-controls={`tool-panel-${id}`}
                 tabIndex={selected ? 0 : -1}
                 className={`tools-tab ${selected ? "is-active" : ""}`}
-                onClick={() => setActiveTab(id)}
+                onClick={() => activateTab(id)}
               >
                 <Icon size={15} aria-hidden="true" /> {label}
               </button>
@@ -3067,12 +3120,13 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
         ).map(({ id, node }) => (
           <div
             key={id}
+            id={`tool-panel-${id}`}
             role="tabpanel"
             aria-labelledby={`tool-tab-${id}`}
             {...(activeTab !== id ? ({ hidden: "until-found" } as Record<string, unknown>) : {})}
             ref={(el) => {
               if (!el) return;
-              el.onbeforematch = () => setActiveTab(id);
+              el.onbeforematch = () => activateTab(id);
             }}
           >
             {node}

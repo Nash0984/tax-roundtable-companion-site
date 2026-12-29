@@ -1,11 +1,11 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
 import { SiteShell } from "@/components/content-ui";
+import { GuideDetailPage } from "@/pages/guide-detail-page";
+import { GuideIndexPage } from "@/pages/guide-index-page";
 import {
   ErrataPage,
   FilesPage,
-  GuideDetailPage,
-  GuideIndexPage,
   PrintGuidePage,
   SiteOpsPage,
 } from "@/pages/public-pages";
@@ -67,7 +67,7 @@ const TaxpayerResourcesPage = lazy(() =>
 
 function RouteLoadingFallback() {
   return (
-    <SiteShell>
+    <SiteShell isFallback>
       <div className="wrap page">
         <div className="card" role="status" aria-live="polite">
           <p>Loading page…</p>
@@ -78,15 +78,8 @@ function RouteLoadingFallback() {
 }
 function ScrollToTop() {
   const [location] = useLocation();
-  const prevLocationRef = useRef<string | null>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
-    if (prevLocationRef.current !== null && prevLocationRef.current !== location) {
-      window.requestAnimationFrame(() => {
-        document.getElementById("main-content")?.focus({ preventScroll: true });
-      });
-    }
-    prevLocationRef.current = location;
   }, [location]);
   return null;
 }

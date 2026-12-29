@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import {
@@ -17,10 +17,13 @@ import {
   type HandoutSection,
 } from "@/lib/site-data";
 import {
+  filterHandoutSectionsByLanguage,
+  hasSeparateSpanishSection,
   isBilingualHeading,
   sectionLanguage,
   splitBilingualText,
   splitTitleSpanishToken,
+  type HandoutLanguageFilter,
 } from "@/tools/handout-lang";
 import { NotFoundPage } from "@/pages/not-found-page";
 
@@ -218,16 +221,50 @@ function SectionBody({ section, bilingual = false }: { section: HandoutSection; 
   }
 }
 
+const HANDOUT_LANGUAGE_OPTIONS: ReadonlyArray<{
+  id: HandoutLanguageFilter;
+  label: ReactNode;
+  testId: string;
+}> = [
+  {
+    id: "both",
+    label: (
+      <>
+        Both (English + <span lang="es">Español</span>)
+      </>
+    ),
+    testId: "button-handout-lang-both",
+  },
+  { id: "en", label: "English only", testId: "button-handout-lang-en" },
+  {
+    id: "es",
+    label: (
+      <>
+        <span lang="es">Español</span> only
+      </>
+    ),
+    testId: "button-handout-lang-es",
+  },
+];
+
 export function HandoutPage() {
   const [, params] = useRoute("/handouts/:id/");
+  const [langFilter, setLangFilter] = useState<HandoutLanguageFilter>("both");
+
+  useEffect(() => {
+    setLangFilter("both");
+  }, [params?.id]);
+
   return (
     <HandoutsGate>
       {(handouts) => {
         const handout = handouts.find((item) => item.id === params?.id);
         if (!handout) return <NotFoundPage />;
         const titleParts = splitTitleSpanishToken(handout.title);
+        const showLangToggle = hasSeparateSpanishSection(handout.sections);
+        const visibleSections = filterHandoutSectionsByLanguage(handout.sections, langFilter);
         return (
-          <SiteShell section="guides">
+          <SiteShell section="guides" handouts={handouts}>
             <div className="wrap">
               <div className="print-ctl">
                 <p>
@@ -236,6 +273,23 @@ export function HandoutPage() {
                 {handout.volunteerNote && (
                   <div className="alert" data-testid="text-volunteer-note">
                     <strong>For the volunteer (does not print):</strong> {handout.volunteerNote}
+                  </div>
+                )}
+                {showLangToggle && (
+                  <div className="handout-lang-toggle" role="group" aria-label="Print language">
+                    <span className="label">Print language:</span>
+                    {HANDOUT_LANGUAGE_OPTIONS.map((option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        className="chip"
+                        aria-pressed={langFilter === option.id}
+                        onClick={() => setLangFilter(option.id)}
+                        data-testid={option.testId}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
                   </div>
                 )}
                 <button
@@ -260,11 +314,11 @@ export function HandoutPage() {
                   )}
                 </h1>
                 {handout.intro && <p className="handout-intro">{handout.intro}</p>}
-                {handout.sections.map((section, index) => {
+                {visibleSections.map((section, index) => {
                   const lang = sectionLanguage(section.heading);
                   const bilingual = !lang && isBilingualHeading(section.heading);
                   return (
-                    <section key={index} lang={lang}>
+                    <section key={`${langFilter}-${index}`} lang={lang}>
                       {section.heading && (
                         <h2>{bilingual ? renderBilingual(section.heading) : section.heading}</h2>
                       )}

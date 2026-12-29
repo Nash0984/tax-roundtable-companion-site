@@ -36,7 +36,31 @@ function replaceMetaContent(html: string, attribute: "name" | "property", key: s
   return html.replace(pattern, (_tag, before: string, after: string) => `${before}${escapedContent}${after}`);
 }
 
-export function updateGuideMetadata(html: string, title: string, description: string, noIndex: boolean): string {
+const CANONICAL_ORIGIN = "https://tax-roundtable.cloud.run";
+
+function canonicalUrlForPath(pathname: string): string {
+  const trimmed = pathname.trim().replace(/^\/+|\/+$/g, "");
+  return trimmed ? `${CANONICAL_ORIGIN}/${trimmed}/` : `${CANONICAL_ORIGIN}/`;
+}
+
+function replaceLinkHref(html: string, rel: string, href: string): string {
+  const pattern = new RegExp(`(<link\\s+rel="${rel}"\\s+href=")[^"]*(")`, "i");
+  const escapedHref = escapeHtml(href);
+  return html.replace(pattern, (_tag, before: string, after: string) => `${before}${escapedHref}${after}`);
+}
+
+export function updatePageCanonical(html: string, canonicalUrl: string): string {
+  const result = replaceLinkHref(html, "canonical", canonicalUrl);
+  return replaceMetaContent(result, "property", "og:url", canonicalUrl);
+}
+
+export function updateGuideMetadata(
+  html: string,
+  title: string,
+  description: string,
+  noIndex: boolean,
+  canonicalUrl?: string,
+): string {
   const escapedTitle = escapeHtml(title);
   let result = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapedTitle}</title>`);
   result = replaceMetaContent(result, "name", "description", description);
@@ -44,7 +68,8 @@ export function updateGuideMetadata(html: string, title: string, description: st
   result = replaceMetaContent(result, "property", "og:title", title);
   result = replaceMetaContent(result, "property", "og:description", description);
   result = replaceMetaContent(result, "name", "twitter:title", title);
-  return replaceMetaContent(result, "name", "twitter:description", description);
+  result = replaceMetaContent(result, "name", "twitter:description", description);
+  return canonicalUrl ? updatePageCanonical(result, canonicalUrl) : result;
 }
 
 export function updatePageSiteTitle(html: string, siteTitle: string): string {
@@ -77,6 +102,20 @@ export function metadataFromGuideRow(
   };
 }
 
+export function metadataFromHandoutRow(
+  row: Record<string, unknown>,
+): { title: string; description: string } {
+  const siteTitle = String(row.site_title ?? "");
+  const handoutTitle = plainText(String(row.title ?? ""));
+  const title = !siteTitle || handoutTitle === siteTitle
+    ? handoutTitle
+    : `${handoutTitle} | ${siteTitle}`;
+  return {
+    title,
+    description: plainText(String(row.summary ?? "")),
+  };
+}
+
 async function guideMetadata(slug: string, isPrintPage: boolean): Promise<{ title: string; description: string } | null> {
   const result = await getNeonPool().query(
     `SELECT guide.title, guide.summary,
@@ -89,6 +128,20 @@ async function guideMetadata(slug: string, isPrintPage: boolean): Promise<{ titl
   const row = result.rows[0];
   if (!row) return null;
   return metadataFromGuideRow(row, isPrintPage);
+}
+
+async function handoutMetadata(id: string): Promise<{ title: string; description: string } | null> {
+  const result = await getNeonPool().query(
+    `SELECT h.title, h.summary,
+            COALESCE((SELECT value_text FROM site_settings WHERE setting_key = 'site_title'), '') AS site_title
+     FROM handouts AS h
+     WHERE h.id = $1 AND h.is_active = true
+     LIMIT 1`,
+    [id],
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  return metadataFromHandoutRow(row);
 }
 
 async function currentSiteTitle(): Promise<string> {
@@ -371,13 +424,17 @@ if (staticDir && fs.existsSync(staticDir)) {
   app.get(/^\/(?!api(?:\/|$)).*/, async (_req, res) => {
     res.setHeader("Cache-Control", "no-cache");
     const pathname = stripTrailingSlashes(_req.path) || "/";
+    const canonicalUrl = canonicalUrlForPath(pathname);
     let routeHtmlPath: string | undefined;
     const printGuideMatch = pathname.match(/^\/guides\/([^/]+)\/print$/);
     const guideMatch = pathname.match(/^\/guides\/([^/]+)$/);
+    const handoutMatch = pathname.match(/^\/handouts\/([^/]+)$/);
     if (printGuideMatch) {
       routeHtmlPath = path.join(resolvedStaticDir, "__route-metadata", "print-guide", "index.html");
     } else if (guideMatch) {
       routeHtmlPath = path.join(resolvedStaticDir, "__route-metadata", "guide", "index.html");
+    } else if (handoutMatch) {
+      routeHtmlPath = path.join(resolvedStaticDir, "__route-metadata", "handout", "index.html");
     } else if (!pathname.includes("..") && !pathname.includes("\\")) {
       routeHtmlPath = path.join(resolvedStaticDir, pathname.replace(/^\/+/, ""), "index.html");
     }
@@ -396,29 +453,44 @@ if (staticDir && fs.existsSync(staticDir)) {
           if (metadata) {
             const html = fs.readFileSync(safeRouteHtmlPath, "utf8");
             res.type("html").send(
-              updateGuideMetadata(html, metadata.title, metadata.description, Boolean(printGuideMatch)),
+              updateGuideMetadata(html, metadata.title, metadata.description, Boolean(printGuideMatch), canonicalUrl),
             );
             return;
           }
         } catch (error) {
           logger.warn({ error, pathname }, "Could not resolve live guide metadata for the initial HTML");
         }
+      } else if (handoutMatch) {
+        try {
+          const metadata = await handoutMetadata(decodeURIComponent(handoutMatch[1] ?? ""));
+          if (metadata) {
+            const html = fs.readFileSync(safeRouteHtmlPath, "utf8");
+            res.type("html").send(
+              updateGuideMetadata(html, metadata.title, metadata.description, false, canonicalUrl),
+            );
+            return;
+          }
+        } catch (error) {
+          logger.warn({ error, pathname }, "Could not resolve live handout metadata for the initial HTML");
+        }
       } else {
         try {
           const siteTitle = await currentSiteTitle();
           if (siteTitle) {
             const html = fs.readFileSync(safeRouteHtmlPath, "utf8");
-            res.type("html").send(updatePageSiteTitle(html, siteTitle));
+            res.type("html").send(updatePageCanonical(updatePageSiteTitle(html, siteTitle), canonicalUrl));
             return;
           }
         } catch (error) {
           logger.warn({ error, pathname }, "Could not resolve the current site title for the initial HTML");
         }
       }
-      res.sendFile(safeRouteHtmlPath);
+      const fallbackHtml = fs.readFileSync(safeRouteHtmlPath, "utf8");
+      res.type("html").send(updatePageCanonical(fallbackHtml, canonicalUrl));
       return;
     }
-    res.sendFile(indexHtmlPath);
+    const indexHtml = fs.readFileSync(indexHtmlPath, "utf8");
+    res.type("html").send(updatePageCanonical(indexHtml, canonicalUrl));
   });
 
   logger.info({ staticDir: resolvedStaticDir }, "Serving static frontend assets");

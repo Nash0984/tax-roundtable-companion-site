@@ -637,7 +637,7 @@ textarea.input { min-height: 128px; resize: vertical; }
 
 .howto ul { list-style: none; margin: 0; padding: 0; }
 .howto li { position: relative; padding-left: 30px; margin-bottom: 14px; line-height: 1.5; }
-.howto li::before { content: "✓"; position: absolute; left: 0; color: var(--blue); font-weight: 700; }
+.howto li::before { content: "✓" / ""; position: absolute; left: 0; color: var(--blue); font-weight: 700; }
 .ask { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 40px 0 0; font-size: 17px; max-width: none; }
 .ask a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 
@@ -1350,6 +1350,8 @@ textarea.input { min-height: 128px; resize: vertical; }
 
 /* print sheet */
 .print-ctl { margin: 32px 0 20px; }
+.handout-lang-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 16px; }
+.handout-lang-toggle .label { margin: 0 4px 0 0; }
 .sheet {
   background: #fff;
   color: #000;
@@ -2789,13 +2791,25 @@ textarea.input { min-height: 128px; resize: vertical; }
 .hot-topic-err { color: #8a4b00; font-weight: 600; font-size: 0.78rem; text-decoration: none; }
 .hot-topic-err:hover { text-decoration: underline; }
 
-.tools-tab-list {
+.tools-category-row {
   display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.tools-tab-list {
+  display: flex;
+  flex-wrap: nowrap;
   gap: 6px;
+  overflow-x: auto;
+  scroll-snap-type: inline proximity;
+  scroll-padding-inline: 16px;
+  padding-bottom: 6px;
 }
 .tools-tab {
   appearance: none;
+  flex: none;
+  scroll-snap-align: start;
   border: 1px solid var(--line);
   background: var(--head, #f7f9fc);
   color: var(--ink);
@@ -2805,6 +2819,7 @@ textarea.input { min-height: 128px; resize: vertical; }
   font-weight: 600;
   cursor: pointer;
   min-height: 44px;
+  white-space: nowrap;
   position: relative;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
@@ -2947,7 +2962,8 @@ textarea.input { min-height: 128px; resize: vertical; }
 .search-hit-head a { font-weight: 700; }
 
 /* Refundable credits check */
-.credits-check { display: flex; flex-direction: column; gap: 18px; margin-top: 20px; }
+.credits-check { display: flex; flex-direction: column; gap: 18px; margin-top: 20px; min-height: 24rem; }
+.credits-loading { min-height: 16rem; }
 .credits-check > h2, .credits-check > h2 + .hint { margin: 0; }
 .credits-people { display: grid; gap: 16px; }
 .credits-people.is-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }

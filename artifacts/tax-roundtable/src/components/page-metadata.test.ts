@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  canonicalUrlForPath,
   DEFAULT_SITE_TITLE,
   formatPageTitle,
   getFormattedPageMetadata,
@@ -46,12 +47,30 @@ describe("page metadata", () => {
     );
   });
 
-  it("titles each handout from its address", () => {
+  it("titles each handout from live handout metadata when available, falling back to its address", () => {
     assert.equal(
       resolvePageMetadata("/handouts/you-owe-now-what", [], "").title,
       "Handout: you owe now what",
     );
+    const resolved = resolvePageMetadata("/handouts/you-owe-now-what", [], "", [
+      {
+        id: "you-owe-now-what",
+        title: "You owe tax. Now what?",
+        summary: "Payment plan steps for balance-due returns.",
+      },
+    ]);
+    assert.equal(resolved.title, "You owe tax. Now what?");
+    assert.equal(resolved.description, "Payment plan steps for balance-due returns.");
     assert.ok(PAGE_METADATA_PATHS.includes("/handouts"));
+  });
+
+  it("normalizes per-route canonical URLs", () => {
+    assert.equal(canonicalUrlForPath("/"), "https://tax-roundtable.cloud.run/");
+    assert.equal(canonicalUrlForPath("/tools"), "https://tax-roundtable.cloud.run/tools/");
+    assert.equal(
+      canonicalUrlForPath("/handouts/you-owe-now-what?print=1"),
+      "https://tax-roundtable.cloud.run/handouts/you-owe-now-what/",
+    );
   });
 
   it("provides prerender paths and shared crawler metadata for route variants", () => {
