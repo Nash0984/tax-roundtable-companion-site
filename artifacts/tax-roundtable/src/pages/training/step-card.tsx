@@ -1,3 +1,4 @@
+import { formatTopic } from "@/pages/training/format-topic";
 import { Check } from "lucide-react";
 import { plain, type TrainingStepRecord } from "@/lib/site-data";
 import { ResourceList } from "@/pages/training/resource-list";
