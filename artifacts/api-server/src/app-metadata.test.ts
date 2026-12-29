@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import {
   isAllowedCorsOrigin,
   metadataFromGuideRow,
+  metadataFromHandoutRow,
   updateGuideMetadata,
+  updatePageCanonical,
   updatePageSiteTitle,
 } from "./app";
 import {
@@ -30,8 +32,24 @@ describe("initial guide HTML metadata", () => {
     });
   });
 
-  it("escapes guide metadata and applies the correct crawler directive", () => {
+  it("uses live handout titles and summaries", () => {
+    assert.deepEqual(
+      metadataFromHandoutRow({
+        title: "You owe tax. Now what?",
+        summary: "Options for `balance-due` returns.",
+        site_title: "Roundtable",
+      }),
+      {
+        title: "You owe tax. Now what? | Roundtable",
+        description: "Options for balance-due returns.",
+      },
+    );
+  });
+
+  it("escapes guide metadata, updates canonical and og:url, and applies the correct crawler directive", () => {
     const html = `<title>old</title>
+      <link rel="canonical" href="https://tax-roundtable.cloud.run/" />
+      <meta property="og:url" content="https://tax-roundtable.cloud.run/" />
       <meta name="description" content="old" />
       <meta name="robots" content="index, follow" />
       <meta property="og:title" content="old" />
@@ -43,13 +61,23 @@ describe("initial guide HTML metadata", () => {
       `Print: A <Guide> | Roundtable`,
       `Use Form 13614-C & review the <source>.`,
       true,
+      "https://tax-roundtable.cloud.run/guides/intake/print/",
     );
 
     assert.match(updated, /<title>Print: A &lt;Guide&gt; \| Roundtable<\/title>/);
+    assert.match(updated, /rel="canonical" href="https:\/\/tax-roundtable\.cloud\.run\/guides\/intake\/print\/"/);
+    assert.match(updated, /property="og:url" content="https:\/\/tax-roundtable\.cloud\.run\/guides\/intake\/print\/"/);
     assert.match(updated, /name="description" content="Use Form 13614-C &amp; review the &lt;source&gt;."/);
     assert.match(updated, /name="robots" content="noindex, nofollow"/);
     assert.match(updated, /property="og:title" content="Print: A &lt;Guide&gt; \| Roundtable"/);
     assert.match(updated, /name="twitter:description" content="Use Form 13614-C &amp; review the &lt;source&gt;."/);
+  });
+
+  it("updates canonical and og:url standalone", () => {
+    const html = `<link rel="canonical" href="https://tax-roundtable.cloud.run/" /><meta property="og:url" content="https://tax-roundtable.cloud.run/" />`;
+    const updated = updatePageCanonical(html, "https://tax-roundtable.cloud.run/tools/");
+    assert.match(updated, /rel="canonical" href="https:\/\/tax-roundtable\.cloud\.run\/tools\/"/);
+    assert.match(updated, /property="og:url" content="https:\/\/tax-roundtable\.cloud\.run\/tools\/"/);
   });
 
   it("updates static route titles with the current site title without duplicating the home title", () => {

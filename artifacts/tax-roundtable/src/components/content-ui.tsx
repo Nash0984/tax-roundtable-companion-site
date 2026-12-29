@@ -6,7 +6,7 @@ import { FloatingAssistant } from "@/components/assistant-chat";
 import { CommandPalette } from "@/components/command-palette";
 import { SourceInfoTooltip } from "@/components/source-info-tooltip";
 import type { GuideSection } from "@/site-content/site-content-types";
-import { updatePageMetadata } from "@/components/page-metadata";
+import { updatePageMetadata, type HandoutPageMetadata } from "@/components/page-metadata";
 import {
   formatApiError,
   formatDate,
@@ -17,7 +17,19 @@ import {
   type SiteShellData,
 } from "@/lib/site-data";
 
-export function SiteShell({ children, section = "none" }: { children: ReactNode; section?: string }) {
+let lastFocusedLocation: string | null = null;
+
+export function SiteShell({
+  children,
+  section = "none",
+  handouts,
+  isFallback = false,
+}: {
+  children: ReactNode;
+  section?: string;
+  handouts?: HandoutPageMetadata[];
+  isFallback?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -43,6 +55,17 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
+
+  useEffect(() => {
+    if (isFallback) return;
+    if (lastFocusedLocation !== null && lastFocusedLocation !== location) {
+      window.requestAnimationFrame(() => {
+        document.getElementById("main-content")?.focus({ preventScroll: true });
+      });
+    }
+    lastFocusedLocation = location;
+  }, [isFallback, location]);
+
   const settings = data?.settings ?? {};
   const siteTitle = settings.site_title || "";
   const siteTagline = settings.site_tagline || "";
@@ -56,8 +79,8 @@ export function SiteShell({ children, section = "none" }: { children: ReactNode;
     while (pathname.length > 1 && pathname.endsWith("/")) {
       pathname = pathname.slice(0, -1);
     }
-    updatePageMetadata(pathname || "/", data?.guides ?? [], siteTitle);
-  }, [data?.guides, location, siteTitle]);
+    updatePageMetadata(pathname || "/", data?.guides ?? [], siteTitle, handouts ?? []);
+  }, [data?.guides, handouts, location, siteTitle]);
 
   const nav = [
     { label: "Training", href: "/training/", id: "training" },

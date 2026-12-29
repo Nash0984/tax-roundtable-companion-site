@@ -160,7 +160,7 @@ function TaxNumbers({ data, figures }: { data: SiteShellData; figures: SiteFigur
                 <h2 id={topicId(topic.topic)} tabIndex={-1}>
                   {topic.topic}
                 </h2>
-                <table className="tbl numbers-table">
+                <table className="tbl numbers-table" aria-labelledby={topicId(topic.topic)}>
                   <thead>
                     <tr>
                       <th scope="col">Number</th>

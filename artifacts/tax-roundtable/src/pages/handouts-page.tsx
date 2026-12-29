@@ -227,7 +227,7 @@ export function HandoutPage() {
         if (!handout) return <NotFoundPage />;
         const titleParts = splitTitleSpanishToken(handout.title);
         return (
-          <SiteShell section="guides">
+          <SiteShell section="guides" handouts={handouts}>
             <div className="wrap">
               <div className="print-ctl">
                 <p>

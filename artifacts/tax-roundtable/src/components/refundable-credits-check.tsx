@@ -415,7 +415,9 @@ export function RefundableCreditsCheck({ embedded = false }: { embedded?: boolea
           </button>
         </div>
       ) : (
-        <p role="status">{data ? "The list of statuses is not published yet." : "Loading the list of statuses…"}</p>
+        <div className="credits-loading" role="status" aria-live="polite">
+          <p>{data ? "The list of statuses is not published yet." : "Loading the list of statuses…"}</p>
+        </div>
       )}
     </section>
   );
