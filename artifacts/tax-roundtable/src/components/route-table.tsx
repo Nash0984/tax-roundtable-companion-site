@@ -35,13 +35,13 @@ const NeonSignUpPage = lazy(() =>
   import("@/pages/auth-pages").then((m) => ({ default: m.NeonSignUpPage })),
 );
 const AdminEventsPage = lazy(() =>
-  import("@/pages/calendar-pages").then((m) => ({ default: m.AdminEventsPage })),
+  import("@/pages/admin-events-page").then((m) => ({ default: m.AdminEventsPage })),
 );
 const CalendarPage = lazy(() =>
-  import("@/pages/calendar-pages").then((m) => ({ default: m.CalendarPage })),
+  import("@/pages/calendar-page").then((m) => ({ default: m.CalendarPage })),
 );
 const CalendarSubmitPage = lazy(() =>
-  import("@/pages/calendar-pages").then((m) => ({ default: m.CalendarSubmitPage })),
+  import("@/pages/calendar-submit-page").then((m) => ({ default: m.CalendarSubmitPage })),
 );
 const FiguresPage = lazy(() =>
   import("@/pages/figures-page").then((m) => ({ default: m.FiguresPage })),
