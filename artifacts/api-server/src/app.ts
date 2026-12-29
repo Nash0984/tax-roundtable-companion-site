@@ -6,6 +6,7 @@ import compression from "compression";
 import helmet from "helmet";
 import cors from "cors";
 import pinoHttp from "pino-http";
+import rateLimit from "express-rate-limit";
 import { getNeonPool } from "@workspace/db/neon";
 import {
   NEON_AUTH_PROXY_PATH,
@@ -339,6 +340,14 @@ app.use(
 app.use(express.json({ limit: "64kb" }));
 app.use(express.urlencoded({ extended: true, limit: "64kb" }));
 
+app.use(
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+  }),
+);
 app.use(healthRouter);
 app.use("/api", router);
 app.use("/api", apiNotFoundHandler);
