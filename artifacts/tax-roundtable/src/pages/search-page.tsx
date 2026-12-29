@@ -2,7 +2,7 @@ import { Link, useSearch } from "wouter";
 import { Badge, Breadcrumbs, External, SiteDataGate, SiteShell } from "@/components/content-ui";
 import { formatApiError, plain, type SiteShellData } from "@/lib/site-data";
 import { useSearchIndex } from "@/lib/use-search-index";
-import { SearchForm } from "@/pages/public-pages";
+import { SearchForm } from "@/components/search-form";
 import { groupHits, searchSite, type SearchHit } from "@/tools/site-search";
 
 const SHOWN_PER_GROUP = 6;
