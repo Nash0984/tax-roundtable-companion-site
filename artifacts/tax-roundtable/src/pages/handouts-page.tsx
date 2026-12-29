@@ -15,7 +15,7 @@ import {
   type HandoutRecord,
   type HandoutSection,
 } from "@/lib/site-data";
-import { NotFoundPage } from "@/pages/public-pages";
+import { NotFoundPage } from "@/pages/not-found-page";
 
 const AUDIENCE_LABELS: Record<HandoutRecord["audience"], string> = {
   client: "Give to client",

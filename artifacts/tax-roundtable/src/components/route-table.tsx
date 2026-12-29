@@ -6,12 +6,12 @@ import {
   FilesPage,
   GuideDetailPage,
   GuideIndexPage,
-  NotFoundPage,
   PrintGuidePage,
-  PrworaPage,
   SiteOpsPage,
 } from "@/pages/public-pages";
 import { HomePage } from "@/pages/home-page";
+import { NotFoundPage } from "@/pages/not-found-page";
+import { PrworaPage } from "@/pages/prwora-page";
 
 const AssistantPage = lazy(() =>
   import("@/pages/assistant-page").then((m) => ({ default: m.AssistantPage })),
