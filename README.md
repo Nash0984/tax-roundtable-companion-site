@@ -6,11 +6,12 @@ Live site: [https://tax-roundtable.cloud.run](https://tax-roundtable.cloud.run)
 
 ## What It Includes
 
-- **Cited Volunteer Reference**: 22 published guides, 21 verified IRS publication corrections, 192 tax parameters, 35 e-file reject codes, and 20 IRS letter explainers served from PostgreSQL.
+- **Cited Volunteer Reference**: 22 published guides, 21 verified IRS publication corrections, 204+ effective-dated tax parameters, 35 e-file reject codes, 20 IRS letter explainers, LITC/TAS referrals (`/taxpayer-resources/`), and refundable credits eligibility check (`/prwora/`) served from PostgreSQL.
 - **Grounded Q&A Assistant**: Gemini-backed answers with citation, figure, and quote verification against 3,961 indexed IRS publication and VITA alert chunks (PostgreSQL full-text search + pgvector hybrid retrieval).
-- **Interactive Tools**: IRS Tipped Occupations (TTOC) lookup table, dependent qualifier and 1099-R Simplified Method calculators, full-text site search, and printable handouts.
+- **Interactive Zero-PII Tools**: 18 calculators and checklists on `/tools/` (categorized into Intake and scope, Family and credits, and Income and deductions), full-text fuzzy code search, and bilingual English/Spanish printable handouts with print language toggle.
+- **Offline-Ready PWA and Mobile Companion App**: Web service worker (`public/sw.js`) caches read-only reference data offline with an accessible status banner; native Android/iOS companion app lives in `artifacts/tax-roundtable-mobile` with discovery page `/mobile/` and `/.well-known/assetlinks.json`.
 - **Volunteer Walkthrough**: Embedded accessible Able Player 1080p site walkthrough.
-- **Operational Probes**: `/api/healthz` (database connectivity and latency), `/api/livez` (process liveness), and OpenAPI 3.1 route documentation covering 43 API routes.
+- **Operational Probes**: `/api/healthz` (database connectivity and latency), `/api/livez` (process liveness), `/.well-known/security.txt`, and OpenAPI 3.1 route documentation.
 
 ## Architecture
 
@@ -18,8 +19,9 @@ Live site: [https://tax-roundtable.cloud.run](https://tax-roundtable.cloud.run)
 | --- | --- |
 | Hosting | Google Cloud Run (`tax-roundtable-prod`, service `tax-roundtable`, region `us-east1`) |
 | Database | Cloud SQL for PostgreSQL 16 (`tax_roundtable`) with pgvector |
-| Runtime | Node.js 26 (>=26 <27), TypeScript, Express API server, Vite frontend |
-| Package Manager | `pnpm` (enforced by `preinstall`) |
+| Runtime | Node.js 26 (`>=26 <27`), TypeScript, Express 5 API server, React 19 + Vite web app |
+| Mobile App | Expo / React Native (`artifacts/tax-roundtable-mobile`, `com.taxroundtable.mobile`) |
+| Package Manager | `pnpm@10.26.1` (pinned via `packageManager` and enforced by `preinstall`) |
 | Secrets | Google Secret Manager (`DATABASE_URL=database-url:latest`) |
 | AI Assistant | Gemini (`gemini-4-hydrogen`) over hybrid PostgreSQL FTS + pgvector RAG |
 
@@ -27,22 +29,24 @@ Note: This repository runs a **single live environment** (no separate dev databa
 
 ## Local Development and Checks
 
-Requires Node.js 26 (>=26 <27) and `pnpm`.
+Requires Node.js 26 (`>=26 <27`) and `pnpm@10.26.1`.
 
 ```bash
-pnpm install
-pnpm run typecheck
-pnpm test
-pnpm run build
+pnpm install --frozen-lockfile
+./scripts/verify.sh
 ```
 
 Useful maintenance scripts from `package.json`:
 
+- `./scripts/verify.sh` (or `./scripts/verify.sh --fast`): Runs dependency audit, GitBook validation, typecheck, unit tests, and production builds.
 - `pnpm run build`: Runs `typecheck` across the workspace, then builds every package.
 - `pnpm run typecheck`: Type-checks the monorepo.
 - `pnpm test`: Runs test suites across packages.
 - `pnpm run validate:gitbook`: Validates GitBook documentation links and structure.
 - `pnpm run audit:deps`: Runs `pnpm audit --audit-level=high`.
+- `pnpm run format:check` / `pnpm run format`: Checks or formats files with Prettier.
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for development standards and [SECURITY.md](./SECURITY.md) for vulnerability reporting.
 
 ## API Highlights
 

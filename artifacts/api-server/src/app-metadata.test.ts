@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildAndroidAssetLinks,
+  buildSecurityTxt,
   isAllowedCorsOrigin,
   metadataFromGuideRow,
   metadataFromHandoutRow,
@@ -140,6 +141,27 @@ describe("Android Digital Asset Links builder", () => {
         },
       },
     ]);
+  });
+});
+
+describe("RFC 9116 security.txt builder", () => {
+  it("emits required Contact, Policy, Canonical, Preferred-Languages, and Expires fields using https", () => {
+    const body = buildSecurityTxt("2027-12-31T23:59:59Z");
+    assert.match(
+      body,
+      /^Contact: https:\/\/github\.com\/Nash0984\/tax-roundtable-companion-site\/security\/advisories\/new$/m,
+    );
+    assert.match(
+      body,
+      /^Policy: https:\/\/github\.com\/Nash0984\/tax-roundtable-companion-site\/blob\/main\/SECURITY\.md$/m,
+    );
+    assert.match(
+      body,
+      /^Canonical: https:\/\/tax-roundtable\.cloud\.run\/\.well-known\/security\.txt$/m,
+    );
+    assert.match(body, /^Preferred-Languages: en, es$/m);
+    assert.match(body, /^Expires: 2027-12-31T23:59:59Z$/m);
+    assert.ok(body.endsWith("\n"));
   });
 });
 

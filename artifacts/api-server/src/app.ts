@@ -156,18 +156,6 @@ async function currentSiteTitle(): Promise<string> {
   return title;
 }
 
-function toBareHost(value: string): string {
-  let host = value.trim().toLowerCase();
-  for (const scheme of ["https://", "http://"]) {
-    if (host.startsWith(scheme)) {
-      host = host.slice(scheme.length);
-      break;
-    }
-  }
-  const slash = host.indexOf("/");
-  return slash === -1 ? host : host.slice(0, slash);
-}
-
 export function isAllowedCorsOrigin(origin: string | undefined): boolean {
   if (!origin) return true;
 
@@ -192,17 +180,6 @@ export function isAllowedCorsOrigin(origin: string | undefined): boolean {
     }
   }
 
-  const hostCandidates = [
-    process.env["REPLIT_DEV_DOMAIN"] ?? "",
-    ...(process.env["REPLIT_DOMAINS"] ?? "").split(","),
-  ];
-  for (const candidate of hostCandidates) {
-    const host = toBareHost(candidate);
-    if (host) {
-      allowed.add(`https://${host}`);
-    }
-  }
-
   if (allowed.has(normalized)) return true;
 
   if (process.env["NODE_ENV"] !== "production") {
@@ -221,6 +198,7 @@ app.set("trust proxy", 1);
 
 app.use(
   helmet({
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
@@ -277,6 +255,10 @@ app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
+  );
   next();
 });
 
@@ -383,6 +365,22 @@ export function buildAndroidAssetLinks(rawFingerprints?: string) {
 app.get("/.well-known/assetlinks.json", (_req, res) => {
   res.setHeader("Cache-Control", "public, max-age=3600");
   res.json(buildAndroidAssetLinks(process.env["ANDROID_APP_SHA256_CERT_FINGERPRINTS"]));
+});
+
+export function buildSecurityTxt(expiresIso = "2027-12-31T23:59:59Z"): string {
+  return [
+    "Contact: https://github.com/Nash0984/tax-roundtable-companion-site/security/advisories/new",
+    "Policy: https://github.com/Nash0984/tax-roundtable-companion-site/blob/main/SECURITY.md",
+    "Canonical: https://tax-roundtable.cloud.run/.well-known/security.txt",
+    "Preferred-Languages: en, es",
+    `Expires: ${expiresIso}`,
+    "",
+  ].join("\n");
+}
+
+app.get("/.well-known/security.txt", (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.type("text/plain; charset=utf-8").send(buildSecurityTxt());
 });
 
 const staticDir = process.env["STATIC_PUBLIC_DIR"]?.trim();
