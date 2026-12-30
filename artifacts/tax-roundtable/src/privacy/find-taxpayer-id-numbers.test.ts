@@ -28,9 +28,13 @@ describe("privacy filter", () => {
   it("blocks names with personal context and common street-address formats", () => {
     for (const text of [
       "My client Jane Doe needs help with a filing status question.",
+      "My client is Maya and needs help with a filing status question.",
+      "Taxpayer named Joaquín needs to check a credit.",
       "Taxpayer named María O’Neill needs to check a credit.",
       "My name is Maya.",
       "Please mail the form to 123 Main Street.",
+      "My home address is 42 Oak.",
+      "The client lives at 18 Harper.",
       "Use P.O. Box 71 for the mailing address.",
       "The address is Rural Route 7 Box 12.",
     ]) {
@@ -43,6 +47,10 @@ describe("privacy filter", () => {
       "What is the 2026 standard deduction for Married Filing Jointly?",
       "The Earned Income Tax Credit is refundable.",
       "Taxpayer is married filing jointly.",
+      "Taxpayer is Single.",
+      "Taxpayer is Head of Household.",
+      "Taxpayer is Nonresident Alien.",
+      "What mailing address is used on Form 1040?",
     ]) {
       assert.equal(containsPersonalDetails(text), false, text);
     }

@@ -73,12 +73,14 @@ describe("API server endpoints", () => {
   const savedEnv = new Map<string, string | undefined>();
 
   before(async () => {
+    savedEnv.set("DATABASE_URL", process.env.DATABASE_URL);
     savedEnv.set("NEON_DATABASE_URL", process.env.NEON_DATABASE_URL);
     for (const key of LLM_ENV_KEYS) {
       savedEnv.set(key, process.env[key]);
       delete process.env[key];
     }
     await closeNeonPool();
+    delete process.env.DATABASE_URL;
     delete process.env.NEON_DATABASE_URL;
 
     await new Promise<void>((resolve, reject) => {
@@ -98,6 +100,7 @@ describe("API server endpoints", () => {
   afterEach(async () => {
     mock.restoreAll();
     await closeNeonPool();
+    delete process.env.DATABASE_URL;
     delete process.env.NEON_DATABASE_URL;
     for (const key of LLM_ENV_KEYS) {
       delete process.env[key];

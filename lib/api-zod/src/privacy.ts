@@ -14,12 +14,37 @@ const STREET_ADDRESS_PATTERN = new RegExp(
 );
 const PO_BOX_PATTERN = /\b(?:p\.?\s*o\.?|post office)\s+box\s+\d+\b/i;
 const RURAL_ROUTE_PATTERN = /\b(?:rural route|rr)\s+\d+(?:\s+(?:box|#)\s*\d+)?\b/i;
+const CONTEXTUAL_ADDRESS_PATTERN = new RegExp(
+  String.raw`\b(?:address\s*(?:is|:|=)|(?:live|lives|reside|resides)\s+at|(?:mail|send)(?:\s+it)?\s+to)\s+#?\d{1,6}\s+(?:(?:north|south|east|west|n|s|e|w|ne|nw|se|sw)\.?\s+)?[\p{L}][\p{L}\p{M}'’.-]*\b`,
+  "iu",
+);
 const NAME_TOKEN = String.raw`[\p{L}][\p{L}\p{M}'’.-]*`;
 const NAME_CONTEXT_PATTERN = new RegExp(
-  String.raw`\b(?<cue>my\s+name\s+is|name\s*(?:is|:|=)|(?:my\s+)?(?:client|taxpayer|filer|spouse|dependent|preparer|claimant)(?:\s+(?:is|named))?)\s*[:,=]?\s+(?<candidate>[^,.;!?\n]{1,120})`,
+  String.raw`\b(?:my\s+name\s+is|name\s*(?:is|:|=)|(?:my\s+)?(?:client|taxpayer|filer|spouse|dependent|preparer|claimant)(?:\s+(?:is|named))?)\s*[:,=]?\s+(?<candidate>[^,.;!?\n]{1,120})`,
   "giu",
 );
 const NAME_WORD_PATTERN = /\p{L}[\p{L}\p{M}'’.-]*/gu;
+const COMMON_TAX_STATUS_WORDS = new Set([
+  "child",
+  "dependent",
+  "divorced",
+  "eligible",
+  "exempt",
+  "filing",
+  "head",
+  "household",
+  "ineligible",
+  "jointly",
+  "married",
+  "nonresident",
+  "qualifying",
+  "resident",
+  "separately",
+  "single",
+  "spouse",
+  "surviving",
+  "widowed",
+]);
 
 export const PERSONAL_DETAILS_BLOCKED_MESSAGE =
   "This entry may include a taxpayer or client name, street address, taxpayer ID, email address, or phone number. Remove personal details and try again. Automatic checks may miss some details.";
@@ -42,21 +67,25 @@ export function looksLikeTaxpayerIdNumber(text: string): boolean {
 
 function hasContextualPersonName(text: string): boolean {
   for (const match of text.matchAll(NAME_CONTEXT_PATTERN)) {
-    const cue = match.groups?.cue ?? "";
     const candidate = match.groups?.candidate?.trim() ?? "";
     const nameWords = candidate.match(NAME_WORD_PATTERN) ?? [];
-    const isExplicitNameCue = /^(?:my\s+name\s+is|name\s*(?:is|:|=))$/i.test(cue);
     const firstWord = nameWords[0];
     const secondWord = nameWords[1];
-
-    if (
+    const isCommonTaxStatusWord = COMMON_TAX_STATUS_WORDS.has(firstWord?.toLowerCase() ?? "");
+    const isSingleContextualName =
       firstWord &&
       /^\p{Lu}/u.test(firstWord) &&
-      (isExplicitNameCue ||
-        (secondWord &&
-          /^\p{Lu}/u.test(secondWord) &&
-          !/^\p{Lu}/u.test(nameWords[2] ?? "")))
-    ) {
+      !isCommonTaxStatusWord &&
+      (!secondWord || !/^\p{Lu}/u.test(secondWord));
+    const isMultiWordName =
+      firstWord &&
+      /^\p{Lu}/u.test(firstWord) &&
+      !isCommonTaxStatusWord &&
+      secondWord &&
+      /^\p{Lu}/u.test(secondWord) &&
+      !/^\p{Lu}/u.test(nameWords[2] ?? "");
+
+    if (isSingleContextualName || isMultiWordName) {
       return true;
     }
   }
@@ -64,7 +93,7 @@ function hasContextualPersonName(text: string): boolean {
   return false;
 }
 
-// shortcut: catches names with personal-context cues, not every uncued name; use local NER if broader coverage is required.
+// shortcut: uncued names can be missed; broaden only after measuring false positives against real tax questions.
 export function containsPersonalDetails(text: string): boolean {
   return (
     looksLikeTaxpayerIdNumber(text) ||
@@ -73,6 +102,7 @@ export function containsPersonalDetails(text: string): boolean {
     STREET_ADDRESS_PATTERN.test(text) ||
     PO_BOX_PATTERN.test(text) ||
     RURAL_ROUTE_PATTERN.test(text) ||
+    CONTEXTUAL_ADDRESS_PATTERN.test(text) ||
     hasContextualPersonName(text)
   );
 }
