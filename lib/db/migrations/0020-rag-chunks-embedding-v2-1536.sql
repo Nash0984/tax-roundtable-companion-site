@@ -1,27 +1,22 @@
 -- 0020-rag-chunks-embedding-v2-1536.sql
--- Adds parallel 1536-dimension pgvector column (embedding_v2) for gemini-embedding-2
--- so existing 768-dimension gemini-embedding-001 vectors remain untouched during backfill
--- and cutover. Also allows 1536-dimension rows in rag_embedding_checkpoints.
+-- Adds a separate 1536-dimension pgvector table (rag_chunk_embeddings_v2) for
+-- gemini-embedding-2 so existing 768-dimension gemini-embedding-001 vectors in
+-- rag_chunks remain completely untouched and no ALTER TABLE on owned tables is needed.
 
-ALTER TABLE public.rag_chunks
-  ADD COLUMN IF NOT EXISTS embedding_v2 vector(1536),
-  ADD COLUMN IF NOT EXISTS embedding_v2_model text,
-  ADD COLUMN IF NOT EXISTS embedded_v2_at timestamptz;
+CREATE TABLE IF NOT EXISTS public.rag_chunk_embeddings_v2 (
+  chunk_id uuid PRIMARY KEY REFERENCES public.rag_chunks(id) ON DELETE CASCADE,
+  content_sha256 text NOT NULL CHECK (content_sha256 ~ '^[0-9a-f]{64}$'),
+  embedding vector(1536) NOT NULL,
+  embedding_model text NOT NULL,
+  embedded_at timestamptz NOT NULL DEFAULT now()
+);
 
-CREATE INDEX IF NOT EXISTS idx_rag_chunks_embedding_v2_hnsw
-  ON public.rag_chunks USING hnsw (embedding_v2 vector_cosine_ops)
+CREATE INDEX IF NOT EXISTS idx_rag_chunk_embeddings_v2_hnsw
+  ON public.rag_chunk_embeddings_v2 USING hnsw (embedding vector_cosine_ops)
   WITH (m = 16, ef_construction = 64);
 
-CREATE INDEX IF NOT EXISTS idx_rag_chunks_pending_embedding_v2
-  ON public.rag_chunks (id)
-  WHERE embedding_v2 IS NULL;
-
-ALTER TABLE public.rag_embedding_checkpoints
-  DROP CONSTRAINT IF EXISTS rag_embedding_checkpoints_dimensions_check;
-
-ALTER TABLE public.rag_embedding_checkpoints
-  ADD CONSTRAINT rag_embedding_checkpoints_dimensions_check
-  CHECK (dimensions IN (768, 1536));
+CREATE INDEX IF NOT EXISTS idx_rag_chunk_embeddings_v2_sha_model
+  ON public.rag_chunk_embeddings_v2 (content_sha256, embedding_model);
 
 INSERT INTO schema_migrations (name)
 VALUES ('0020-rag-chunks-embedding-v2-1536.sql')

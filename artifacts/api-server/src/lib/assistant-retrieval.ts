@@ -317,18 +317,28 @@ async function retrieveRagChunkCandidates(
     try {
       const [queryVector] = await embeddingProvider.embed([question], "query");
       const vecLiteral = formatPgVector(queryVector, embeddingProvider.dimensions);
-      const vectorCol =
-        embeddingProvider.vectorColumn === "embedding_v2" ? "embedding_v2" : "embedding";
-      const res = await pool.query<RagChunkRow>(
-        `SELECT id, pub_code, source_title, tax_year, section_heading,
-                page_number, content, source_url, effective_from, verified_on,
-                1 - (${vectorCol} <=> $1::vector) AS cosine_sim
-         FROM public.rag_chunks
-         WHERE ${vectorCol} IS NOT NULL
-         ORDER BY ${vectorCol} <=> $1::vector ASC
-         LIMIT 12`,
-        [vecLiteral],
-      );
+      const res =
+        embeddingProvider.vectorColumn === "embedding_v2"
+          ? await pool.query<RagChunkRow>(
+              `SELECT c.id, c.pub_code, c.source_title, c.tax_year, c.section_heading,
+                      c.page_number, c.content, c.source_url, c.effective_from, c.verified_on,
+                      1 - (v.embedding <=> $1::vector) AS cosine_sim
+               FROM public.rag_chunk_embeddings_v2 v
+               JOIN public.rag_chunks c ON c.id = v.chunk_id
+               ORDER BY v.embedding <=> $1::vector ASC
+               LIMIT 12`,
+              [vecLiteral],
+            )
+          : await pool.query<RagChunkRow>(
+              `SELECT id, pub_code, source_title, tax_year, section_heading,
+                      page_number, content, source_url, effective_from, verified_on,
+                      1 - (embedding <=> $1::vector) AS cosine_sim
+               FROM public.rag_chunks
+               WHERE embedding IS NOT NULL
+               ORDER BY embedding <=> $1::vector ASC
+               LIMIT 12`,
+              [vecLiteral],
+            );
       return res.rows.filter((row) => Number(row.cosine_sim ?? 0) >= 0.35);
     } catch {
       return [];
@@ -364,8 +374,7 @@ async function retrieveRagChunkCandidates(
 export async function getAssistantCorpusSummary(): Promise<AssistantCorpusSummary> {
   const pool = getNeonPool();
   const activeProvider = resolveConfiguredEmbeddingProvider();
-  const vectorCol =
-    activeProvider?.vectorColumn === "embedding_v2" ? "embedding_v2" : "embedding";
+  const useV2 = activeProvider?.vectorColumn === "embedding_v2";
   const [seasonRes, guidesRes, correctionsRes, paramsRes, ragRes] = await Promise.all([
     pool.query(`SELECT tax_year FROM tax_seasons WHERE is_active = true ORDER BY tax_year DESC LIMIT 1`),
     pool.query(`SELECT count(*)::int AS cnt FROM guides WHERE status = 'published'`),
@@ -373,11 +382,17 @@ export async function getAssistantCorpusSummary(): Promise<AssistantCorpusSummar
       `SELECT count(*)::int AS cnt FROM pub_corrections WHERE status IN ('Verified', 'Source checked') AND show_on_site = true`,
     ),
     pool.query(`SELECT count(*)::int AS cnt FROM tax_parameters WHERE status = 'active'`),
-    pool.query(
-      `SELECT count(*)::int AS total_cnt,
-              count(*) FILTER (WHERE ${vectorCol} IS NOT NULL)::int AS embedded_cnt
-       FROM public.rag_chunks`,
-    ),
+    useV2
+      ? pool.query(
+          `SELECT (SELECT count(*)::int FROM public.rag_chunks) AS total_cnt,
+                  count(*)::int AS embedded_cnt
+           FROM public.rag_chunk_embeddings_v2`,
+        )
+      : pool.query(
+          `SELECT count(*)::int AS total_cnt,
+                  count(*) FILTER (WHERE embedding IS NOT NULL)::int AS embedded_cnt
+           FROM public.rag_chunks`,
+        ),
   ]);
 
   const activeTaxYear = Number(seasonRes.rows[0]?.tax_year ?? new Date().getUTCFullYear());

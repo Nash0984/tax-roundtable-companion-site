@@ -207,21 +207,27 @@ function buildGeminiEmbeddingProvider(
       if (isV2) {
         // gemini-embedding-2 aggregates multiple supplied inputs into a single embedding,
         // so embed each chunk individually with bounded concurrency.
-        const results: number[][] = new Array(texts.length);
+        const maxBatchSize = 100;
+        const batch = texts.slice(0, maxBatchSize);
+        const results: number[][] = new Array(batch.length);
         let cursor = 0;
-        const workers = Array.from(
-          { length: Math.min(GEMINI_V2_MAX_CONCURRENCY, texts.length) },
-          async () => {
-            while (cursor < texts.length) {
-              const idx = cursor++;
-              const formatted = formatGemini2Text(texts[idx]!, taskType);
-              results[idx] = await embedSingleV2(
-                [{ text: formatted }],
-                `Gemini embedding[${idx}]`,
-              );
-            }
-          },
-        );
+        const workerCount = Math.min(GEMINI_V2_MAX_CONCURRENCY, batch.length);
+        const workers: Array<Promise<void>> = [];
+        for (let w = 0; w < workerCount; w++) {
+          workers.push(
+            (async () => {
+              for (let step = 0; step < maxBatchSize; step++) {
+                const idx = cursor++;
+                if (idx >= batch.length) break;
+                const formatted = formatGemini2Text(batch[idx]!, taskType);
+                results[idx] = await embedSingleV2(
+                  [{ text: formatted }],
+                  `Gemini embedding[${idx}]`,
+                );
+              }
+            })(),
+          );
+        }
         await Promise.all(workers);
         return results;
       }
