@@ -125,9 +125,7 @@ export function SiteShell({
             href="/"
             aria-current={section === "home" ? "page" : undefined}
           >
-            <span className="brand-mark" aria-hidden="true">
-              FT
-            </span>
+            <img className="brand-mark" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={38} height={38} />
             <span className="brand-text">
               <span className="brand-title">
                 {siteTitle || "Free Tax Prep Navigator"}
