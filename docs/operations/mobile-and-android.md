@@ -28,9 +28,20 @@ Build profiles are configured in `artifacts/tax-roundtable-mobile/eas.json`:
 - `preview`: internal distribution APK (`"buildType": "apk"`) for direct testing on Android devices.
 - `production`: Android App Bundle (`"buildType": "app-bundle"`) for Google Play submission with remote auto-incremented versions.
 
+### Recommended CI/CD release workflow
+
+1. On the `aps-llc` Expo account, create a **robot user** with the **Runner** role and generate an access token (prefer this over a personal token).
+2. Add the token to GitHub repository secrets as **`EXPO_TOKEN`**.
+3. Run **Actions > Android Release (EAS)** manually (`workflow_dispatch`, choosing `preview` or `production`) or push a `mobile-v*` tag (runs `production`).
+   - Leave `auto_submit` set to `false` until after your first manual `.aab` upload in Google Play Console (Google Play requires the initial upload manually to register the app and signing key).
+   - Keep `android-mobile.yml` fast and secret-free for pull request checks.
+
+### Running locally
+
 ```bash
-eas build --platform android --profile preview
-eas build --platform android --profile production
+cd artifacts/tax-roundtable-mobile
+pnpm dlx eas-cli build --platform android --profile preview
+pnpm dlx eas-cli build --platform android --profile production
 ```
 
 ## Android App Links and Digital Asset Links
@@ -39,11 +50,21 @@ eas build --platform android --profile production
 
 The app also supports **System / Light / Dark** appearance modes (`lib/theme-context.tsx`), synced to `StatusBar` and the dark splash screen in `app.json`.
 
-The API server serves `GET /.well-known/assetlinks.json` using the `ANDROID_APP_SHA256_CERT_FINGERPRINTS` environment variable (comma-separated SHA-256 signing certificate fingerprints). When unset or invalid, the endpoint returns `[]`.
+The API server serves `GET /.well-known/assetlinks.json` using the `ANDROID_APP_SHA256_CERT_FINGERPRINTS` environment variable (comma-separated SHA-256 signing certificate fingerprints). When unset or invalid, the endpoint returns `[]`. Because these fingerprints are publicly served in `assetlinks.json`, store them as a normal Cloud Run env var (not Secret Manager).
 
-1. Copy the SHA-256 certificate fingerprint(s) from EAS Credentials or Google Play App Signing.
-2. Set `ANDROID_APP_SHA256_CERT_FINGERPRINTS` on Cloud Run (comma-separated if listing both internal APK and Play Store signing keys).
-3. Verify `https://tax-roundtable.cloud.run/.well-known/assetlinks.json` returns `delegate_permission/common.handle_all_urls` for `com.taxroundtable.mobile`.
+1. Use **App Signing by Google Play** (default for new apps): Google holds the permanent app signing key, and EAS holds the resettable upload key.
+2. Copy **both** SHA-256 fingerprints if you test internal APKs alongside Play Store installs:
+   - EAS upload/preview keystore: `pnpm dlx eas-cli credentials -p android` (select the build profile and copy `SHA256 Fingerprint`).
+   - Google Play App Signing key: **Play Console > Release > Setup > App Signing** (copy from the Digital Asset Links JSON snippet).
+3. Set `ANDROID_APP_SHA256_CERT_FINGERPRINTS` on Cloud Run (use `^@^` so `gcloud` preserves the comma between multiple fingerprints):
+   ```bash
+   gcloud run services update tax-roundtable \
+     --project=tax-roundtable-prod \
+     --region=us-east1 \
+     --update-env-vars="^@^ANDROID_APP_SHA256_CERT_FINGERPRINTS=<PREVIEW_SHA256>,<PLAY_APP_SIGNING_SHA256>" \
+     --quiet
+   ```
+4. Verify `https://tax-roundtable.cloud.run/.well-known/assetlinks.json` returns `delegate_permission/common.handle_all_urls` for `com.taxroundtable.mobile`.
 
 ## Companion web page and PWA install
 
