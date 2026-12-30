@@ -4,7 +4,7 @@
 -- rag_chunks remain completely untouched and no ALTER TABLE on owned tables is needed.
 
 CREATE TABLE IF NOT EXISTS public.rag_chunk_embeddings_v2 (
-  chunk_id uuid PRIMARY KEY REFERENCES public.rag_chunks(id) ON DELETE CASCADE,
+  chunk_id uuid PRIMARY KEY,
   content_sha256 text NOT NULL CHECK (content_sha256 ~ '^[0-9a-f]{64}$'),
   embedding vector(1536) NOT NULL,
   embedding_model text NOT NULL,
