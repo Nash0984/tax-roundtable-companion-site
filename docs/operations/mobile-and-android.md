@@ -28,9 +28,27 @@ Build profiles are configured in `artifacts/tax-roundtable-mobile/eas.json`:
 - `preview`: internal distribution APK (`"buildType": "apk"`) for direct testing on Android devices.
 - `production`: Android App Bundle (`"buildType": "app-bundle"`) for Google Play submission with remote auto-incremented versions.
 
-### Recommended CI/CD release workflow
+### Option A: Zero-Expo native Gradle build (no Expo account required)
 
-1. On the `aps-llc` Expo account, create a **robot user** with the **Runner** role and generate an access token (prefer this over a personal token).
+You can build the full React Native app directly with `expo prebuild --platform android` and **Gradle** using **Actions > Android Native Build (Gradle)** (`.github/workflows/android-native-build.yml`), triggered manually (`apk` or `aab`) or on `mobile-v*` tags:
+
+1. Without keystore secrets, the workflow outputs a **debug-signed `.apk`** artifact for direct device testing.
+2. For Google Play or verified App Links, generate an upload keystore locally once and back it up securely:
+   ```bash
+   keytool -genkeypair -v -storetype PKCS12 \
+     -keystore tax-roundtable-upload.jks \
+     -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
+3. Base64-encode it (`base64 -w0 tax-roundtable-upload.jks`) and save these four GitHub Actions secrets:
+   - `ANDROID_KEYSTORE_BASE64`
+   - `ANDROID_KEYSTORE_PASSWORD`
+   - `ANDROID_KEY_ALIAS` (`upload`)
+   - `ANDROID_KEY_PASSWORD`
+4. Re-run the workflow. It signs the `.apk` / `.aab`, prints the public SHA-256 certificate fingerprint in the job summary, and uploads the artifact for 30 days. Never commit `.jks` files (already in `.gitignore`).
+
+### Option B: EAS cloud build workflow (optional, requires an Expo account)
+
+1. On your Expo account (update `"owner"` and `extra.eas.projectId` in `app.json` if not using `aps-llc`), create a **robot user** with the **Runner** role and generate an access token.
 2. Add the token to GitHub repository secrets as **`EXPO_TOKEN`**.
 3. Run **Actions > Android Release (EAS)** manually (`workflow_dispatch`, choosing `preview` or `production`) or push a `mobile-v*` tag (runs `production`).
    - Leave `auto_submit` set to `false` until after your first manual `.aab` upload in Google Play Console (Google Play requires the initial upload manually to register the app and signing key).
@@ -40,8 +58,8 @@ Build profiles are configured in `artifacts/tax-roundtable-mobile/eas.json`:
 
 ```bash
 cd artifacts/tax-roundtable-mobile
-pnpm dlx eas-cli build --platform android --profile preview
-pnpm dlx eas-cli build --platform android --profile production
+CI=1 EXPO_PUBLIC_API_URL=https://tax-roundtable.cloud.run pnpm exec expo prebuild --platform android --no-install
+cd android && ./gradlew assembleRelease
 ```
 
 ## Android App Links and Digital Asset Links

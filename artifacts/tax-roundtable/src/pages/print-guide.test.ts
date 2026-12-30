@@ -32,7 +32,8 @@ describe("PrintGuideSections", () => {
     assert.match(html, /Plain summary text with Pub 4012\./);
     assert.match(html, /<ol><li>Step one<\/li><li>Step two<\/li><\/ol>/);
     assert.match(html, /<ul class="content-bullets"><li>Bullet alpha<\/li><li>Bullet beta<\/li><\/ul>/);
-    assert.match(html, /<table class="limits">/);
+    assert.match(html, /<table class="limits" aria-label="All block kinds">/);
+    assert.match(html, /<th scope="col">Item<\/th>/);
     assert.match(html, /<td>\$1,000<\/td><td>\$1,000<\/td>/);
   });
 });

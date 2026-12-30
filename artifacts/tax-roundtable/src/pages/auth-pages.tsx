@@ -44,13 +44,13 @@ function PartnerGoogleAuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
 
   return (
     <SiteShell>
-      <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: crumb }]} />
-      <section className="section">
-        <div className="container flex justify-center">
-          <div className="bg-white border border-[#CFD0CA] rounded-xl p-6 w-[460px] max-w-full shadow-sm space-y-4">
+      <div className="wrap page">
+        <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: crumb }]} />
+        <section className="section flex justify-center">
+          <div className="card w-[460px] max-w-full space-y-4">
             <div>
-              <h1 className="text-[#162E51] font-serif text-2xl font-semibold m-0">{heading}</h1>
-              <p className="text-[#565C65] text-sm mt-1">
+              <h1 className="text-[var(--navy)] font-serif text-2xl font-semibold m-0">{heading}</h1>
+              <p className="text-[var(--ink2)] text-sm mt-1">
                 Public guides, forms, corrections, and search require no sign-in. Sign in with the
                 Google account matching your Free Tax Prep Roundtable Groups.io email to submit
                 partner calendar events or access the moderator desk.
@@ -92,8 +92,8 @@ function PartnerGoogleAuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
               </button>
             )}
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </SiteShell>
   );
 }

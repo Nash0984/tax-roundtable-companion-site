@@ -299,7 +299,7 @@ export function SiteDataGate({
     return (
       <SiteShell section={section}>
         <div className="wrap page">
-          <div role="status" aria-live="polite" data-testid="status-site-loading" style={{ minHeight: "3rem", padding: "0.5rem 0", color: "var(--muted, #555)", fontSize: "0.95rem" }}>
+          <div role="status" aria-live="polite" data-testid="status-site-loading" style={{ minHeight: "3rem", padding: "0.5rem 0", color: "var(--ink3)", fontSize: "0.95rem" }}>
             <span>Loading...</span>
           </div>
         </div>
