@@ -74,7 +74,7 @@ export default function FieldHomeScreen() {
             </View>
           )}
         </View>
-        <Text style={styles.heroTitle}>Free Tax Prep Roundtable</Text>
+        <Text style={styles.heroTitle}>Free Tax Prep Navigator</Text>
         <Text style={styles.heroSubtitle}>
           Live reference for IRS-certified volunteers across VITA, TCE, and community free tax prep
           sites.

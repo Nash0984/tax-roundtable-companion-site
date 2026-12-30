@@ -59,7 +59,7 @@ export function SiteWalkthrough({
     return () => window.removeEventListener("hashchange", syncFromHash);
   }, []);
 
-  const name = siteTitle?.trim() || "Free Tax Prep Roundtable";
+  const name = siteTitle?.trim() || "Free Tax Prep Navigator";
   const base = `${import.meta.env.BASE_URL}videos/${SITE_WALKTHROUGH_VIDEO.file}`;
   const title = `Walkthrough of ${name}`;
 

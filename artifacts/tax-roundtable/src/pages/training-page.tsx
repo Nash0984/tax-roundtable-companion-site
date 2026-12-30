@@ -149,7 +149,7 @@ function TrainingPageContent({ data }: { data: SiteShellData & SiteTrainingData 
               summary="Verify requirements with the IRS and your site; checklist saves only in this browser"
             >
               <p>
-                Roundtable does not prepare returns, schedule appointments, issue certification, or
+                Free Tax Prep Navigator does not prepare returns, schedule appointments, issue certification, or
                 track learner accounts. IRS requirements are official only when confirmed through
                 IRS guidance and your site coordinator. Checklist marks are stored only in this
                 browser for tax year {data.activeTaxYear}.

@@ -1,6 +1,6 @@
 {
-  "name": "Free Tax Prep Roundtable",
-  "short_name": "Tax Roundtable",
+  "name": "Free Tax Prep Navigator",
+  "short_name": "Tax Navigator",
   "description": "Field reference, current tax-year figures, and cited Tax Law Assistant for free tax preparation volunteers.",
   "start_url": "/",
   "display": "standalone",
