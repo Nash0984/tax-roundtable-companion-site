@@ -218,6 +218,9 @@ export default defineConfig(async ({ command }) => {
     build: {
       outDir: path.resolve(import.meta.dirname, 'dist/public'),
       emptyOutDir: true,
+      // Inlined fonts land in the render-blocking CSS and download even when their
+      // unicode-range never matches. As files, the browser fetches only the ones used.
+      assetsInlineLimit: (filePath: string) => (/\.woff2?$/.test(filePath) ? false : undefined),
       rollupOptions: {
         onwarn(warning, warn) {
           if (
