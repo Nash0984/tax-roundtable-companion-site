@@ -149,7 +149,7 @@ export default function RejectCodesScreen() {
           <View style={styles.emptyBox}>
             <Feather name="search" size={28} color={colors.mutedForeground} />
             <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-              No letters or reject codes matched "{query}".
+              No letters or reject codes match "{query}". Try a shorter word.
             </Text>
           </View>
         }

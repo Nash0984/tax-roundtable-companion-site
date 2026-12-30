@@ -85,7 +85,7 @@ describe(
       assert.ok(!body.corrections.some((c: Json) => c.id === "correction-pub-4012-p-b-25"));
       assert.ok(!body.rejectCodes.some((r: Json) => r.code === "R0000-500-01"));
       assert.ok(!body.parameters.some((p: Json) => p.parameterKey === "credit_for_other_dependents_max"));
-      assert.equal(body.settings.site_title, "Free Tax Prep Roundtable");
+      assert.equal(body.settings.site_title, "Free Tax Prep Navigator");
     });
 
     it("links the Puerto Rico certification guide from training", async () => {

@@ -47,7 +47,7 @@ const COMMON_TAX_STATUS_WORDS = new Set([
 ]);
 
 export const PERSONAL_DETAILS_BLOCKED_MESSAGE =
-  "This entry may include a taxpayer or client name, street address, taxpayer ID, email address, or phone number. Remove personal details and try again. Automatic checks may miss some details.";
+  "Remove personal details and try again. This entry may include a name, address, taxpayer ID, email or phone number. Automatic checks may miss some details.";
 
 export const ASSISTANT_PRIVACY_BLOCKED_MESSAGE =
   "Your question or earlier conversation may include a taxpayer or client name, street address, taxpayer ID, email, or phone number. Remove those details or clear the conversation and try again. Automatic checks may miss some details.";
