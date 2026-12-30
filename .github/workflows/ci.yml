@@ -54,6 +54,9 @@ jobs:
       - name: Validate GitBook documentation
         run: pnpm run validate:gitbook
 
+      - name: Check mobile native dependencies match the Expo SDK
+        run: pnpm --filter @workspace/tax-roundtable-mobile run deps:check
+
       - name: Run workspace typecheck
         run: pnpm run typecheck
 

@@ -13,6 +13,14 @@ updates:
       # @uswds/uswds 3.14.0 requires Sass 1.x features removed in Dart Sass 2.x.
       - dependency-name: "sass"
         update-types: ["version-update:semver-major"]
+      # React Native native modules must match the Expo SDK's bundledNativeModules
+      # (mismatches break the native C++ build). Upgrade them together with
+      # `pnpm exec expo install --fix` during an Expo SDK upgrade instead.
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-native-async-storage/*"
+      - dependency-name: "expo"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         patterns:

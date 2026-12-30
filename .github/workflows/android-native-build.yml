@@ -63,6 +63,7 @@ jobs:
           pnpm --filter @workspace/tax-roundtable-mobile run typecheck
           pnpm --filter @workspace/tax-roundtable-mobile run test
           pnpm --filter @workspace/tax-roundtable-mobile run config:check
+          pnpm --filter @workspace/tax-roundtable-mobile run deps:check
 
       - name: Generate native Android project (expo prebuild)
         working-directory: artifacts/tax-roundtable-mobile

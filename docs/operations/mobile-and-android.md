@@ -17,9 +17,12 @@ By default, `dev` sets `EXPO_PUBLIC_API_URL=https://tax-roundtable.cloud.run` an
 pnpm --filter @workspace/tax-roundtable-mobile run typecheck
 pnpm --filter @workspace/tax-roundtable-mobile run test
 pnpm --filter @workspace/tax-roundtable-mobile run config:check
+pnpm --filter @workspace/tax-roundtable-mobile run deps:check
 ```
 
-The `.github/workflows/android-mobile.yml` workflow runs these checks manually (`workflow_dispatch`) and on pull requests or pushes to `main` touching `artifacts/tax-roundtable-mobile/**`.
+The `.github/workflows/android-mobile.yml` workflow runs these checks manually (`workflow_dispatch`) and on pull requests or pushes to `main` touching `artifacts/tax-roundtable-mobile/**`. CI also runs `deps:check` on every push.
+
+`deps:check` (`expo install --check`) fails when `react-native`, `react`, or native modules such as `react-native-reanimated` and `react-native-worklets` drift from the versions the installed Expo SDK supports. Drift compiles in JavaScript but breaks the native C++ build. Dependabot ignores these packages; upgrade them together with the Expo SDK using `pnpm exec expo install --fix` from `artifacts/tax-roundtable-mobile`.
 
 ## Android builds with EAS
 
