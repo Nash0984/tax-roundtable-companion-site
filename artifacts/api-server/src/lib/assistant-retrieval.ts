@@ -316,14 +316,16 @@ async function retrieveRagChunkCandidates(
     if (!embeddingProvider) return [];
     try {
       const [queryVector] = await embeddingProvider.embed([question], "query");
-      const vecLiteral = formatPgVector(queryVector);
+      const vecLiteral = formatPgVector(queryVector, embeddingProvider.dimensions);
+      const vectorCol =
+        embeddingProvider.vectorColumn === "embedding_v2" ? "embedding_v2" : "embedding";
       const res = await pool.query<RagChunkRow>(
         `SELECT id, pub_code, source_title, tax_year, section_heading,
                 page_number, content, source_url, effective_from, verified_on,
-                1 - (embedding <=> $1::vector) AS cosine_sim
+                1 - (${vectorCol} <=> $1::vector) AS cosine_sim
          FROM public.rag_chunks
-         WHERE embedding IS NOT NULL
-         ORDER BY embedding <=> $1::vector ASC
+         WHERE ${vectorCol} IS NOT NULL
+         ORDER BY ${vectorCol} <=> $1::vector ASC
          LIMIT 12`,
         [vecLiteral],
       );
@@ -361,6 +363,9 @@ async function retrieveRagChunkCandidates(
 
 export async function getAssistantCorpusSummary(): Promise<AssistantCorpusSummary> {
   const pool = getNeonPool();
+  const activeProvider = resolveConfiguredEmbeddingProvider();
+  const vectorCol =
+    activeProvider?.vectorColumn === "embedding_v2" ? "embedding_v2" : "embedding";
   const [seasonRes, guidesRes, correctionsRes, paramsRes, ragRes] = await Promise.all([
     pool.query(`SELECT tax_year FROM tax_seasons WHERE is_active = true ORDER BY tax_year DESC LIMIT 1`),
     pool.query(`SELECT count(*)::int AS cnt FROM guides WHERE status = 'published'`),
@@ -370,7 +375,7 @@ export async function getAssistantCorpusSummary(): Promise<AssistantCorpusSummar
     pool.query(`SELECT count(*)::int AS cnt FROM tax_parameters WHERE status = 'active'`),
     pool.query(
       `SELECT count(*)::int AS total_cnt,
-              count(*) FILTER (WHERE embedding IS NOT NULL)::int AS embedded_cnt
+              count(*) FILTER (WHERE ${vectorCol} IS NOT NULL)::int AS embedded_cnt
        FROM public.rag_chunks`,
     ),
   ]);
