@@ -16,6 +16,7 @@ const SITE_SETTING_KEYS = [
   "footer_disclaimer",
   "groups_io_url",
   "groups_io_label",
+  "jawn_branding_enabled",
 ] as const;
 
 const siteSettingsUpdateSchema = z
@@ -38,6 +39,7 @@ const siteSettingsUpdateSchema = z
         }
       }, "Groups.io link must be a valid HTTPS URL."),
     groups_io_label: z.string().trim().max(160),
+    jawn_branding_enabled: z.enum(["true", "false"]).optional().default("false"),
   })
   .strict();
 
@@ -52,6 +54,7 @@ function mapSiteSettings(rows: Record<string, unknown>[]): SiteSettings {
     footer_disclaimer: values.get("footer_disclaimer") ?? "",
     groups_io_url: values.get("groups_io_url") ?? "",
     groups_io_label: values.get("groups_io_label") ?? "",
+    jawn_branding_enabled: values.get("jawn_branding_enabled") === "true" ? "true" : "false",
   };
 }
 

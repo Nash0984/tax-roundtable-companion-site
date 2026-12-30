@@ -133,7 +133,7 @@ export function createErrataRouter(deps: ErrataRouterDeps = {}): IRouter {
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<rss version="2.0">',
         "  <channel>",
-        "    <title>Free Tax Prep Roundtable — Publication &amp; Exam Errata</title>",
+        "    <title>Free Tax Prep Navigator — Publication &amp; Exam Errata</title>",
         `    <link>${baseUrl}/errata/</link>`,
         "    <description>Verified IRS publication corrections and Link &amp; Learn certification exam errata for VITA and TCE volunteers.</description>",
         "    <language>en-us</language>",
