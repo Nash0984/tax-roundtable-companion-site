@@ -51,6 +51,8 @@ export interface SiteSettings {
   groups_io_url: string;
   /** @maxLength 160 */
   groups_io_label: string;
+  /** Optional subtle JAWN footer branding toggle ("true" or "false"). */
+  jawn_branding_enabled?: "true" | "false";
 }
 
 export interface TaxSeason {

@@ -10,12 +10,13 @@ type QueryResult = { rows: Record<string, unknown>[]; rowCount: number };
 type QueryStub = (sql: string, values?: unknown[]) => Promise<QueryResult>;
 
 const validSettings = {
-  site_title: "Free Tax Prep Roundtable",
+  site_title: "Free Tax Prep Navigator",
   site_tagline: "A volunteer guide",
   peer_bar_text: "Independent volunteer resource.",
   footer_disclaimer: "Not an official IRS website.",
   groups_io_url: "https://taxroundtable.groups.io/g/main",
   groups_io_label: "Ask other volunteers",
+  jawn_branding_enabled: "false",
 };
 
 async function withServer(
@@ -81,7 +82,7 @@ describe("site settings routes", () => {
     );
   });
 
-  it("returns only the six authoritative settings to a moderator", async () => {
+  it("returns only the seven authoritative settings to a moderator", async () => {
     let queriedKeys: unknown[] = [];
     await withServer(
       async (sql, values) => {
@@ -125,9 +126,10 @@ describe("site settings routes", () => {
       async (baseUrl) => {
         const updated = {
           ...validSettings,
-          site_title: "Updated Roundtable",
+          site_title: "Updated Navigator",
           site_tagline: "",
           groups_io_label: "",
+          jawn_branding_enabled: "true",
         };
         const response = await fetch(`${baseUrl}/api/site/settings`, {
           method: "PUT",

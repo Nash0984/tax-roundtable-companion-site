@@ -47,6 +47,7 @@ const siteSettingsFormSchema = z.object({
       }
     }, "Groups.io URL must use HTTPS."),
   groups_io_label: z.string().trim().max(160),
+  jawn_branding_enabled: z.enum(["true", "false"]).optional().default("false"),
 });
 
 export function SiteSettingsPanel() {
@@ -114,6 +115,7 @@ function SiteSettingsEditor() {
       footer_disclaimer: "",
       groups_io_url: "",
       groups_io_label: "",
+      jawn_branding_enabled: "false",
     },
   });
 
@@ -259,6 +261,35 @@ function SiteSettingsEditor() {
                 <FormControl>
                   <Input {...field} className="input" maxLength={160} data-testid="input-groups-io-label" />
                 </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="jawn_branding_enabled"
+            render={({ field }) => (
+              <FormItem className="field">
+                <div className="checkbox-row" style={{ display: "flex", alignItems: "flex-start", gap: "0.6rem" }}>
+                  <FormControl>
+                    <input
+                      id="toggle-jawn-branding"
+                      type="checkbox"
+                      checked={field.value === "true"}
+                      onChange={(event) => field.onChange(event.target.checked ? "true" : "false")}
+                      data-testid="toggle-jawn-branding"
+                      style={{ marginTop: "0.2rem", width: "1.1rem", height: "1.1rem" }}
+                    />
+                  </FormControl>
+                  <div>
+                    <FormLabel htmlFor="toggle-jawn-branding" className="label">
+                      Show subtle JAWN branding
+                    </FormLabel>
+                    <p className="muted" style={{ margin: "0.2rem 0 0", fontSize: "0.875rem" }}>
+                      Shows “Part of JAWN (Joint Access Welfare Net).” in the footer. Off by default.
+                    </p>
+                  </div>
+                </div>
                 <FormMessage />
               </FormItem>
             )}

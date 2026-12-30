@@ -110,7 +110,7 @@ export function CalendarPage() {
         >
           <p>
             IRS dates are reference points and can vary by circumstance; confirm deadlines with
-            current IRS instructions. The Roundtable is independent and is not operated by the IRS.
+            current IRS instructions. Free Tax Prep Navigator is independent and is not operated by the IRS.
             This calendar does not list local site schedules, appointments, or volunteer shifts.{" "}
             {data?.locatorUrl && safeHttpsHref(data.locatorUrl) && (
               <External href={safeHttpsHref(data.locatorUrl)}>IRS Free Tax Prep locator</External>

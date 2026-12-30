@@ -75,7 +75,7 @@ function TaxNumbers({ data, figures }: { data: SiteShellData; figures: SiteFigur
   }, [figures.parameters, figures.searchSynonyms, filter, index, year]);
   const rows = topics.flatMap((topic) => topic.rows);
   const countLabel = `${rows.length} ${rows.length === 1 ? "number" : "numbers"}`;
-  const sheetTitle = `Free Tax Prep Roundtable, ${year} tax numbers`;
+  const sheetTitle = `Free Tax Prep Navigator, ${year} tax numbers`;
   const checkedOn = figures.parameters.map((item) => item.verifiedOn).toSorted().at(-1) ?? "";
 
   return (

@@ -13,7 +13,7 @@ export function MobileAppPage() {
         />
         <h1>Mobile and Android companion app</h1>
         <p className="lead">
-          Use Free Tax Prep Roundtable on Android and iOS at the intake desk, quality review table,
+          Use Free Tax Prep Navigator on Android and iOS at the intake desk, quality review table,
           or training session. The companion app uses the same live reference API as this website
           and collects no taxpayer personal data.
         </p>
@@ -50,14 +50,14 @@ export function MobileAppPage() {
             <li>Open this site in Chrome on your Android phone or tablet.</li>
             <li>Tap the three-dot menu in the top-right corner of Chrome.</li>
             <li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
-            <li>Launch <strong>Tax Roundtable</strong> from your home screen in standalone view.</li>
+            <li>Launch <strong>Tax Navigator</strong> from your home screen in standalone view.</li>
           </ol>
           <h3>iPhone &amp; iPad (Safari)</h3>
           <ol className="steps">
             <li>Open this site in Safari on your iPhone or iPad.</li>
             <li>Tap the <strong>Share</strong> button (square with an arrow pointing up).</li>
             <li>Scroll down and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</li>
-            <li>Launch <strong>Tax Roundtable</strong> from your home screen.</li>
+            <li>Launch <strong>Tax Navigator</strong> from your home screen.</li>
           </ol>
           <p className="stack-gap">
             Once visited online, key read-only references (tax figures, IRS letters and rejects,

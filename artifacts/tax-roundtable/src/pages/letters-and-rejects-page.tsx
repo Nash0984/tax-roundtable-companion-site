@@ -175,7 +175,7 @@ function PrintSheet({ entry }: { entry: LookupEntry }) {
   const showLitc = needsLitcHandoff(entry);
   return (
     <section className="reject-print-handout" aria-label="Printed sheet for the client">
-      <p className="reject-print-kicker">Free Tax Prep Roundtable</p>
+      <p className="reject-print-kicker">Free Tax Prep Navigator</p>
       <h2>{entry.title}</h2>
       <p>
         <strong>{entry.kind === "letter" ? "IRS letter" : "IRS e-file reject code"}:</strong> {nameOf(entry)}

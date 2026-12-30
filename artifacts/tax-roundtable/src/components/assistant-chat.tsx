@@ -544,7 +544,7 @@ export function AssistantChat({
         typeof document !== "undefined" &&
         createPortal(
           <article className="assistant-print-sheet" aria-hidden="true">
-            <h2>Free Tax Prep Roundtable: Cited reference sheet</h2>
+            <h2>Free Tax Prep Navigator: Cited reference sheet</h2>
             <p>
               <strong>Question:</strong> {printTurn.question}
             </p>
