@@ -301,12 +301,12 @@ textarea.input { min-height: 128px; resize: vertical; }
   min-width: 0;
 }
 .alert-disclosure-preview {
-  color: var(--ink2, #3d4551);
+  color: var(--ink2);
   font-weight: 400;
 }
 .alert-disclosure-icon {
   flex: 0 0 auto;
-  color: var(--ink2, #3d4551);
+  color: var(--ink2);
   transition: transform 0.16s ease;
 }
 .alert-disclosure[open] > .alert-disclosure-summary .alert-disclosure-icon {

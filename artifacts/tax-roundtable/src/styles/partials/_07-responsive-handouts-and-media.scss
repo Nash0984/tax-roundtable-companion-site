@@ -19,7 +19,7 @@
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--surface);
-    box-shadow: 0 1px 4px rgba(16, 33, 59, 0.05);
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--navy-light) 5%, transparent);
   }
   .figures-table td {
     padding: 6px 0;
@@ -183,7 +183,7 @@ html, body {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(16, 33, 59, 0.48);
+  background: color-mix(in srgb, var(--navy-light) 48%, transparent);
   backdrop-filter: blur(2px);
 }
 .workspace-modal {
