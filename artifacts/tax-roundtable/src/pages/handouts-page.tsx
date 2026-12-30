@@ -168,7 +168,7 @@ function SectionBody({ section, bilingual = false }: { section: HandoutSection; 
   switch (section.kind) {
     case "table":
       return (
-        <table>
+        <table aria-label={section.heading || undefined}>
           <thead>
             <tr>
               {section.columns.map((column) => (

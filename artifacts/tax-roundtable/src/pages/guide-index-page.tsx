@@ -183,6 +183,7 @@ function GuideIndexPageContent({ data }: { data: SiteShellData }) {
                 <h2>No guides match these filters</h2>
                 <p>Change a filter or clear them to see all available guides.</p>
                 <button
+                  type="button"
                   data-testid="button-clear-guide-filters-empty"
                   className="btn btn-outline"
                   onClick={clear}

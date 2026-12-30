@@ -38,11 +38,11 @@ export function PrintGuideSections({ sections }: { sections: GuideSection[] }) {
                 ))}
               </ul>
             ) : (
-              <table className="limits" key={index}>
+              <table className="limits" key={index} aria-label={section.heading}>
                 <thead>
                   <tr>
                     {block.columns.map((column, colIdx) => (
-                      <th key={colIdx}>{column}</th>
+                      <th key={colIdx} scope="col">{column}</th>
                     ))}
                   </tr>
                 </thead>
@@ -117,6 +117,7 @@ function PrintGuidePageContent({
             Letter paper.
           </p>
           <button
+            type="button"
             data-testid="button-print"
             className="btn btn-outline"
             onClick={() => window.print()}

@@ -1,0 +1,153 @@
+name: Android Native Build (Gradle)
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_type:
+        description: Artifact type to build (apk for direct install, aab for Google Play)
+        type: choice
+        required: true
+        default: apk
+        options:
+          - apk
+          - aab
+      api_url:
+        description: Backend API URL bundled into the app
+        type: string
+        required: false
+        default: https://tax-roundtable.cloud.run
+  push:
+    tags:
+      - "mobile-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  native-android-build:
+    name: Build native Android APK/AAB (no Expo account required)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js 26 with pnpm store cache
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared workspace library declarations
+        run: pnpm run typecheck:libs
+
+      - name: Run mobile pre-build checks
+        run: |
+          pnpm --filter @workspace/tax-roundtable-mobile run typecheck
+          pnpm --filter @workspace/tax-roundtable-mobile run test
+          pnpm --filter @workspace/tax-roundtable-mobile run config:check
+          pnpm --filter @workspace/tax-roundtable-mobile run deps:check
+
+      - name: Generate native Android project (expo prebuild)
+        working-directory: artifacts/tax-roundtable-mobile
+        env:
+          CI: "1"
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || 'https://tax-roundtable.cloud.run' }}
+        run: pnpm exec expo prebuild --platform android --no-install
+
+      - name: Prepare Android signing keystore if secrets are configured
+        id: signing
+        working-directory: artifacts/tax-roundtable-mobile
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "${KEYSTORE_B64}" ] && [ -n "${KEYSTORE_PASSWORD}" ] && [ -n "${KEY_ALIAS}" ] && [ -n "${KEY_PASSWORD}" ]; then
+            echo "${KEYSTORE_B64}" | base64 --decode > "${RUNNER_TEMP}/upload-keystore.jks"
+            echo "signed=true" >> "${GITHUB_OUTPUT}"
+            FP="$(keytool -list -v -keystore "${RUNNER_TEMP}/upload-keystore.jks" -storepass "${KEYSTORE_PASSWORD}" -alias "${KEY_ALIAS}" | awk -F'SHA256: ' '/SHA256:/{print $2; exit}')"
+            {
+              echo "### Signing certificate"
+              echo "SHA-256 fingerprint (public, safe for \`ANDROID_APP_SHA256_CERT_FINGERPRINTS\`):"
+              echo "\`${FP}\`"
+            } >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "signed=false" >> "${GITHUB_OUTPUT}"
+            echo "::notice::ANDROID_KEYSTORE_* secrets not configured; building with default debug keystore for testing only (not for Play Store upload)."
+          fi
+
+      - name: Build Android release artifact with Gradle
+        working-directory: artifacts/tax-roundtable-mobile/android
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TYPE: ${{ inputs.artifact_type }}
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || 'https://tax-roundtable.cloud.run' }}
+        run: |
+          if [ "${EVENT_NAME}" = "push" ]; then
+            ./gradlew assembleRelease bundleRelease --no-daemon
+          elif [ "${INPUT_TYPE}" = "aab" ]; then
+            ./gradlew bundleRelease --no-daemon
+          else
+            ./gradlew assembleRelease --no-daemon
+          fi
+
+      - name: Re-sign release artifact with upload keystore when provided
+        if: steps.signing.outputs.signed == 'true'
+        working-directory: artifacts/tax-roundtable-mobile
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          BUILD_TOOLS="$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)"
+          if [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
+            "${BUILD_TOOLS}/apksigner" sign \
+              --ks "${RUNNER_TEMP}/upload-keystore.jks" \
+              --ks-pass "env:KEYSTORE_PASSWORD" \
+              --ks-key-alias "${KEY_ALIAS}" \
+              --key-pass "env:KEY_PASSWORD" \
+              --out "android/app/build/outputs/apk/release/app-release-signed.apk" \
+              "android/app/build/outputs/apk/release/app-release.apk"
+            mv "android/app/build/outputs/apk/release/app-release-signed.apk" "android/app/build/outputs/apk/release/app-release.apk"
+          fi
+          if [ -f "android/app/build/outputs/bundle/release/app-release.aab" ]; then
+            jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+              -keystore "${RUNNER_TEMP}/upload-keystore.jks" \
+              -storepass "${KEYSTORE_PASSWORD}" \
+              -keypass "${KEY_PASSWORD}" \
+              "android/app/build/outputs/bundle/release/app-release.aab" \
+              "${KEY_ALIAS}"
+          fi
+
+      - name: Upload Android build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tax-roundtable-android-${{ github.run_number }}
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            artifacts/tax-roundtable-mobile/android/app/build/outputs/apk/release/app-release.apk
+            artifacts/tax-roundtable-mobile/android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/upload-keystore.jks"

@@ -51,7 +51,7 @@
   padding: 8px 13px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: var(--head, #f7f9fc);
+  background: var(--head);
   color: var(--ink);
   font-size: 0.875rem;
   line-height: 1.35;
@@ -138,7 +138,7 @@
   border-radius: 999px;
   border: 1px solid var(--b10);
   background: var(--b5);
-  color: var(--navy, #162e51);
+  color: var(--navy);
   font-size: 0.75rem;
   font-weight: 700;
   vertical-align: baseline;
@@ -180,7 +180,7 @@
 .chat-sources {
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--head, #f7f9fc);
+  background: var(--head);
   overflow: hidden;
 }
 .chat-sources-toggle {
@@ -215,7 +215,7 @@
 }
 .chat-sources-list li.is-highlighted {
   border-color: var(--blue-solid);
-  box-shadow: 0 0 0 2px rgba(0, 94, 162, 0.15);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue-solid) 15%, transparent);
 }
 .chat-source-head {
   display: flex;
@@ -231,7 +231,7 @@
   height: 20px;
   border-radius: 999px;
   background: var(--b5);
-  color: var(--navy, #162e51);
+  color: var(--navy);
   font-size: 0.75rem;
   font-weight: 700;
 }
@@ -272,14 +272,14 @@
 .chat-input-box {
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--head, #f7f9fc);
+  background: var(--head);
   padding: 10px 12px 8px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .chat-input-box:focus-within {
   border-color: var(--blue-solid);
   background: var(--surface);
-  box-shadow: 0 0 0 3px rgba(0, 94, 162, 0.12);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue-solid) 12%, transparent);
 }
 .chat-textarea {
   width: 100%;
@@ -439,13 +439,13 @@
   justify-content: space-between;
   padding: 12px 14px;
   border-bottom: 1px solid var(--line);
-  background: var(--head, #f7f9fc);
+  background: var(--head);
 }
 .floating-assistant-title {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--navy, #162e51);
+  color: var(--navy);
   font-size: 0.95rem;
 }
 .floating-assistant-title h2 {
@@ -496,7 +496,7 @@
   padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: var(--head, #f7f9fc);
+  background: var(--head);
   color: var(--ink2);
   font: inherit;
   font-size: 0.85rem;
@@ -507,7 +507,7 @@
 .nav-cmdk-btn:hover {
   background: var(--b5);
   border-color: var(--blue-solid);
-  color: var(--navy, #162e51);
+  color: var(--navy);
 }
 .nav-cmdk-btn kbd {
   padding: 1px 5px;
@@ -528,7 +528,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 24px 64px rgba(16, 33, 59, 0.28);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--navy-light) 28%, transparent);
   overflow: hidden;
   color: var(--ink);
 }
@@ -540,7 +540,7 @@
   overscroll-behavior: contain;
 }
 .cmdk-dialog::backdrop {
-  background: rgba(16, 33, 59, 0.48);
+  background: color-mix(in srgb, var(--navy-light) 48%, transparent);
   backdrop-filter: blur(2px);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -601,8 +601,8 @@
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: var(--head, #f7f9fc);
-  color: var(--navy, #162e51);
+  background: var(--head);
+  color: var(--navy);
   flex: 0 0 auto;
 }
 .cmdk-item-copy {
@@ -631,9 +631,9 @@
   flex: 0 0 auto;
   padding: 3px 8px;
   border-radius: 999px;
-  background: var(--head, #f7f9fc);
+  background: var(--head);
   border: 1px solid var(--line);
-  color: var(--navy, #162e51);
+  color: var(--navy);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -652,7 +652,7 @@
   gap: 8px;
   padding: 8px 14px;
   border-top: 1px solid var(--line);
-  background: var(--head, #f7f9fc);
+  background: var(--head);
   color: var(--ink2);
   font-size: 0.78rem;
 }
