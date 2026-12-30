@@ -136,7 +136,7 @@ export default function FiguresScreen() {
           <View style={styles.emptyBox}>
             <Feather name="hash" size={28} color={colors.mutedForeground} />
             <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-              No figures matched "{query}".
+              No figures match "{query}". Try a shorter word.
             </Text>
           </View>
         }
