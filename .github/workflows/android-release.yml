@@ -1,0 +1,96 @@
+name: Android Release (EAS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: EAS build profile to run
+        type: choice
+        required: true
+        default: preview
+        options:
+          - preview
+          - production
+      auto_submit:
+        description: Auto-submit production .aab to Google Play (only after first manual upload)
+        type: boolean
+        required: false
+        default: false
+  push:
+    tags:
+      - "mobile-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  eas-android-build:
+    name: Build Android app with EAS
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify EXPO_TOKEN secret is configured
+        env:
+          HAS_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN != '' }}
+        run: |
+          if [ "${HAS_EXPO_TOKEN}" != "true" ]; then
+            echo "::error::Missing EXPO_TOKEN repository secret. Create an Expo robot user (Runner role) on aps-llc and save its token as EXPO_TOKEN in GitHub Actions secrets."
+            exit 1
+          fi
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js 26 with pnpm store cache
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared workspace library declarations
+        run: pnpm run typecheck:libs
+
+      - name: Run mobile pre-release checks
+        run: |
+          pnpm --filter @workspace/tax-roundtable-mobile run typecheck
+          pnpm --filter @workspace/tax-roundtable-mobile run test
+          pnpm --filter @workspace/tax-roundtable-mobile run config:check
+
+      - name: Set up Expo and EAS CLI
+        uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # 9.0.3
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Queue EAS Android build
+        working-directory: artifacts/tax-roundtable-mobile
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PROFILE: ${{ inputs.profile }}
+          INPUT_AUTO_SUBMIT: ${{ inputs.auto_submit }}
+        run: |
+          if [ "${EVENT_NAME}" = "push" ]; then
+            PROFILE="production"
+            AUTO_SUBMIT="false"
+          else
+            PROFILE="${INPUT_PROFILE:-preview}"
+            AUTO_SUBMIT="${INPUT_AUTO_SUBMIT:-false}"
+          fi
+
+          ARGS=(build --platform android --profile "${PROFILE}" --non-interactive --no-wait)
+          if [ "${PROFILE}" = "production" ] && [ "${AUTO_SUBMIT}" = "true" ]; then
+            ARGS+=(--auto-submit)
+          fi
+
+          eas "${ARGS[@]}"
