@@ -1,6 +1,6 @@
 # Nightly source check: design
 
-Status: awaiting approval.
+Status: approved.
 
 ## Intent
 
@@ -50,7 +50,7 @@ IRS documents change during the filing season. A moderator should learn which ci
 Built to `dist/jobs/source-check.mjs`. It uses the existing database pool and never applies database updates.
 
 1. Collect URLs from `tax_parameters.authority_url`, `guides.sources` and `pub_corrections.primary_sources`.
-2. Fetch each over `https` from an allow list of government hosts, plus the other hosts already cited. Time limit 90 s, size limit 100 MB, a few at a time.
+2. Fetch each over `https` from an allow list of government hosts, plus the other hosts already cited. Time limit 90 s, size limit 100 MB, a few at a time. A failed download is tried once more. eCFR sections and Federal Register documents come from their official data services, because their web pages block automated requests.
 3. Extract text (HTML main content, or PDF text), normalise whitespace, and fingerprint it.
 4. First sight records a baseline and raises nothing. Numbers already absent go in `baseline_absent` (16 of 108 figures were calculated or worded differently).
 5. A new fingerprint sets `changed_at`. `newly_absent` lists numbers that were present before and are absent now; it is recomputed each run. Citing guides get the URL in `source_changed_urls`.

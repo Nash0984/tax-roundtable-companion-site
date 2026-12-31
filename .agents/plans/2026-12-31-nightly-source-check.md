@@ -16,6 +16,8 @@
 - Append the new SQL file to `lib/db/src/update-list.ts`; never edit a file that has run; new tables only.
 - The job never applies database updates and never edits figures, guide text or corrections. Its one content write is `guides.source_changed_urls`.
 - Fetch `https` only. Time limit 90 s, size limit 100 MB.
+- A failed download is tried once more after 5 s.
+- eCFR sections and Federal Register documents are read from their official data services. Their web pages answer automated requests with a block page on `unblock.federalregister.gov`, which the allowed hosts reject.
 - Three failures in a row list a URL as `unreachable`. An unreachable URL is never reported as changed.
 - Nothing new on public pages. No email or chat alerts.
 - The desk warns when the last completed run is over 48 hours old.
@@ -42,7 +44,8 @@
 - Produces:
   - `source_checks(url text PK, content_sha256 text '', last_checked_at timestamptz, last_status text 'ok' CHECK in ('ok','unreachable','too_large'), failures_in_a_row int 0, changed_at timestamptz, checked_off_at timestamptz, checked_off_by text '', seen_figures jsonb '[]', baseline_absent jsonb '[]', newly_absent jsonb '[]')`
   - `source_check_runs(id int PK CHECK (id = 1), completed_at timestamptz NOT NULL, checked int, changed int, unreachable int)`
-  - `ALLOWED_HOSTS: readonly string[]` = `www.irs.gov`, `apps.irs.gov`, `www.govinfo.gov`, `www.ecfr.gov`, `www.congress.gov`, `www.courtlistener.com`, `www.ready.gov`, `vpic.nhtsa.dot.gov`, `linklearncertification.com`
+  - `ALLOWED_HOSTS: readonly string[]` = `www.irs.gov`, `apps.irs.gov`, `www.govinfo.gov`, `www.ecfr.gov`, `www.congress.gov`, `www.courtlistener.com`, `www.ready.gov`, `vpic.nhtsa.dot.gov`, `linklearncertification.com`, `www.federalregister.gov`
+  - `dataService(url: string): { kind: "ecfr"; title: number; part: string; section: string } | { kind: "document"; url: string } | null`. An eCFR `/current/title-26/section-301.7216-2` becomes the `ecfr` form. A Federal Register `/documents/y/m/d/{number}/...` becomes `https://www.federalregister.gov/api/v1/documents/{number}.json` with the fields `document_number`, `title`, `abstract`, `dates`, `effective_on`, `correction_of`, `corrections`.
   - `isAllowedSourceUrl(url: string): boolean`
   - `normalizeSourceText(raw: string, kind: "html" | "text"): string` (drops `script`, `style`, `nav`, `header`, `footer`; prefers `<main>`; collapses whitespace)
   - `figureNumbers(valueText: string): string[]`
@@ -106,7 +109,7 @@ assert.equal(nextState(nextState(failed, { failure: "unreachable" }, t1), { fail
 - Consumes: Task 1.
 - Produces:
   - `type Fetched = { body: Uint8Array; contentType: string } | { failure: "unreachable" | "too_large" }`
-  - `fetchSource(url: string): Promise<Fetched>` (manual redirects, each hop through `isAllowedSourceUrl`)
+  - `fetchSource(url: string, pauseMs = 5000): Promise<Fetched>` (manual redirects, each hop through `isAllowedSourceUrl`; one retry of `unreachable`; eCFR reads `https://www.ecfr.gov/api/versioner/v1/titles.json` for `up_to_date_as_of`, then `/api/versioner/v1/full/{date}/title-{n}.xml?part=&section=`)
   - `extractText(body: Uint8Array, contentType: string): Promise<string>`
   - `runSourceCheck(pool: Pool, deps?: { fetch: typeof fetchSource; now: () => Date }): Promise<{ checked: number; changed: number; unreachable: number; skipped?: boolean }>`
 
@@ -128,7 +131,7 @@ await holder.query("SELECT pg_advisory_lock(hashtext('source-check'))");
 assert.equal((await runSourceCheck(pool, { fetch: fake(v2), now: () => t2 })).skipped, true);
 ```
 
-Also test `fetchSource` against a stubbed `global.fetch`: a redirect to `http://` or another host returns `{ failure: "unreachable" }`; a body over 100 MB returns `{ failure: "too_large" }`.
+Also test `fetchSource` against a stubbed `global.fetch`: a redirect to `http://` or another host returns `{ failure: "unreachable" }`; a body over 100 MB returns `{ failure: "too_large" }`; a download that fails once and then works returns the body; an eCFR section is requested from the data service.
 
 - [ ] **Step 2: Run the test; expect FAIL, module not found**
 - [ ] **Step 3: Implement.** Cited URLs come from `tax_parameters.authority_url` (status `active`), `guides.sources[].url` (published) and `pub_corrections.primary_sources[].url`. Fetch four at a time. `jobs/source-check.ts` calls `runSourceCheck(getNeonPool())`, prints one JSON count line, closes the pool, exits 1 on a thrown error.
