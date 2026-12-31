@@ -1231,6 +1231,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /admin/source-checks/check-off:
+    post:
+      operationId: checkOffSource
+      tags: [admin]
+      security:
+        - bearerAuth: []
+      summary: Mark a changed source as checked
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SourceCheckOffInput"
+      responses:
+        "204":
+          description: Marked as checked
+        "401":
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Moderator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Source not listed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /admin/sync/groupsio:
     post:
       operationId: syncGroupsIo
@@ -3442,7 +3476,10 @@ components:
         - topicSignals
         - suggestions
         - syncState
+        - sourceChecks
       properties:
+        sourceChecks:
+          $ref: "#/components/schemas/SourceChecks"
         isSample:
           type: boolean
         source:
@@ -3479,6 +3516,51 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SyncState"
+    SourceChecks:
+      type: object
+      required: [lastRunAt, items]
+      properties:
+        lastRunAt:
+          type: ["string", "null"]
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceCheckItem"
+    SourceCheckItem:
+      type: object
+      required: [url, status, changedAt, figures, guides, corrections, missingNumbers]
+      properties:
+        url:
+          type: string
+        status:
+          type: string
+          enum: [changed, unreachable, too_large]
+        changedAt:
+          type: ["string", "null"]
+          format: date-time
+        figures:
+          type: array
+          items:
+            type: string
+        guides:
+          type: array
+          items:
+            type: string
+        corrections:
+          type: array
+          items:
+            type: string
+        missingNumbers:
+          type: array
+          items:
+            type: string
+    SourceCheckOffInput:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
     TopicSignal:
       type: object
       required:
