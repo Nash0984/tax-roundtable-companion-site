@@ -215,7 +215,7 @@ export function SiteShell({
             {footerDisclaimer && <p className="ft-disc">{footerDisclaimer}</p>}
             {showJawnBranding && (
               <p className="ft-disc" data-testid="footer-jawn-branding">
-                Part of <strong>JAWN</strong> (Joint Access Welfare Net).
+                Part of <strong>JAWN</strong> (Joint Access Welfare Network).
               </p>
             )}
             {contentAsOf && <SourceInfoTooltip variant="compact" />}
