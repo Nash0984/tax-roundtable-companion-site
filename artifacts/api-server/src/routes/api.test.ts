@@ -864,6 +864,8 @@ describe("API server endpoints", () => {
 
     it("separates published guides, drafts, and guides needing review for verified moderators", async () => {
       const { server, baseUrl: url } = await startModeratorApp(async (sql: string) => {
+        // Before the guides branch: the source list reads guides in a subquery.
+        if (sql.includes("source_check")) return { rows: [] };
         if (sql.includes("FROM guides")) {
           return {
             rows: [
