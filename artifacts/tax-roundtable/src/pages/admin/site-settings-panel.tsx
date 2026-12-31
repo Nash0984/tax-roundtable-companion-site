@@ -286,7 +286,7 @@ function SiteSettingsEditor() {
                       Show subtle JAWN branding
                     </FormLabel>
                     <p className="muted" style={{ margin: "0.2rem 0 0", fontSize: "0.875rem" }}>
-                      Shows “Part of JAWN (Joint Access Welfare Net).” in the footer. Off by default.
+                      Shows “Part of JAWN (Joint Access Welfare Network).” in the footer. Off by default.
                     </p>
                   </div>
                 </div>
