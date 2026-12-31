@@ -24,6 +24,7 @@ function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
 }
@@ -41,7 +42,9 @@ const CANONICAL_ORIGIN = "https://tax-roundtable.cloud.run";
 
 function canonicalUrlForPath(pathname: string): string {
   const trimmed = pathname.trim().replace(/^\/+|\/+$/g, "");
-  return trimmed ? `${CANONICAL_ORIGIN}/${trimmed}/` : `${CANONICAL_ORIGIN}/`;
+  if (!trimmed) return `${CANONICAL_ORIGIN}/`;
+  const url = new URL(`/${trimmed}/`, CANONICAL_ORIGIN);
+  return `${CANONICAL_ORIGIN}${url.pathname}`;
 }
 
 function replaceLinkHref(html: string, rel: string, href: string): string {
@@ -63,7 +66,7 @@ export function updateGuideMetadata(
   canonicalUrl?: string,
 ): string {
   const escapedTitle = escapeHtml(title);
-  let result = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapedTitle}</title>`);
+  let result = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapedTitle}</title>`);
   result = replaceMetaContent(result, "name", "description", description);
   result = replaceMetaContent(result, "name", "robots", noIndex ? "noindex, nofollow" : "index, follow");
   result = replaceMetaContent(result, "property", "og:title", title);
