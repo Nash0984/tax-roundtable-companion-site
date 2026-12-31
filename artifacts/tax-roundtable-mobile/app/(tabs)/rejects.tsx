@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
@@ -149,7 +149,7 @@ export default function RejectCodesScreen() {
           <View style={styles.emptyBox}>
             <Feather name="search" size={28} color={colors.mutedForeground} />
             <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-              No letters or reject codes matched "{query}".
+              No letters or reject codes match "{query}". Try a shorter word.
             </Text>
           </View>
         }

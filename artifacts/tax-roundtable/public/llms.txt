@@ -1,4 +1,4 @@
-# Free Tax Prep Roundtable
+# Free Tax Prep Navigator
 
 > Independent field reference for free community tax preparation volunteers (VITA, TCE, and partner programs): IRS-based how-to guides, tax numbers by tax year, IRS publication corrections, client handouts, and a tax law assistant that cites its sources. Never enter taxpayer names, SSNs, ITINs, emails, or phone numbers on this site.
 
@@ -18,7 +18,7 @@
 - [Training](/training/): Certification and onboarding steps for new and returning volunteers.
 - [Site operations](/site-ops/): Checklists and quality review steps for running a free tax site.
 - [Calendar](/calendar/): National IRS tax dates and partner training events (not local appointments).
-- [Tax law assistant](/assistant/): Answers grounded in IRS and Roundtable references, with citations.
+- [Tax law assistant](/assistant/): Answers grounded in IRS and Free Tax Prep Navigator references, with citations.
 
 ## About this site
 

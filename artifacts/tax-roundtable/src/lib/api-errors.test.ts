@@ -71,7 +71,7 @@ describe("formatApiError", () => {
     );
     assert.equal(unconfiguredBootstrap.retryable, false);
     assert.equal(unconfiguredBootstrap.code, "DB_NOT_CONFIGURED");
-    assert.match(unconfiguredBootstrap.message, /not connected/i);
+    assert.match(unconfiguredBootstrap.message, /can't load current tax information/i);
 
     const dbErrErrata = formatApiError(
       new ApiRequestError("Could not read from Neon", 500, "DB_ERROR"),

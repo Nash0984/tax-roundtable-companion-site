@@ -88,6 +88,7 @@ export function SiteShell({
   const footerDisclaimer = settings.footer_disclaimer || "";
   const groupsIoUrl = safeHttpsHref(settings.groups_io_url || "");
   const groupsIoLabel = settings.groups_io_label || groupsIoUrl;
+  const showJawnBranding = settings.jawn_branding_enabled === "true";
   const contentAsOf = data?.contentAsOf ?? "";
   useEffect(() => {
     let pathname = new URL(location, window.location.origin).pathname;
@@ -111,7 +112,7 @@ export function SiteShell({
         Skip to main content
       </a>
       {(Boolean(peerBarText) || isLoading) && (
-        <aside className="peer-bar" aria-label="About the Roundtable">
+        <aside className="peer-bar" aria-label="About Free Tax Prep Navigator">
           <div className="wrap">
             {peerBarText ? <p>{peerBarText}</p> : <p aria-hidden="true">{"\u00A0"}</p>}
           </div>
@@ -124,12 +125,10 @@ export function SiteShell({
             href="/"
             aria-current={section === "home" ? "page" : undefined}
           >
-            <span className="brand-mark" aria-hidden="true">
-              FT
-            </span>
+            <img className="brand-mark" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={38} height={38} />
             <span className="brand-text">
               <span className="brand-title">
-                {siteTitle || "Roundtable"}
+                {siteTitle || "Free Tax Prep Navigator"}
                 <span className="sr-only"> home</span>
               </span>
               {siteTagline ? (
@@ -214,6 +213,11 @@ export function SiteShell({
         <div className="wrap ft">
           <div>
             {footerDisclaimer && <p className="ft-disc">{footerDisclaimer}</p>}
+            {showJawnBranding && (
+              <p className="ft-disc" data-testid="footer-jawn-branding">
+                Part of <strong>JAWN</strong> (Joint Access Welfare Net).
+              </p>
+            )}
             {contentAsOf && <SourceInfoTooltip variant="compact" />}
           </div>
           <nav className="footer-links" aria-label="More site pages">

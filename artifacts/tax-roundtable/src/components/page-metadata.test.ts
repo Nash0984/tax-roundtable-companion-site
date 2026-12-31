@@ -11,10 +11,10 @@ import {
 
 describe("page metadata", () => {
   it("uses the configured site title on the home page without duplicating it", () => {
-    const page = resolvePageMetadata("/", [], "Free Tax Prep Roundtable");
+    const page = resolvePageMetadata("/", [], "Free Tax Prep Navigator");
 
-    assert.equal(page.title, "Free Tax Prep Roundtable");
-    assert.equal(formatPageTitle(page.title, "Free Tax Prep Roundtable"), page.title);
+    assert.equal(page.title, "Free Tax Prep Navigator");
+    assert.equal(formatPageTitle(page.title, "Free Tax Prep Navigator"), page.title);
   });
 
   it("uses guide titles and summaries for guide and print routes", () => {
@@ -78,7 +78,7 @@ describe("page metadata", () => {
     assert.deepEqual(
       getFormattedPageMetadata("/guides/intake/print", [], DEFAULT_SITE_TITLE),
       {
-        title: "Print guide | Free Tax Prep Roundtable",
+        title: "Print guide | Free Tax Prep Navigator",
         description: "Printer-friendly version of a VITA/TCE volunteer guide.",
         noIndex: true,
       },
@@ -86,7 +86,7 @@ describe("page metadata", () => {
     assert.deepEqual(
       getFormattedPageMetadata("/guides/intake", [], DEFAULT_SITE_TITLE),
       {
-        title: "How-to guide | Free Tax Prep Roundtable",
+        title: "How-to guide | Free Tax Prep Navigator",
         description: "Practical VITA/TCE volunteer guidance with current IRS sources and scope notes.",
         noIndex: false,
       },

@@ -15,7 +15,7 @@ const STREET_ADDRESS_PATTERN = new RegExp(
 const PO_BOX_PATTERN = /\b(?:p\.?\s*o\.?|post office)\s+box\s+\d+\b/i;
 const RURAL_ROUTE_PATTERN = /\b(?:rural route|rr)\s+\d+(?:\s+(?:box|#)\s*\d+)?\b/i;
 const CONTEXTUAL_ADDRESS_PATTERN = new RegExp(
-  String.raw`\b(?:address\s*(?:is|:|=)|(?:live|lives|reside|resides)\s+at|(?:mail|send)(?:\s+it)?\s+to)\s+#?\d{1,6}\s+(?:(?:north|south|east|west|n|s|e|w|ne|nw|se|sw)\.?\s+)?[\p{L}][\p{L}\p{M}'’.-]*\b`,
+  String.raw`\b(?:address\s*(?:is|:|=)(?:\s+(?:at|on))?|(?:live|lives|reside|resides)\s+at|(?:mail|send)(?:\s+it)?\s+to)\s+#?\d{1,6}\s+(?:(?:north|south|east|west|n|s|e|w|ne|nw|se|sw)\.?\s+)?[\p{L}][\p{L}\p{M}'’.-]*\b`,
   "iu",
 );
 const NAME_TOKEN = String.raw`[\p{L}][\p{L}\p{M}'’.-]*`;
@@ -47,7 +47,7 @@ const COMMON_TAX_STATUS_WORDS = new Set([
 ]);
 
 export const PERSONAL_DETAILS_BLOCKED_MESSAGE =
-  "This entry may include a taxpayer or client name, street address, taxpayer ID, email address, or phone number. Remove personal details and try again. Automatic checks may miss some details.";
+  "Remove personal details and try again. This entry may include a name, address, taxpayer ID, email or phone number. Automatic checks may miss some details.";
 
 export const ASSISTANT_PRIVACY_BLOCKED_MESSAGE =
   "Your question or earlier conversation may include a taxpayer or client name, street address, taxpayer ID, email, or phone number. Remove those details or clear the conversation and try again. Automatic checks may miss some details.";
@@ -69,8 +69,9 @@ function hasContextualPersonName(text: string): boolean {
   for (const match of text.matchAll(NAME_CONTEXT_PATTERN)) {
     const candidate = match.groups?.candidate?.trim() ?? "";
     const nameWords = candidate.match(NAME_WORD_PATTERN) ?? [];
-    const firstWord = nameWords[0];
-    const secondWord = nameWords[1];
+    const firstWordIndex = ["a", "an", "the"].includes(nameWords[0]?.toLowerCase() ?? "") ? 1 : 0;
+    const firstWord = nameWords[firstWordIndex];
+    const secondWord = nameWords[firstWordIndex + 1];
     const isCommonTaxStatusWord = COMMON_TAX_STATUS_WORDS.has(firstWord?.toLowerCase() ?? "");
     const isSingleContextualName =
       firstWord &&
@@ -83,7 +84,7 @@ function hasContextualPersonName(text: string): boolean {
       !isCommonTaxStatusWord &&
       secondWord &&
       /^\p{Lu}/u.test(secondWord) &&
-      !/^\p{Lu}/u.test(nameWords[2] ?? "");
+      !/^\p{Lu}/u.test(nameWords[firstWordIndex + 2] ?? "");
 
     if (isSingleContextualName || isMultiWordName) {
       return true;

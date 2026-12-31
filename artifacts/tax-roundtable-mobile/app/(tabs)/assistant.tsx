@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import * as Haptics from "expo-haptics";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -141,7 +141,7 @@ export default function AssistantScreen() {
           ? "Stopped."
           : err instanceof Error
             ? err.message
-            : "Could not reach the Tax Law Assistant.";
+            : "Could not reach the Tax law assistant.";
       setMessages((prev) => [...prev, { id: nextId(), role: "assistant", content: msg }]);
     } finally {
       setIsStreaming(false);
@@ -165,7 +165,7 @@ export default function AssistantScreen() {
       keyboardVerticalOffset={0}
     >
       <View style={[styles.headerRow, { borderBottomColor: colors.border }]}>
-        <Text style={[styles.heading, { color: colors.foreground }]}>Tax Law Assistant</Text>
+        <Text style={[styles.heading, { color: colors.foreground }]}>Tax law assistant</Text>
         <View style={styles.yearRow}>
           {availableYears.map((yr) => (
             <Pressable

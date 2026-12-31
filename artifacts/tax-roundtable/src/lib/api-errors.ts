@@ -204,7 +204,7 @@ export function formatApiError(
       case "DB_NOT_CONFIGURED": {
         const messageByContext: Record<ApiErrorContext, string> = {
           bootstrap:
-            "Current reference information is not connected to this site yet. Contact a site administrator, then try again.",
+            "We can't load current tax information. Try again later or tell your site coordinator.",
           moderator:
             "Current moderator records are not available yet. Contact a site administrator.",
           errata:
@@ -214,10 +214,10 @@ export function formatApiError(
           assistant:
             "The assistant cannot check current tax references because the reference service is not available.",
           general:
-            "The reference service is not available. Contact a site administrator.",
+            "We can't load current tax information. Try again later or tell your site coordinator.",
         };
         return {
-          title: "Current reference information is not connected",
+          title: "Tax reference is unavailable",
           message: messageByContext[context],
           retryable: false,
           code,

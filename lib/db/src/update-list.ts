@@ -389,4 +389,6 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "seeds/0046-seed-drive-prwora-litc-and-greeter-handouts.sql" },
   { file: "seeds/0047-seed-tools-params-and-bilingual-handouts.sql" },
   { file: "seeds/0048-fix-audit-copy-params-privacy-and-guides.sql" },
+  { file: "migrations/0020-rag-chunks-embedding-v2-1536.sql" },
+  { file: "seeds/0049-rename-to-navigator.sql" },
 ];

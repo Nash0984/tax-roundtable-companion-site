@@ -20,7 +20,7 @@ export interface FormattedPageMetadata extends PageMetadata {
   title: string;
 }
 
-export const DEFAULT_SITE_TITLE = "Free Tax Prep Roundtable";
+export const DEFAULT_SITE_TITLE = "Free Tax Prep Navigator";
 export const CANONICAL_ORIGIN = "https://tax-roundtable.cloud.run";
 
 export function canonicalUrlForPath(pathname: string, origin = CANONICAL_ORIGIN): string {
@@ -34,7 +34,7 @@ const pages: Record<string, PageMetadata> = {
   "/": {
     title: "Volunteer reference and learning",
     description:
-      "Independent learning and reference resources for VITA and TCE volunteers. The Roundtable supports volunteers; it does not prepare taxpayer returns.",
+      "Independent learning and reference resources for VITA and TCE volunteers. Free Tax Prep Navigator supports volunteers; it does not prepare taxpayer returns.",
     noIndex: false,
   },
   "/guides": {
@@ -100,7 +100,7 @@ const pages: Record<string, PageMetadata> = {
   "/mobile": {
     title: "Mobile and Android companion app",
     description:
-      "Install Free Tax Prep Roundtable on Android or iOS for offline-cached tax figures, IRS letters and e-file reject lookup, and the cited Tax law assistant.",
+      "Install Free Tax Prep Navigator on Android or iOS for offline-cached tax figures, IRS letters and e-file reject lookup, and the cited Tax law assistant.",
     noIndex: false,
   },
   "/privacy": {
@@ -139,7 +139,7 @@ const pages: Record<string, PageMetadata> = {
   },
   "/admin": {
     title: "Moderator desk",
-    description: "Restricted tools for reviewing Roundtable reference content and partner events.",
+    description: "Restricted tools for reviewing Navigator reference content and partner events.",
     noIndex: true,
   },
   "/admin/events": {

@@ -241,7 +241,7 @@ export function RejectCodeManager() {
       </div>
       <p className="muted">
         Add new IRS MeF reject codes or update TaxSlayer navigation paths and fix checklists mid-season.
-        Active entries publish immediately to the web lookup and Tax Roundtable Mobile.
+        Active entries publish immediately to the web lookup and Tax Navigator Mobile.
       </p>
       {!canManage ? (
         <div className="alert alert-info">
