@@ -194,7 +194,8 @@ export default defineConfig(async ({ command }) => {
           'attached_assets',
         ),
       },
-      dedupe: ['react', 'react-dom'],
+      // One copy, or hooks from @workspace/api-client-react find no QueryClient.
+      dedupe: ['react', 'react-dom', '@tanstack/react-query'],
     },
     root: path.resolve(import.meta.dirname),
     css: {
