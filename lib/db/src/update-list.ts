@@ -392,4 +392,5 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "migrations/0020-rag-chunks-embedding-v2-1536.sql" },
   { file: "seeds/0049-rename-to-navigator.sql" },
   { file: "seeds/0050-add-plain-question-search-words.sql" },
+  { file: "migrations/0021-source-checks.sql" },
 ];
