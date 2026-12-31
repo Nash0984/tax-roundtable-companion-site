@@ -40,17 +40,18 @@ describe("LLM provider adapter", () => {
     const calls: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] = [];
     const mockFetch: typeof fetch = async (input, init) => {
       const url = String(input);
+      const hostname = new URL(url).hostname;
       const headers = (init?.headers ?? {}) as Record<string, string>;
       const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
       calls.push({ url, headers, body });
 
-      if (url.includes("anthropic.com")) {
+      if (hostname === "anthropic.com" || hostname.endsWith(".anthropic.com")) {
         return new Response(JSON.stringify({ content: [{ type: "text", text: "Anthropic ok [S1]." }] }), {
           status: 200,
           headers: { "content-type": "application/json" },
         });
       }
-      if (url.includes("generativelanguage.googleapis.com")) {
+      if (hostname === "generativelanguage.googleapis.com") {
         return new Response(
           JSON.stringify({ candidates: [{ content: { parts: [{ text: "Gemini ok [S1]." }] } }] }),
           { status: 200, headers: { "content-type": "application/json" } },

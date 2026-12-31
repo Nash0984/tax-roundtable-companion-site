@@ -223,7 +223,7 @@ function parseContent(value: unknown): SampleSiteContent {
 }
 
 function escapeTableCell(value: string): string {
-  return value.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+  return value.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 }
 
 function renderBlock(block: GuideBlock): string {
