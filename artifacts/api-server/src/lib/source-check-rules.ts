@@ -9,6 +9,8 @@ export const ALLOWED_HOSTS: readonly string[] = [
   "www.congress.gov",
   "www.courtlistener.com",
   "www.ready.gov",
+  "www.dhs.gov",
+  "www.ice.gov",
   "vpic.nhtsa.dot.gov",
   "linklearncertification.com",
 ];

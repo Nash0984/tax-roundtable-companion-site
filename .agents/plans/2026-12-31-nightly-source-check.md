@@ -44,7 +44,7 @@
 - Produces:
   - `source_checks(url text PK, content_sha256 text '', last_checked_at timestamptz, last_status text 'ok' CHECK in ('ok','unreachable','too_large'), failures_in_a_row int 0, changed_at timestamptz, checked_off_at timestamptz, checked_off_by text '', seen_figures jsonb '[]', baseline_absent jsonb '[]', newly_absent jsonb '[]')`
   - `source_check_runs(id int PK CHECK (id = 1), completed_at timestamptz NOT NULL, checked int, changed int, unreachable int)`
-  - `ALLOWED_HOSTS: readonly string[]` = `www.irs.gov`, `apps.irs.gov`, `www.govinfo.gov`, `www.ecfr.gov`, `www.congress.gov`, `www.courtlistener.com`, `www.ready.gov`, `vpic.nhtsa.dot.gov`, `linklearncertification.com`, `www.federalregister.gov`
+  - `ALLOWED_HOSTS: readonly string[]` = `www.irs.gov`, `apps.irs.gov`, `www.govinfo.gov`, `www.ecfr.gov`, `www.congress.gov`, `www.courtlistener.com`, `www.ready.gov`, `vpic.nhtsa.dot.gov`, `linklearncertification.com`, `www.federalregister.gov`, `www.dhs.gov`, `www.ice.gov`
   - `dataService(url: string): { kind: "ecfr"; title: number; part: string; section: string } | { kind: "document"; url: string } | null`. An eCFR `/current/title-26/section-301.7216-2` becomes the `ecfr` form. A Federal Register `/documents/y/m/d/{number}/...` becomes `https://www.federalregister.gov/api/v1/documents/{number}.json` with the fields `document_number`, `title`, `abstract`, `dates`, `effective_on`, `correction_of`, `corrections`.
   - `isAllowedSourceUrl(url: string): boolean`
   - `normalizeSourceText(raw: string, kind: "html" | "text"): string` (drops `script`, `style`, `nav`, `header`, `footer`; prefers `<main>`; collapses whitespace)
