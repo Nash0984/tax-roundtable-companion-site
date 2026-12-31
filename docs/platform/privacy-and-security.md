@@ -54,3 +54,7 @@ The car check sends its VIN in a `POST` body, never in the web address, so no re
 - All write endpoints validate request bodies with Zod schemas before touching PostgreSQL.
 - Every external citation URL stored in `tax_parameters`, `publications`, `site_links`, and `POST /api/errata/reports` is restricted to `https://` URLs via both application validation and PostgreSQL `CHECK` constraints.
 - All SQL queries use parameterized placeholders (`$1`, `$2`, ...) through `pg.Pool`.
+
+## Source Check Downloads
+
+The nightly source check requests only the public addresses the site already cites, over `https`, from a fixed list of hosts. It sends no visitor data. The one personal detail it keeps is which moderator account marked a source as checked.

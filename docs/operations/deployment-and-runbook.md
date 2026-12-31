@@ -52,6 +52,39 @@ Every push or merge to `main` on `Nash0984/tax-roundtable-companion-site` automa
 - Runs `gcloud run services update tax-roundtable --platform=managed --region=us-east1 --quiet` with the new image digest/tag.
 - **Before merging:** GitHub Actions CI (`.github/workflows/ci.yml`) runs separately from Cloud Build. Confirm it is green first.
 
+## Nightly Source Check
+
+The job downloads every source cited by a tax number, guide or publication correction. Changed or unreachable sources appear under "Changed sources" on the moderator desk. The desk warns when no run has finished for 48 hours.
+
+Create it once, after a deploy that contains `dist/jobs/source-check.mjs`:
+
+```bash
+IMAGE=$(gcloud run services describe tax-roundtable --project tax-roundtable-prod --region us-east1 --format='value(spec.template.spec.containers[0].image)')
+
+gcloud run jobs create source-check --project tax-roundtable-prod --region us-east1 \
+  --image "$IMAGE" --command node --args dist/jobs/source-check.mjs \
+  --set-secrets DATABASE_URL=database-url:latest \
+  --set-cloudsql-instances tax-roundtable-prod:us-east1:tax-roundtable-db \
+  --memory 2Gi --task-timeout 1800 --max-retries 1
+
+# Run it once. The first run records what each source says and raises nothing.
+gcloud run jobs execute source-check --project tax-roundtable-prod --region us-east1 --wait
+
+gcloud run jobs add-iam-policy-binding source-check --project tax-roundtable-prod --region us-east1 \
+  --member serviceAccount:388959868944-compute@developer.gserviceaccount.com --role roles/run.invoker
+
+gcloud scheduler jobs create http source-check-nightly --project tax-roundtable-prod --location us-east1 \
+  --schedule '0 6 * * *' --time-zone America/New_York --http-method POST \
+  --uri https://run.googleapis.com/v2/projects/tax-roundtable-prod/locations/us-east1/jobs/source-check:run \
+  --oauth-service-account-email 388959868944-compute@developer.gserviceaccount.com
+```
+
+Then add a step to the Cloud Build trigger, after the service update, so the job runs the new code:
+
+```bash
+gcloud run jobs update source-check --region us-east1 --image <the image built in this run>
+```
+
 ## Storage Options: Cloud SQL PostgreSQL vs. Legacy Stores
 
 - **Relational PostgreSQL on Google Cloud SQL (current monorepo)**: Uses `DATABASE_URL` (with legacy `NEON_DATABASE_URL` fallback in `lib/db/src/neon.ts`) against Cloud SQL for PostgreSQL 16 (`tax-roundtable-prod:us-east1:tax-roundtable-db`, database `tax_roundtable`), with the relational schema starting in `lib/db/migrations/0002-relational-reference-schema.sql` and verified reference seed data starting in `lib/db/seeds/0002-seed-verified-reference-data.sql`. Database connections stay strictly server-side inside `artifacts/api-server/`.
