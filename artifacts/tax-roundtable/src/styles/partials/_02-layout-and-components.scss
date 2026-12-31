@@ -179,7 +179,7 @@ main { display: block; min-height: 80vh; }
 .b-green::before { background: var(--green); }
 .b-blue { background: var(--b5); border-color: var(--b10); }
 .b-blue::before { background: var(--blue-solid); }
-.b-gray { background: #F1F1EE; border-color: var(--line2); }
+.b-gray { background: var(--sunk); border-color: var(--line2); }
 .b-gray::before { background: #71767A; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }

@@ -391,4 +391,5 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "seeds/0048-fix-audit-copy-params-privacy-and-guides.sql" },
   { file: "migrations/0020-rag-chunks-embedding-v2-1536.sql" },
   { file: "seeds/0049-rename-to-navigator.sql" },
+  { file: "seeds/0050-add-plain-question-search-words.sql" },
 ];
