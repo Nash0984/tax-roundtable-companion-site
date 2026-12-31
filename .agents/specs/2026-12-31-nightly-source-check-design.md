@@ -43,7 +43,7 @@ IRS documents change during the filing season. A moderator should learn which ci
 
 ### Database (one migration)
 
-`source_checks`: `url` (primary key), `content_sha256`, `last_checked_at`, `last_status` (`ok`, `unreachable`, `too_large`), `failures_in_a_row`, `changed_at`, `checked_off_at`, `checked_off_by`, `baseline_absent` (jsonb), `newly_absent` (jsonb). A second one-row record holds the time of the last completed run.
+`source_checks`: `url` (primary key), `content_sha256`, `last_checked_at`, `last_status` (`ok`, `unreachable`, `too_large`), `failures_in_a_row`, `changed_at`, `checked_off_at`, `checked_off_by`, `seen_figures` (jsonb), `baseline_absent` (jsonb), `newly_absent` (jsonb). A second one-row record holds the time of the last completed run.
 
 ### Job (`artifacts/api-server/src/jobs/source-check.ts`)
 
@@ -53,7 +53,7 @@ Built to `dist/jobs/source-check.mjs`. It uses the existing database pool and ne
 2. Fetch each over `https` from an allow list of government hosts, plus the other hosts already cited. Time limit 90 s, size limit 100 MB, a few at a time.
 3. Extract text (HTML main content, or PDF text), normalise whitespace, and fingerprint it.
 4. First sight records a baseline and raises nothing. Numbers already absent go in `baseline_absent` (16 of 108 figures were calculated or worded differently).
-5. A new fingerprint sets `changed_at`. Numbers that were present before and are now absent go in `newly_absent`. Citing guides get the URL in `source_changed_urls`.
+5. A new fingerprint sets `changed_at`. `newly_absent` lists numbers that were present before and are absent now; it is recomputed each run. Citing guides get the URL in `source_changed_urls`.
 6. Three failures in a row list the URL as unreachable.
 
 ### Moderator desk

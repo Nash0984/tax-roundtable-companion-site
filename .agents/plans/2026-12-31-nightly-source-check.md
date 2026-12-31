@@ -22,11 +22,11 @@
 
 ## Review Focus
 
-- A government host answers `200` with an error or maintenance page: it shows as changed once, and must not overwrite `baseline_absent`.
+- A government host answers `200` with an error or maintenance page: it shows as changed, and the missing list clears when the real page returns.
 - A redirect leaves the allowed hosts or drops to `http`: the fetch stops and counts as a failure.
 - Two runs overlap: the second exits without writing (advisory lock).
 - A source is no longer cited by anything: its row is deleted and leaves the desk.
-- A source changes twice before anyone checks it off: missing numbers accumulate, none are lost.
+- A source changes twice before anyone checks it off: a number still missing stays listed; one that returns drops off.
 
 ---
 
@@ -40,7 +40,7 @@
 
 **Interfaces:**
 - Produces:
-  - `source_checks(url text PK, content_sha256 text '', last_checked_at timestamptz, last_status text 'ok' CHECK in ('ok','unreachable','too_large'), failures_in_a_row int 0, changed_at timestamptz, checked_off_at timestamptz, checked_off_by text '', baseline_absent jsonb '[]', newly_absent jsonb '[]')`
+  - `source_checks(url text PK, content_sha256 text '', last_checked_at timestamptz, last_status text 'ok' CHECK in ('ok','unreachable','too_large'), failures_in_a_row int 0, changed_at timestamptz, checked_off_at timestamptz, checked_off_by text '', seen_figures jsonb '[]', baseline_absent jsonb '[]', newly_absent jsonb '[]')`
   - `source_check_runs(id int PK CHECK (id = 1), completed_at timestamptz NOT NULL, checked int, changed int, unreachable int)`
   - `ALLOWED_HOSTS: readonly string[]` = `www.irs.gov`, `apps.irs.gov`, `www.govinfo.gov`, `www.ecfr.gov`, `www.congress.gov`, `www.courtlistener.com`, `www.ready.gov`, `vpic.nhtsa.dot.gov`, `linklearncertification.com`
   - `isAllowedSourceUrl(url: string): boolean`
@@ -48,7 +48,8 @@
   - `figureNumbers(valueText: string): string[]`
   - `absentNumbers(text: string, numbers: string[]): string[]` (whole-number match: `5,300` is not found inside `15,300`)
   - `type Figure = { key: string; numbers: string[] }`; absent entries are `"<key>:<number>"`
-  - `nextState(prev: SourceRow | null, seen: { sha256: string; absent: string[] } | { failure: "unreachable" | "too_large" }, now: Date): SourceRow`
+  - `nextState(prev: SourceRow | null, seen: { sha256: string; present: string[]; absent: string[] } | { failure: "unreachable" | "too_large" }, now: Date): SourceRow`
+  - Rule: a `"<key>:<number>"` entry first seen now joins `seen_figures`, and `baseline_absent` when absent. `newly_absent` is recomputed every run as `absent` minus `baseline_absent`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -66,17 +67,22 @@ assert.equal(
   "A B",
 );
 // first sight: baseline, nothing raised
-const first = nextState(null, { sha256: "a", absent: ["k:1"] }, t0);
+const first = nextState(null, { sha256: "a", present: ["k:2"], absent: ["k:1"] }, t0);
 assert.equal(first.changed_at, null);
 assert.deepEqual(first.baseline_absent, ["k:1"]);
 assert.deepEqual(first.newly_absent, []);
-// change: only numbers that were present before are new, and they accumulate
-const second = nextState(first, { sha256: "b", absent: ["k:1", "k:2"] }, t1);
+// change: only a number that was present before counts as missing
+const second = nextState(first, { sha256: "b", present: [], absent: ["k:1", "k:2"] }, t1);
 assert.deepEqual(second.newly_absent, ["k:2"]);
 assert.equal(second.changed_at, t1);
-const third = nextState(second, { sha256: "c", absent: ["k:1", "k:2", "k:3"] }, t2);
-assert.deepEqual(third.newly_absent, ["k:2", "k:3"]);
-assert.deepEqual(third.baseline_absent, ["k:1"]);
+// a number that comes back (a maintenance page, then the real page) is no longer missing
+const third = nextState(second, { sha256: "c", present: ["k:2"], absent: ["k:1"] }, t2);
+assert.deepEqual(third.newly_absent, []);
+assert.equal(third.changed_at, t2);
+// a figure added later, already absent, joins the baseline without an alert
+const fourth = nextState(third, { sha256: "d", present: ["k:2"], absent: ["k:1", "n:9"] }, t2);
+assert.deepEqual(fourth.newly_absent, []);
+assert.ok(fourth.baseline_absent.includes("n:9"));
 // failures keep the fingerprint and change nothing until the third
 const failed = nextState(first, { failure: "unreachable" }, t1);
 assert.equal(failed.content_sha256, "a");
@@ -127,7 +133,7 @@ Also test `fetchSource` against a stubbed `global.fetch`: a redirect to `http://
 - [ ] **Step 2: Run the test; expect FAIL, module not found**
 - [ ] **Step 3: Implement.** Cited URLs come from `tax_parameters.authority_url` (status `active`), `guides.sources[].url` (published) and `pub_corrections.primary_sources[].url`. Fetch four at a time. `jobs/source-check.ts` calls `runSourceCheck(getNeonPool())`, prints one JSON count line, closes the pool, exits 1 on a thrown error.
 - [ ] **Step 4: Run the tests; then `pnpm --filter @workspace/api-server run build` and confirm `dist/jobs/source-check.mjs` exists**
-- [ ] **Step 5: Run the job once against a local database with real downloads; record the counts and any unreachable hosts in the PR**
+- [ ] **Step 5: Run the built `dist/jobs/source-check.mjs` (not the TypeScript source) once against a local database with real downloads, which proves the PDF library survives bundling; record the counts, peak memory and any unreachable hosts in the PR**
 - [ ] **Step 6: Commit** `feat(api): add the nightly source check job`
 
 ### Task 3: Moderator API
