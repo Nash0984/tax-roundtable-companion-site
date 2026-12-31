@@ -125,6 +125,22 @@ describe(
       assert.deepEqual(rows.map((row) => row.url).filter((url) => !isAllowedSourceUrl(url)), []);
     });
 
+    // govinfo's statute links serve the 2024 edition, which is older than Pub. L. 119-21.
+    it("does not send a figure from the 2025 law to the older statute text", async () => {
+      const { rows } = await getNeonPool().query(`
+        SELECT DISTINCT parameter_key FROM tax_parameters
+        WHERE status = 'active' AND (
+          authority_url ~ 'uscode/26/(151|163|164|199A|224|225)$'
+          OR (authority_url ~ 'uscode/26/(165|24)$' AND tax_year >= 2026)
+          OR authority_url ~ 'uscode/26/23$'
+          OR (authority_citation LIKE '%170(p)%' AND tax_year >= 2026 AND authority_url LIKE '%/uscode/%'))`);
+      assert.deepEqual(rows, []);
+      const corrections = await getNeonPool().query(
+        "SELECT id FROM pub_corrections WHERE primary_sources::text LIKE '%uscode/26/165\"%'",
+      );
+      assert.deepEqual(corrections.rows, []);
+    });
+
     it("drops a source that nothing cites", async () => {
       await getNeonPool().query("INSERT INTO source_checks(url) VALUES ('https://www.irs.gov/gone.pdf')");
       await run(allNumbers, 3);
