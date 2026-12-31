@@ -1616,6 +1616,10 @@ components:
         groups_io_label:
           type: string
           maxLength: 160
+        jawn_branding_enabled:
+          type: string
+          enum: ["true", "false"]
+          description: Optional subtle JAWN footer branding toggle ("true" or "false").
     TaxSeason:
       type: object
       required:

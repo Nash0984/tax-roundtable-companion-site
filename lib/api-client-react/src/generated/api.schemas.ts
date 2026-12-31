@@ -26,6 +26,17 @@ export interface FirebaseAuthConfig {
   appId: string;
 }
 
+/**
+ * Optional subtle JAWN footer branding toggle ("true" or "false").
+ */
+export type SiteSettingsJawnBrandingEnabled = typeof SiteSettingsJawnBrandingEnabled[keyof typeof SiteSettingsJawnBrandingEnabled];
+
+
+export const SiteSettingsJawnBrandingEnabled = {
+  true: 'true',
+  false: 'false',
+} as const;
+
 export interface SiteSettings {
   /**
      * @minLength 1
@@ -52,7 +63,7 @@ export interface SiteSettings {
   /** @maxLength 160 */
   groups_io_label: string;
   /** Optional subtle JAWN footer branding toggle ("true" or "false"). */
-  jawn_branding_enabled?: "true" | "false";
+  jawn_branding_enabled?: SiteSettingsJawnBrandingEnabled;
 }
 
 export interface TaxSeason {
@@ -556,6 +567,22 @@ export interface ImmigrationStatusesResponse {
   statuses: ImmigrationStatus[];
 }
 
+export interface TippedOccupation {
+  code: string;
+  category: string;
+  title: string;
+  description: string;
+  examples: string;
+  socCodes: string;
+  authorityCitation: string;
+  authorityUrl: string;
+  verifiedOn: string;
+}
+
+export interface TippedOccupationsResponse {
+  occupations: TippedOccupation[];
+}
+
 export interface SitePage {
   id: string;
   title: string;
@@ -904,6 +931,32 @@ export interface GroupsIoSyncResponse {
   summary: GroupsIoSyncResponseSummary;
 }
 
+export type SourceCheckItemStatus = typeof SourceCheckItemStatus[keyof typeof SourceCheckItemStatus];
+
+
+export const SourceCheckItemStatus = {
+  changed: 'changed',
+  unreachable: 'unreachable',
+  too_large: 'too_large',
+} as const;
+
+export interface SourceCheckItem {
+  url: string;
+  status: SourceCheckItemStatus;
+  /** @nullable */
+  changedAt: string | null;
+  figures: string[];
+  guides: string[];
+  corrections: string[];
+  missingNumbers: string[];
+}
+
+export interface SourceChecks {
+  /** @nullable */
+  lastRunAt: string | null;
+  items: SourceCheckItem[];
+}
+
 export interface TopicSignal {
   month: string;
   topicArea: string;
@@ -939,6 +992,7 @@ export interface SyncState {
 }
 
 export interface ModeratorDataResponse {
+  sourceChecks: SourceChecks;
   isSample: boolean;
   source: string;
   publishedGuides: Guide[];
@@ -949,6 +1003,10 @@ export interface ModeratorDataResponse {
   topicSignals: TopicSignal[];
   suggestions: GuideSuggestion[];
   syncState: SyncState[];
+}
+
+export interface SourceCheckOffInput {
+  url: string;
 }
 
 export interface AssistantStatus {
