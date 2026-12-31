@@ -405,3 +405,29 @@ describe("Grounded assistant verification", () => {
     assert.deepEqual(parseSharedRulesPayload(null, baseUrl), []);
   });
 });
+
+describe("citation labels written together", () => {
+  const evidence: EvidenceRecord[] = [1, 2, 3, 4, 5].map((n) => ({ ...SAMPLE_EVIDENCE[0]!, label: `S${n}` }));
+  const quote = "“Qualifying relative gross income limit (Tax Year 2026, federal): $5,300.”";
+
+  it("reads [S1, S2] as two citations", () => {
+    const result = verifyGroundedAnswer(`${quote} [S1, S2]`, evidence, "limit?");
+    assert.deepEqual([result.passed, result.citationCount], [true, 2]);
+  });
+
+  it("splits sentences after five labels", () => {
+    const answer = `${quote} [S1, S2, S3, S4, S5]\n“Authority: Rev. Proc. 2025-32.” [S1]`;
+    const result = verifyGroundedAnswer(answer, evidence, "limit?");
+    assert.deepEqual([result.uncitedSentenceCount, result.citationCount], [0, 5]);
+  });
+
+  it("shows the answer with one label per bracket", async () => {
+    const result = await generateCheckedAnswer({
+      question: "limit?",
+      evidence,
+      generate: async () => `${quote} [S1; S2]`,
+    });
+    assert.equal(result.answer, `${quote} [S1] [S2]`);
+    assert.equal(result.verification.passed, true);
+  });
+});

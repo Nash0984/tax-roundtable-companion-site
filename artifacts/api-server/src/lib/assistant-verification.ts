@@ -34,11 +34,23 @@ export interface VerificationResult {
 }
 
 const CITATION_PATTERN = /\[S(\d{1,2})\]/g;
+// Models also write two or more labels in one bracket, as in "[S1, S2]".
+const GROUPED_CITATION_PATTERN = /\[(S\d{1,2}(?:[ ]{0,2}[,;][ ]{0,2}S\d{1,2}){1,15})\]/g;
+
+/** The answer with one label in each bracket, which is the form checked and shown. */
+export const splitGroupedCitations = (answer: string): string =>
+  answer.replace(GROUPED_CITATION_PATTERN, (_, labels: string) =>
+    labels
+      .split(/[,;]/)
+      .map((label) => `[${label.trim()}]`)
+      .join(" "),
+  );
+
 const DOLLAR_PATTERN = /\$\d[\d,]*(?:\.\d+)?/g;
 const PERCENT_PATTERN = /\b\d{1,6}(?:\.\d{1,4})?%/g;
 const QUOTED_PATTERN = /["“]([^"”]{12,300})["”]/g;
 const SENTENCE_BOUNDARY_PATTERN =
-  /[.!?]{1,3}["'”’)\]]{0,2}(?: \[S\d{1,2}\]){0,4}\s+(?=["“'()]?[A-Z0-9])/g;
+  /[.!?]{1,3}["'”’)\]]{0,2}(?: \[S\d{1,2}\]){0,16}\s+(?=["“'()]?[A-Z0-9])/g;
 // Short forms that end in a period but not a sentence, such as "Rev.", and runs of single letters
 // such as "U.S.C.": matches "26 U.S.C." and "Pub. L.", rejects "the credit."
 const ABBREVIATION_END_PATTERN =
@@ -158,7 +170,7 @@ export function verifyGroundedAnswer(
   // User questions are deliberately excluded; they are not supporting sources.
   _question: string,
 ): VerificationResult {
-  const trimmed = answer.trim();
+  const trimmed = splitGroupedCitations(answer).trim();
   const citedNumbers = unique(
     [...trimmed.matchAll(CITATION_PATTERN)].map((match) => Number(match[1])),
   );
