@@ -1,28 +1,28 @@
-Walkthrough of Free Tax Prep Roundtable
+Walkthrough of Free Tax Prep Navigator
 ======================================
 
-This narrated walkthrough follows a VITA volunteer across the live Free Tax Prep Roundtable site. Captions sit in a dark band beneath the page so no site control is covered.
+This walkthrough follows a VITA volunteer across the live Free Tax Prep Navigator site. It has no sound. Captions sit in a dark band beneath the page so no site control is covered.
 
-1. Home, Natural-Language Search, and Command-K (0:02-0:20)
-Scene: The home page opens at 1920x930. The volunteer scans the desk task shortcuts, runs a natural-language question in site search, views the ranked results, and opens Command-K to jump to reject code IND-507.
-Narration: "Welcome to the Free Tax Prep Roundtable, a source-cited reference for VITA and TCE volunteers. Start from common desk tasks, type a full question into site search, or press Command K from anywhere to jump straight to a tax number, IRS letter, or e-file reject code."
+1. Home, search and Command-K (0:00-0:20)
+Scene: The home page shows desk task shortcuts. A full question goes into site search. Command-K jumps to reject code IND-507.
+Captions: Welcome to Free Tax Prep Navigator, a source-cited reference for VITA and TCE volunteers. Start from common desk tasks, or type a full question into site search. Press Command-K or Control-K to jump to a tax number, IRS letter or e-file reject code.
 
-2. Volunteer Training and Role Paths (0:20-0:37)
-Scene: The volunteer opens Training, checks off an annual Volunteer Standards of Conduct step saved only in the browser, selects volunteer roles, and scrolls to view role-specific certification steps and IRS Link & Learn links.
-Narration: "On the Training page, volunteers check off annual Volunteer Standards of Conduct steps right in their browser. Selecting roles like intake or tax preparer reveals tailored certification guidance, study steps, and official IRS Link and Learn links."
+2. Volunteer training and role paths (0:20-0:37)
+Scene: A volunteer marks a training step complete and chooses two roles.
+Captions: On the Training page, mark steps complete. Progress is saved in your browser. Choosing roles shows certification guidance, study steps and official IRS links.
 
-3. Reference Guides, Print Sheet, and Privacy Filter (0:37-0:57)
-Scene: The volunteer opens a plain-language guide with IRS citations, views its U.S. Letter printable sheet, checks verified IRS publication corrections, and enters a sample Social Security number pattern to show client-side blocking before anything is sent.
-Narration: "Reference guides translate tax rules into plain-language summaries and tables linked to IRS sources, with clean printable sheets. Before relying on a handbook, check verified publication corrections. Client-side privacy filters block Social Security numbers, emails, and phone numbers before anything is sent."
+3. Guides, print sheet and privacy check (0:37-0:58)
+Scene: A guide opens with its printable sheet, then publication corrections. A sample Social Security number is blocked.
+Captions: Guides put tax rules in plain language, link to IRS sources and print as clean sheets. Check publication corrections before relying on a handbook. Privacy checks block Social Security numbers, emails and phone numbers before anything is sent.
 
-4. Tax Numbers and IRS Letters and E-File Rejects (0:58-1:17)
-Scene: The volunteer filters the Tax Numbers table to compare effective-dated federal limits side by side across tax years, then opens IRS Letters and E-File Rejects, searches for CP75, and expands its checklist and printable sheet.
-Narration: "The Tax Numbers table compares effective-dated federal limits side by side across tax years, with instant filtering and copy tools. Next door, IRS Letters and E-File Rejects explains notices like CP75 and TaxSlayer reject codes with a checklist and printable client handout."
+4. Tax numbers, IRS letters and rejects (0:58-1:18)
+Scene: The tax numbers table is filtered, then letter CP75 is shown with its checklist.
+Captions: Tax numbers compares federal limits across tax years, with instant filtering and copy buttons. IRS letters and e-file rejects explains notices like CP75, with a checklist and printable sheet.
 
-5. Refundable Credits Check and Desk Calculators (1:18-1:37)
-Scene: The volunteer runs the browser-only Refundable Credits Check under Treasury Decision 10064 for a sample married filing jointly return, then opens Calculators and Checks to run the Schedule 1-A estimator and a live federal NHTSA VIN assembly check (5YJ3E1EA9PF000001 -> 2023 TESLA Model 3, Fremont, CA).
-Narration: "The Refundable Credits Check runs entirely in the browser under Treasury Decision 10064 with zero data saved. Calculators and Checks adds six front-desk tools, including Schedule 1-A deductions and a live federal NHTSA VIN lookup that confirms U.S. vehicle assembly." [Note: Calculators and Checks has since expanded to 18 desk calculators and checks.]
+5. Credits check and calculators (1:18-1:37)
+Scene: The refundable credits check is filled in for a sample joint return, then calculators and a VIN lookup.
+Captions: The refundable credits check runs in your browser. Nothing you enter is saved or sent. Calculators and checks has 18 tools, including Schedule 1-A and a VIN lookup for U.S. assembly.
 
-6. Handouts, Site Operations, and Grounded Assistant (1:37-2:00)
-Scene: The volunteer filters printable handouts by audience, reviews the IRS Publication 4299 laptop privacy steps under Site Operations, and asks a starter question in the Tax Law Assistant to open its clickable inline IRS citations.
-Narration: "Handouts offers audience-filtered client sheets and checklists, while Site Operations covers IRS Publication 4299 laptop privacy steps for coordinators. Finally, the Tax Law Assistant answers volunteer questions using grounded tax parameters, guides, and IRS sources with clickable citations you can verify on the spot."
+6. Handouts, site operations and assistant (1:37-2:01)
+Scene: Handouts are filtered, the laptop privacy check is shown, and the assistant answers with citations.
+Captions: Handouts has client sheets and checklists. Site operations covers laptop privacy under Publication 4299. The Tax law assistant answers with numbered citations you can open and check.

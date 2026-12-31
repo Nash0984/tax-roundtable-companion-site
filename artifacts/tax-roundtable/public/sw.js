@@ -1,4 +1,4 @@
-const STATIC_CACHE = "roundtable-static-v1";
+const STATIC_CACHE = "roundtable-static-v2";
 const DATA_CACHE = "roundtable-data-v1";
 const PRECACHE_URLS = [
   "/",

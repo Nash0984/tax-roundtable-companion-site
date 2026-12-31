@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import Feather from "@expo/vector-icons/Feather";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -70,7 +70,7 @@ export default function FieldHomeScreen() {
           {isOfflineCache && (
             <View style={styles.offlinePill}>
               <Feather name="wifi-off" size={12} color="#fcd34d" />
-              <Text style={styles.offlineText}>Cached</Text>
+              <Text style={styles.offlineText}>Saved copy</Text>
             </View>
           )}
         </View>
@@ -85,12 +85,12 @@ export default function FieldHomeScreen() {
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color={colors.primary} />
           <Text style={[styles.mutedText, { color: colors.mutedForeground }]}>
-            Syncing verified IRS figures &amp; reject codes…
+            Loading IRS figures and reject codes…
           </Text>
         </View>
       ) : error && !data ? (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.cardTitle, { color: colors.destructive }]}>Unable to reach server</Text>
+          <Text style={[styles.cardTitle, { color: colors.destructive }]}>Can't load tax information</Text>
           <Text style={[styles.mutedText, { color: colors.mutedForeground }]}>{error}</Text>
           <Pressable
             testID="button-home-retry"
@@ -98,7 +98,7 @@ export default function FieldHomeScreen() {
             style={[styles.retryBtn, { backgroundColor: colors.primary }]}
           >
             <Text style={{ color: colors.primaryForeground, fontFamily: "Inter_600SemiBold" }}>
-              Retry sync
+              Try again
             </Text>
           </Pressable>
         </View>
@@ -175,7 +175,7 @@ export default function FieldHomeScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.quickTitle, { color: colors.foreground }]}>
-                Ask the Tax Law Assistant
+                Ask the Tax law assistant
               </Text>
               <Text style={[styles.quickSub, { color: colors.mutedForeground }]}>
                 Streaming answers cited directly to IRS Pubs 4012, 17 &amp; 1040 Instructions
@@ -190,7 +190,7 @@ export default function FieldHomeScreen() {
           <View style={styles.webToolsRow}>
             {(
               [
-                { path: "/prwora/", label: "Credits check", icon: "shield" },
+                { path: "/prwora/", label: "Refundable credits check", icon: "shield" },
                 { path: "/tools/", label: "Calculators", icon: "sliders" },
                 { path: "/handouts/", label: "Handouts", icon: "file-text" },
               ] as const

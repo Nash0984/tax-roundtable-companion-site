@@ -7,7 +7,7 @@ export interface SiteWalkthroughMeta {
   seconds: number;
   width: number;
   height: number;
-  narrated: true;
+  narrated: false;
   shows: string;
 }
 
@@ -16,7 +16,7 @@ export const SITE_WALKTHROUGH_VIDEO: SiteWalkthroughMeta = {
   seconds: 121,
   width: 1920,
   height: 1080,
-  narrated: true,
+  narrated: false,
   shows:
     "A volunteer moves from home-page search and quick jump through role-based training, plain-language guides and printable sheets, publication corrections with privacy blocking, tax numbers, IRS notices and e-file rejects, the refundable credits check, desk calculators and VIN lookup, handouts, site operations, and the cited tax law assistant.",
 };
@@ -94,9 +94,9 @@ export function SiteWalkthrough({
             captionId={`caption-walkthrough-${surface}`}
             caption={
               <>
-                <strong>{title}.</strong> {videoLength(SITE_WALKTHROUGH_VIDEO.seconds)}. A voice
-                explains each step, and the captions are part of the picture. A written transcript
-                is linked below. {SITE_WALKTHROUGH_VIDEO.shows}
+                <strong>{title}.</strong> {videoLength(SITE_WALKTHROUGH_VIDEO.seconds)}. It has no
+                sound, and the captions are part of the picture. A written transcript is linked
+                below. {SITE_WALKTHROUGH_VIDEO.shows}
               </>
             }
           />

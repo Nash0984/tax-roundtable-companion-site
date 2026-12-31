@@ -125,9 +125,7 @@ export function SiteShell({
             href="/"
             aria-current={section === "home" ? "page" : undefined}
           >
-            <span className="brand-mark" aria-hidden="true">
-              FT
-            </span>
+            <img className="brand-mark" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={38} height={38} />
             <span className="brand-text">
               <span className="brand-title">
                 {siteTitle || "Free Tax Prep Navigator"}
@@ -217,7 +215,7 @@ export function SiteShell({
             {footerDisclaimer && <p className="ft-disc">{footerDisclaimer}</p>}
             {showJawnBranding && (
               <p className="ft-disc" data-testid="footer-jawn-branding">
-                Part of <strong>JAWN</strong> (Joint Access Welfare Net).
+                Part of <strong>JAWN</strong> (Joint Access Welfare Network).
               </p>
             )}
             {contentAsOf && <SourceInfoTooltip variant="compact" />}
