@@ -55,6 +55,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # React Native's Gradle plugin only uses foojay to download a missing JDK, and the
+      # plugin portal often fails to serve it to hosted runners. They already have JDK 17.
+      - name: Remove the JDK download plugin from the React Native Gradle plugin
+        working-directory: artifacts/tax-roundtable-mobile
+        run: |
+          RN_DIR="$(dirname "$(node --print "require.resolve('react-native/package.json')")")"
+          SETTINGS="$(node --print "require.resolve('@react-native/gradle-plugin/package.json', { paths: ['${RN_DIR}'] })")"
+          SETTINGS="$(dirname "${SETTINGS}")/settings.gradle.kts"
+          sed -i '/foojay-resolver-convention/d' "${SETTINGS}"
+          ! grep -q foojay "${SETTINGS}"
+
       - name: Build shared workspace library declarations
         run: pnpm run typecheck:libs
 
