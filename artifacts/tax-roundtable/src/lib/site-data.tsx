@@ -734,10 +734,10 @@ export async function createIrsCalendarMilestone(
   });
 }
 
-export async function checkOffSource(url: string): Promise<void> {
+export async function checkOffSource(url: string, changedAt: string): Promise<void> {
   await fetchJson("api/admin/source-checks/check-off", {
     method: "POST",
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({ url, changedAt }),
   });
 }
 

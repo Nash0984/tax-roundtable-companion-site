@@ -5,6 +5,7 @@
  * Complete HTTP API specification for Free Tax Prep Roundtable.
  * OpenAPI spec version: 0.1.0
  */
+import type { SiteSettingsJawnBrandingEnabled } from './siteSettingsJawnBrandingEnabled';
 
 export interface SiteSettings {
   /**
@@ -32,5 +33,5 @@ export interface SiteSettings {
   /** @maxLength 160 */
   groups_io_label: string;
   /** Optional subtle JAWN footer branding toggle ("true" or "false"). */
-  jawn_branding_enabled?: "true" | "false";
+  jawn_branding_enabled?: SiteSettingsJawnBrandingEnabled;
 }

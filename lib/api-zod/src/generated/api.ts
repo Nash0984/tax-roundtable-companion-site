@@ -745,6 +745,25 @@ export const ListImmigrationStatusesResponse = zod.object({
 
 
 /**
+ * Returns active Treasury Tipped Occupation Codes from 26 CFR 1.224-1 (T.D. 10044) for Schedule 1-A qualified tips verification.
+ * @summary List IRS Treasury Tipped Occupation Codes (TTOC)
+ */
+export const ListTippedOccupationsResponse = zod.object({
+  "occupations": zod.array(zod.object({
+  "code": zod.string(),
+  "category": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "examples": zod.string(),
+  "socCodes": zod.string(),
+  "authorityCitation": zod.string(),
+  "authorityUrl": zod.string(),
+  "verifiedOn": zod.string()
+}))
+})
+
+
+/**
  * Returns active database-backed static information pages such as privacy and accessibility.
  * @summary List structured site information pages
  */
@@ -816,7 +835,8 @@ export const GetSiteSettingsResponse = zod.object({
   "peer_bar_text": zod.string().min(getSiteSettingsResponsePeerBarTextMin).max(getSiteSettingsResponsePeerBarTextMax),
   "footer_disclaimer": zod.string().min(getSiteSettingsResponseFooterDisclaimerMin).max(getSiteSettingsResponseFooterDisclaimerMax),
   "groups_io_url": zod.url().max(getSiteSettingsResponseGroupsIoUrlMax).regex(getSiteSettingsResponseGroupsIoUrlRegExp),
-  "groups_io_label": zod.string().max(getSiteSettingsResponseGroupsIoLabelMax)
+  "groups_io_label": zod.string().max(getSiteSettingsResponseGroupsIoLabelMax),
+  "jawn_branding_enabled": zod.enum(['true', 'false']).optional().describe('Optional subtle JAWN footer branding toggle ("true" or "false").')
 })
 
 
@@ -849,7 +869,8 @@ export const UpdateSiteSettingsBody = zod.object({
   "peer_bar_text": zod.string().min(updateSiteSettingsBodyPeerBarTextMin).max(updateSiteSettingsBodyPeerBarTextMax),
   "footer_disclaimer": zod.string().min(updateSiteSettingsBodyFooterDisclaimerMin).max(updateSiteSettingsBodyFooterDisclaimerMax),
   "groups_io_url": zod.url().max(updateSiteSettingsBodyGroupsIoUrlMax).regex(updateSiteSettingsBodyGroupsIoUrlRegExp),
-  "groups_io_label": zod.string().max(updateSiteSettingsBodyGroupsIoLabelMax)
+  "groups_io_label": zod.string().max(updateSiteSettingsBodyGroupsIoLabelMax),
+  "jawn_branding_enabled": zod.enum(['true', 'false']).optional().describe('Optional subtle JAWN footer branding toggle ("true" or "false").')
 })
 
 export const updateSiteSettingsResponseSiteTitleMin = 1;
@@ -877,7 +898,8 @@ export const UpdateSiteSettingsResponse = zod.object({
   "peer_bar_text": zod.string().min(updateSiteSettingsResponsePeerBarTextMin).max(updateSiteSettingsResponsePeerBarTextMax),
   "footer_disclaimer": zod.string().min(updateSiteSettingsResponseFooterDisclaimerMin).max(updateSiteSettingsResponseFooterDisclaimerMax),
   "groups_io_url": zod.url().max(updateSiteSettingsResponseGroupsIoUrlMax).regex(updateSiteSettingsResponseGroupsIoUrlRegExp),
-  "groups_io_label": zod.string().max(updateSiteSettingsResponseGroupsIoLabelMax)
+  "groups_io_label": zod.string().max(updateSiteSettingsResponseGroupsIoLabelMax),
+  "jawn_branding_enabled": zod.enum(['true', 'false']).optional().describe('Optional subtle JAWN footer branding toggle ("true" or "false").')
 })
 
 
@@ -886,6 +908,18 @@ export const UpdateSiteSettingsResponse = zod.object({
  * @summary Get moderator desk data
  */
 export const GetModeratorDataResponse = zod.object({
+  "sourceChecks": zod.object({
+  "lastRunAt": zod.coerce.date().nullable(),
+  "items": zod.array(zod.object({
+  "url": zod.string(),
+  "status": zod.enum(['changed', 'unreachable', 'too_large']),
+  "changedAt": zod.coerce.date().nullable(),
+  "figures": zod.array(zod.string()),
+  "guides": zod.array(zod.string()),
+  "corrections": zod.array(zod.string()),
+  "missingNumbers": zod.array(zod.string())
+}))
+}),
   "isSample": zod.boolean(),
   "source": zod.string(),
   "publishedGuides": zod.array(zod.object({
@@ -1705,6 +1739,17 @@ export const DeactivateAdminRejectCodeResponse = zod.object({
   "isActive": zod.boolean(),
   "updatedAt": zod.string().nullable()
 }))
+
+
+/**
+ * @summary Mark a changed source as checked
+ */
+export const CheckOffSourceBody = zod.object({
+  "url": zod.string(),
+  "changedAt": zod.coerce.date().describe('The changedAt the desk showed. A later change stays listed.')
+})
+
+export const CheckOffSourceResponse = zod.void()
 
 
 /**

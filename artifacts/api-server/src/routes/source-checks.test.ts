@@ -6,6 +6,7 @@ import express from "express";
 import { createSiteContentRouter } from "./site-content";
 import type { PartnerAuthDeps } from "../lib/partner-auth";
 
+const AT = "2026-12-30T11:00:00.000Z";
 const URL_ = "https://www.irs.gov/pub/irs-pdf/p501.pdf";
 
 function auth(role: "moderator" | "member" | null): PartnerAuthDeps {
@@ -26,7 +27,7 @@ async function checkOff(
   const query = async (sql: string, values?: unknown[]) => {
     statements.push({ sql, values });
     const hit = sql.includes("UPDATE source_checks") && found;
-    return { rows: [], rowCount: hit ? 1 : 0 };
+    return { rows: hit ? [{ newer: false }] : [], rowCount: hit ? 1 : 0 };
   };
   const app = express();
   app.use(express.json());
@@ -55,16 +56,22 @@ describe("check off a changed source", () => {
   });
 
   it("answers 404 for a source that is not listed", async () => {
-    const res = await checkOff("moderator", { url: URL_ }, false);
+    const res = await checkOff("moderator", { url: URL_, changedAt: AT }, false);
     assert.equal(res.status, 404);
     assert.equal(res.code, "SOURCE_NOT_FOUND");
   });
 
-  it("records who checked it and clears the guides", async () => {
+  it("needs the change the moderator saw", async () => {
     const res = await checkOff("moderator", { url: URL_ });
+    assert.equal(res.status, 400);
+    assert.equal(res.code, "INVALID_CHECK_OFF");
+  });
+
+  it("records who checked it and clears the guides", async () => {
+    const res = await checkOff("moderator", { url: URL_, changedAt: AT });
     assert.equal(res.status, 204);
     const source = res.statements.find((s) => s.sql.includes("UPDATE source_checks"));
-    assert.deepEqual(source?.values, [URL_, "user-1"]);
+    assert.deepEqual(source?.values, [URL_, "user-1", AT]);
     const guides = res.statements.find((s) => s.sql.includes("UPDATE guides"));
     assert.match(guides!.sql, /array_remove/);
     assert.deepEqual(guides?.values, [URL_]);

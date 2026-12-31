@@ -9,10 +9,12 @@ import type { Correction } from './correction';
 import type { Guide } from './guide';
 import type { GuideSuggestion } from './guideSuggestion';
 import type { HomeTask } from './homeTask';
+import type { SourceChecks } from './sourceChecks';
 import type { SyncState } from './syncState';
 import type { TopicSignal } from './topicSignal';
 
 export interface ModeratorDataResponse {
+  sourceChecks: SourceChecks;
   isSample: boolean;
   source: string;
   publishedGuides: Guide[];

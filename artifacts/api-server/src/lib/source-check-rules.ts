@@ -93,7 +93,7 @@ export interface SourceRow {
   changed_at: Date | null;
   /** Every "<tax number key>:<number>" looked for so far. */
   seen_figures: string[];
-  /** Those already absent when first looked for. */
+  /** Those absent when first looked for and not found since. */
   baseline_absent: string[];
   /** Those found before and absent now. */
   newly_absent: string[];
@@ -127,7 +127,9 @@ export function nextState(prev: SourceRow | null, seen: Seen, now: Date): Source
   }
   const known = new Set(row.seen_figures);
   const first = (entry: string) => !known.has(entry);
-  const baseline = [...row.baseline_absent, ...seen.absent.filter(first)];
+  // A number found once is watched from then on, even if the first download lacked it.
+  const found = new Set(seen.present);
+  const baseline = [...row.baseline_absent.filter((entry) => !found.has(entry)), ...seen.absent.filter(first)];
   return {
     content_sha256: seen.sha256,
     last_checked_at: now,

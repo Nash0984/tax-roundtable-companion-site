@@ -460,7 +460,12 @@ router.post("/admin/source-checks/check-off", async (req, res) => {
       return;
     }
     const url = typeof req.body?.url === "string" ? req.body.url : "";
-    if (!url || !(await checkOffSource(pool, url, access.userId))) {
+    const changedAt = typeof req.body?.changedAt === "string" ? req.body.changedAt : "";
+    if (Number.isNaN(Date.parse(changedAt))) {
+      res.status(400).json({ error: "Reload the desk, then check off the source.", code: "INVALID_CHECK_OFF" });
+      return;
+    }
+    if (!url || !(await checkOffSource(pool, url, access.userId, new Date(changedAt).toISOString()))) {
       res.status(404).json({ error: "That source is not on the list.", code: "SOURCE_NOT_FOUND" });
       return;
     }

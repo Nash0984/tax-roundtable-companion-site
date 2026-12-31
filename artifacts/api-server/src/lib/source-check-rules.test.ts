@@ -93,6 +93,13 @@ describe("source check rules", () => {
     assert.equal(back.changed_at, null);
   });
 
+  it("watches a number again once it has been found", () => {
+    const errorPage = nextState(null, { sha256: "a", present: [], absent: ["k:1"] }, t0);
+    const real = nextState(errorPage, { sha256: "b", present: ["k:1"], absent: [] }, t1);
+    const gone = nextState(real, { sha256: "c", present: [], absent: ["k:1"] }, t2);
+    assert.deepEqual(gone.newly_absent, ["k:1"]);
+  });
+
   it("takes the baseline at the first successful download", () => {
     const failed = nextState(null, { failure: "unreachable" }, t0);
     const first = nextState(failed, { sha256: "a", present: [], absent: ["k:1"] }, t1);
