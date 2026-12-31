@@ -46,8 +46,8 @@ catalogs:
       specifier: ^4.1.14
       version: 4.3.5
     tsx:
-      specifier: ^4.23.16
-      version: 4.23.16
+      specifier: ^4.23.17
+      version: 4.23.17
     vite:
       specifier: ^8.4.6
       version: 8.4.6
@@ -247,7 +247,7 @@ importers:
         version: 3.1.0
       tsx:
         specifier: 'catalog:'
-        version: 4.23.16
+        version: 4.23.17
 
   artifacts/tax-roundtable:
     dependencies:
@@ -287,7 +287,7 @@ importers:
         version: 0.5.20(tailwindcss@4.3.5)
       '@tailwindcss/vite':
         specifier: 'catalog:'
-        version: 4.3.5(vite@8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+        version: 4.3.5(vite@8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.17)(yaml@2.9.1))
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.109.0(@types/react@19.3.4)(react@19.2.9)
@@ -302,7 +302,7 @@ importers:
         version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
         specifier: 'catalog:'
-        version: 5.2.0(vite@8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+        version: 5.2.0(vite@8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.17)(yaml@2.9.1))
       '@workspace/api-client-react':
         specifier: workspace:*
         version: link:../../lib/api-client-react
@@ -341,13 +341,13 @@ importers:
         version: 4.3.5
       tsx:
         specifier: 'catalog:'
-        version: 4.23.16
+        version: 4.23.17
       tw-animate-css:
         specifier: ^1.5.0
         version: 1.5.0
       vite:
         specifier: 'catalog:'
-        version: 8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)
+        version: 8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.17)(yaml@2.9.1)
       wouter:
         specifier: ^3.3.5
         version: 3.13.0(react@19.2.9)
@@ -483,7 +483,7 @@ importers:
         version: 0.4.1
       tsx:
         specifier: 'catalog:'
-        version: 4.23.16
+        version: 4.23.17
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -504,7 +504,7 @@ importers:
     devDependencies:
       orval:
         specifier: ^8.57.0
-        version: 8.57.0(@tanstack/react-query@5.109.0(@types/react@19.3.4)(react@19.3.0))(prettier@3.10.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(zod@4.6.7)
+        version: 8.57.0(@tanstack/react-query@5.109.0(@types/react@19.3.4)(react@19.3.0))(prettier@3.10.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.17)(yaml@2.9.1))(zod@4.6.7)
 
   lib/api-zod:
     dependencies:
@@ -526,7 +526,7 @@ importers:
         version: 8.23.1
       tsx:
         specifier: 'catalog:'
-        version: 4.23.16
+        version: 4.23.17
 
   scripts:
     devDependencies:
@@ -553,7 +553,7 @@ importers:
         version: 2.1.0
       tsx:
         specifier: 'catalog:'
-        version: 4.23.16
+        version: 4.23.17
 
 packages:
 
@@ -5084,8 +5084,8 @@ packages:
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
-  tsx@4.23.16:
-    resolution: {integrity: sha512-AdAQF29QXfohymtFo7DAJVTfkiWrfPNVxlfs0vrS9Sly/FZfPBJRG308k51LNHY6lxPCdjIlxKwCGVY2kyqmKA==}
+  tsx@4.23.17:
+    resolution: {integrity: sha512-faOh522HpBkBeqFaKEQfMjSXxikQ/VT5e61M37lAh9aUdyApbjDhN1Ccw/Tq7U+R1nP2w+G32mtDGx0MNR54VA==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -7753,12 +7753,12 @@ snapshots:
       postcss-selector-parser: 6.1.6
       tailwindcss: 4.3.5
 
-  '@tailwindcss/vite@4.3.5(vite@8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))':
+  '@tailwindcss/vite@4.3.5(vite@8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.17)(yaml@2.9.1))':
     dependencies:
       '@tailwindcss/node': 4.3.5
       '@tailwindcss/oxide': 4.3.5
       tailwindcss: 4.3.5
-      vite: 8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)
+      vite: 8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.17)(yaml@2.9.1)
 
   '@tanstack/query-core@5.109.0': {}
 
@@ -7921,7 +7921,7 @@ snapshots:
     dependencies:
       lit: 3.3.3
 
-  '@vitejs/plugin-react@5.2.0(vite@8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))':
+  '@vitejs/plugin-react@5.2.0(vite@8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.17)(yaml@2.9.1))':
     dependencies:
       '@babel/core': 7.29.17
       '@babel/plugin-transform-react-jsx-self': 7.29.7(@babel/core@7.29.17)
@@ -7929,7 +7929,7 @@ snapshots:
       '@rolldown/pluginutils': 1.0.0-rc.3
       '@types/babel__core': 7.20.5
       react-refresh: 0.18.0
-      vite: 8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)
+      vite: 8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.17)(yaml@2.9.1)
     transitivePeerDependencies:
       - supports-color
 
@@ -9925,7 +9925,7 @@ snapshots:
       strip-ansi: 5.2.0
       wcwidth: 1.0.1
 
-  orval@8.57.0(@tanstack/react-query@5.109.0(@types/react@19.3.4)(react@19.3.0))(prettier@3.10.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(zod@4.6.7):
+  orval@8.57.0(@tanstack/react-query@5.109.0(@types/react@19.3.4)(react@19.3.0))(prettier@3.10.3)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.17)(yaml@2.9.1))(zod@4.6.7):
     dependencies:
       '@commander-js/extra-typings': 15.1.0(commander@15.1.0)
       '@orval/angular': 8.57.0
@@ -9956,7 +9956,7 @@ snapshots:
       vscode-jsonrpc: 10.0.2
     optionalDependencies:
       prettier: 3.10.3
-      vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)
+      vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.17)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@faker-js/faker'
       - '@modelcontextprotocol/server'
@@ -10765,7 +10765,7 @@ snapshots:
 
   tslib@2.9.1: {}
 
-  tsx@4.23.16:
+  tsx@4.23.17:
     dependencies:
       esbuild: 0.28.2
     optionalDependencies:
@@ -10857,7 +10857,7 @@ snapshots:
 
   vary@1.1.2: {}
 
-  vite@8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1):
+  vite@8.4.6(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.17)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -10872,10 +10872,10 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       sass: 1.109.0
       terser: 5.51.4
-      tsx: 4.23.16
+      tsx: 4.23.17
       yaml: 2.9.1
 
-  vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1):
+  vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.109.0)(terser@5.51.4)(tsx@4.23.17)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -10890,7 +10890,7 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       sass: 1.109.0
       terser: 5.51.4
-      tsx: 4.23.16
+      tsx: 4.23.17
       yaml: 2.9.1
     optional: true
 
