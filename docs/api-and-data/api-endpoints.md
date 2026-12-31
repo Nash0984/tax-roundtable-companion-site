@@ -2,7 +2,7 @@
 
 All API routes are served by `artifacts/api-server/` under the `/api` mount path (`artifacts/api-server/src/app.ts`). Root `/livez`, `/healthz`, `/health`, and `/sitemap.xml` are also served directly.
 
-> **OpenAPI 3.1 Specification**: [`lib/api-spec/openapi.yaml`](../../lib/api-spec/openapi.yaml) (registered in `gitbook-docs.yaml` as `tax-roundtable-api`) documents all **44 live `/api/*` operations**, schemas, security requirements, and rate-limit responses. Regenerate TypeScript/Zod clients via `pnpm --filter @workspace/api-spec run codegen`.
+> **OpenAPI 3.1 Specification**: [`lib/api-spec/openapi.yaml`](https://github.com/Nash0984/tax-roundtable-companion-site/blob/main/lib/api-spec/openapi.yaml) (registered in `gitbook-docs.yaml` as `tax-roundtable-api`) documents all **45 `/api/*` operations**, schemas, security requirements, and rate-limit responses. Regenerate TypeScript/Zod clients via `pnpm --filter @workspace/api-spec run codegen`.
 
 ## Conventions
 

@@ -1,6 +1,6 @@
 # Privacy & Security
 
-Free Tax Prep Roundtable is built for VITA and TCE volunteers who handle sensitive taxpayer situations. The platform enforces strict boundaries so taxpayer personal data never enters the site, database, or logs.
+Free Tax Prep Navigator is built for VITA and TCE volunteers who handle sensitive taxpayer situations. The platform enforces strict boundaries so taxpayer personal data never enters the site, database, or logs.
 
 ## Data Never Stored or Displayed
 
@@ -12,13 +12,18 @@ Free Tax Prep Roundtable is built for VITA and TCE volunteers who handle sensiti
 
 Both the web app (`artifacts/tax-roundtable/src/privacy/find-taxpayer-id-numbers.ts`), the mobile companion app (`artifacts/tax-roundtable-mobile/components/ReportOutdatedModal.tsx` via `@workspace/api-zod/privacy`), and the API server (`artifacts/api-server/src/lib/privacy.ts`) block inputs matching personal detail patterns:
 
-| Pattern Type | Server Regex (`artifacts/api-server/src/lib/privacy.ts`) |
+| Pattern Type | Regex (`lib/api-zod/src/privacy.ts`) |
 | --- | --- |
 | Dashed SSN / ITIN | `\b\d{3}-\d{2}-\d{4}\b` |
 | Spaced SSN / ITIN | `\b\d{3}\s\d{2}\s\d{4}\b` |
 | EIN | `\b\d{2}-\d{7}\b` |
 | Email address | `\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b` (case-insensitive) |
 | Phone number | `\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b` |
+| Dotted SSN, or any 9 digits in a row | `\b\d{3}\.\d{2}\.\d{4}\b`, `\b\d{9}\b` |
+| Street address, PO box or rural route | pattern set in `lib/api-zod/src/privacy.ts` |
+| Person name after a cue such as "client" or "my name is" | pattern set in `lib/api-zod/src/privacy.ts` |
+
+The patterns are defined in `lib/api-zod/src/privacy.ts`, which the server re-exports. Names without a cue can be missed.
 
 When `POST /api/errata/reports` detects any match across `publication`, `page`, `whatIsWrong`, or `primarySourceUrl`, it rejects the request with HTTP `400` and error code `PII_BLOCKED`.
 
@@ -36,7 +41,7 @@ The car check sends its VIN in a `POST` body, never in the web address, so no re
 
 ## What Stays on Your Device
 
-- **Web service worker caches**: Static shell assets are cached in `roundtable-static-v1` and public read-only API reference snapshots (`/api/site/shell`, `/api/site/figures`, `/api/site/letters-and-rejects`, `/api/site/training`) in `roundtable-data-v1`. Moderator endpoints are never cached.
+- **Web service worker caches**: Static shell assets are cached in `roundtable-static-v2` and public read-only API reference snapshots (`/api/site/shell`, `/api/site/figures`, `/api/site/letters-and-rejects`, `/api/site/training`, `/api/handouts`, `/api/tipped-occupations`, `/api/immigration-statuses`) in `roundtable-data-v1`. Moderator endpoints are never cached.
 - **Web local storage**: Keeps the `roundtable.auth.signedIn` marker, optional `color-scheme` display preference, and browser-only checklist preferences (no taxpayer data).
 - **Mobile app cache**: `artifacts/tax-roundtable-mobile/` caches public reference snapshots and the optional appearance preference (`roundtable.mobile.themePreference`) on the device via `AsyncStorage`.
 

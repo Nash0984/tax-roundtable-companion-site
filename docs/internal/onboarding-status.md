@@ -19,7 +19,7 @@ Snapshot of `Nash0984/tax-roundtable-companion-site` onboarding conducted on **2
   - Added `.agents/hooks.json`, `.agents/hooks/pre-tool-guard.mjs`, and `scripts/src/agent-hooks.test.ts` (blocks `npm`/`yarn`, confirms `git push` and mutating `gcloud` commands).
   - Added `.agents/skills/gcp-release-ops/SKILL.md` and refreshed `.agents/skills/project-checks/SKILL.md`, `.agents/memory/deployment-and-database.md`, and `.agents/memory/MEMORY.md`.
   - Fixed `scripts/verify.sh` (supplies `BASE_PATH="${BASE_PATH:-/}"` for Vite builds), fixed the Node 26 step label in `.github/workflows/ci.yml`, and added `.github/CODEOWNERS` and `.github/PULL_REQUEST_TEMPLATE.md`.
-  - Aligned `AGENTS.md`, [Local Development](../platform/local-development.md), and [Deployment & Runbook](deployment-and-runbook.md) with Node 26, active GitHub Actions CI, and the live `^main$` Cloud Build auto-deploy trigger.
+  - Aligned `AGENTS.md`, [Local Development](../platform/local-development.md), and [Deployment & Runbook](../operations/deployment-and-runbook.md) with Node 26, active GitHub Actions CI, and the live `^main$` Cloud Build auto-deploy trigger.
 
 ## Owner-Gated GitHub Actions (Not Mutated Automatically)
 

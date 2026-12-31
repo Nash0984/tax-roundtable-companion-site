@@ -1,6 +1,6 @@
 # Deployment & Runbook
 
-This runbook summarizes the production infrastructure requirements and operational guardrails for Free Tax Prep Roundtable.
+This runbook summarizes the production infrastructure requirements and operational guardrails for Free Tax Prep Navigator.
 
 ## Database Updates on Deploy
 
@@ -50,7 +50,7 @@ Every push or merge to `main` on `Nash0984/tax-roundtable-companion-site` automa
 
 - Builds the root `Dockerfile` and pushes to `us-east1-docker.pkg.dev/tax-roundtable-prod/cloud-run-source-deploy/tax-roundtable-companion-site/tax-roundtable:<COMMIT_SHA>`.
 - Runs `gcloud run services update tax-roundtable --platform=managed --region=us-east1 --quiet` with the new image digest/tag.
-- **Safety gate:** GitHub Actions CI (`.github/workflows/ci.yml`) runs independently and does **not** block Cloud Build until branch protection with required status checks is enabled on `main` (see [Onboarding & Cloud Readiness](onboarding-status.md)). Always confirm CI is green and production rollout is intended before merging to `main`.
+- **Before merging:** GitHub Actions CI (`.github/workflows/ci.yml`) runs separately from Cloud Build. Confirm it is green first.
 
 ## Storage Options: Cloud SQL PostgreSQL vs. Legacy Stores
 
@@ -64,8 +64,8 @@ Every push or merge to `main` on `Nash0984/tax-roundtable-companion-site` automa
 1. **Google Cloud project & APIs**: Enable Cloud Run, Cloud Build, Artifact Registry, Cloud Storage, Secret Manager, Cloud Scheduler, Identity Toolkit, Gmail, and Google Sheets APIs (plus Firestore if using the legacy store).
 2. **Billing budget alert**: Configure a monthly budget alert (e.g., $1/month at 50%, 90%, and 100%) to verify free-tier sizing.
 3. **Private Cloud Storage bucket** *(planned/legacy reference)*: Create a bucket for shared files with uniform bucket-level access and public access prevention enabled (`SHARED_FILES_BUCKET`).
-4. **Service account**: Provision a dedicated least-privilege runtime service account (replacing the default compute SA — see [Onboarding & Cloud Readiness](onboarding-status.md)) with only the roles required by active services (`cloudsql.client`, per-secret `secretmanager.secretAccessor`, `logging.logWriter`, `monitoring.metricWriter`, `cloudtrace.agent`).
-5. **Errata_Master Google Sheet** *(planned/legacy reference)*: Create the `Errata_Master` tab with the 13 required headers documented in [Automation Jobs](automation-jobs.md), share it with the service account as Editor, and set `CORRECTIONS_SHEET_ID`.
+4. **Service account**: Provision a dedicated least-privilege runtime service account (in place of the default compute SA) with only the roles required by active services (`cloudsql.client`, per-secret `secretmanager.secretAccessor`, `logging.logWriter`, `monitoring.metricWriter`, `cloudtrace.agent`).
+5. **Errata_Master Google Sheet** *(planned/legacy reference)*: Create the `Errata_Master` tab with the 13 required headers listed in `docs/internal/automation-jobs.md`, share it with the service account as Editor, and set `CORRECTIONS_SHEET_ID`.
 6. **Moderator authentication**: Configure Firebase Authentication / Google Identity Platform with Google sign-in and add moderator accounts to the allowlist (`moderators` table). When hosting outside Google Cloud, provide the service account JSON key via `FIREBASE_SERVICE_ACCOUNT_JSON`.
 7. **Gmail read-only OAuth** *(planned/legacy reference)*: Create a Desktop OAuth client with `gmail.readonly` scope for the Roundtable list mailbox and store `gmail-oauth-client-secret` and `gmail-oauth-refresh-token` in Secret Manager.
 8. **Cloudflare Workers AI** *(planned/legacy reference)*: Create an API token with Workers AI Read/Edit permissions, store `cloudflare-api-token` in Secret Manager, and configure `CLOUDFLARE_ACCOUNT_ID`.
