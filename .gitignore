@@ -53,6 +53,9 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+.replit
+replit.md
+.replitignore
 
 # Environment files (never commit secrets)
 .env
