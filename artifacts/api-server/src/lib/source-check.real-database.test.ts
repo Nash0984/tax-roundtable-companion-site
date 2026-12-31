@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { closeNeonPool, getNeonPool } from "@workspace/db/neon";
 import { applyDbUpdates } from "@workspace/db/updates";
 import { fetchSource, runSourceCheck, type Fetched } from "./source-check";
+import { checkOffSource, listSourceChecks } from "./source-check-list";
 import { isAllowedSourceUrl } from "./source-check-rules";
 
 const adminUrl = process.env.DB_UPDATES_TEST_URL;
@@ -38,7 +39,7 @@ describe(
     const run = (sourceText: string, day: number) =>
       runSourceCheck(getNeonPool(), {
         fetch: fake(sourceText),
-        now: () => new Date(Date.UTC(2027, 0, day)),
+        now: () => new Date(Date.UTC(2026, 0, day)),
       });
 
     before(async () => {
@@ -95,6 +96,28 @@ describe(
       assert.ok(guides.rows.every((guide) => guide.source_changed_urls.includes(source)));
       const runs = await getNeonPool().query("SELECT changed FROM source_check_runs");
       assert.deepEqual(runs.rows, [{ changed: 1 }]);
+    });
+
+    it("lists the change on the desk until a moderator checks it off", async () => {
+      const listed = await listSourceChecks(getNeonPool());
+      assert.ok(listed.lastRunAt);
+      assert.equal(listed.items.length, 1);
+      const [item] = listed.items;
+      assert.equal(item.url, source);
+      assert.equal(item.status, "changed");
+      assert.ok(item.changedAt);
+      assert.ok(item.figures.length > 0);
+      assert.ok(item.guides.length > 0);
+      assert.ok(item.missingNumbers.some((missing) => missing.endsWith(": 5,300")));
+
+      assert.equal(await checkOffSource(getNeonPool(), "https://www.irs.gov/nowhere", "mod"), false);
+      assert.equal(await checkOffSource(getNeonPool(), source, "mod"), true);
+      assert.deepEqual((await listSourceChecks(getNeonPool())).items, []);
+      const guides = await getNeonPool().query(
+        "SELECT 1 FROM guides WHERE source_changed_urls @> ARRAY[$1]",
+        [source],
+      );
+      assert.equal(guides.rowCount, 0);
     });
 
     it("is allowed to download every source the site cites", async () => {

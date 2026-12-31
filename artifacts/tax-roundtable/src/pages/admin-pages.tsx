@@ -9,6 +9,7 @@ import {
   usePartnerAccess,
   type SiteShellData,
 } from "@/lib/site-data";
+import { ChangedSourcesPanel } from "./admin/changed-sources-panel";
 import { HomeTaskOrderManager, PRIMARY_HOME_TASK_SLOTS } from "./admin/home-task-order-manager";
 import { IrsCalendarMilestoneManager } from "./admin/irs-calendar-milestone-manager";
 import { RejectCodeManager } from "./admin/reject-code-manager";
@@ -119,12 +120,19 @@ export function AdminPage() {
           <span><strong>Partner event submissions</strong><small>Open the approval queue for partner calendar events.</small></span>
           <span aria-hidden="true">Review queue →</span>
         </Link>
+        <ChangedSourcesPanel sourceChecks={data.sourceChecks} canModerate={canModerate} />
         <RejectCodeManager />
         <IrsCalendarMilestoneManager />
         <SiteSettingsPanel />
         <section className="card panel stack-gap">
           <h2>Queue summary</h2>
           <ul className="plain">
+            <li>
+              <a href="#desk-changed-sources">
+                {data.sourceChecks.items.length} cited{" "}
+                {data.sourceChecks.items.length === 1 ? "source" : "sources"} to look at
+              </a>
+            </li>
             <li>
               <a href="#desk-reject-codes">
                 Manage e-file reject codes &amp; TaxSlayer fix paths

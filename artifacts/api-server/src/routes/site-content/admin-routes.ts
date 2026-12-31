@@ -1,5 +1,6 @@
 import type { IRouter } from "express";
 import type { getNeonPool } from "@workspace/db/neon";
+import { checkOffSource, listSourceChecks } from "../../lib/source-check-list";
 import { syncGroupsIoTopicSignals } from "../../lib/groupsio-topic-miner";
 import {
   isModeratorRole,
@@ -51,7 +52,7 @@ router.get("/site/moderator", async (req, res) => {
       return;
     }
 
-    const [guidesRes, correctionsRes, signalsRes, suggestionsRes, syncRes, homeTasksRes, seasonRes] =
+    const [guidesRes, correctionsRes, signalsRes, suggestionsRes, syncRes, homeTasksRes, seasonRes, sourceChecks] =
       await Promise.all([
       pool.query(
         `SELECT *, (next_review_on IS NOT NULL AND next_review_on <= CURRENT_DATE) AS review_due
@@ -90,6 +91,7 @@ router.get("/site/moderator", async (req, res) => {
          ORDER BY is_active DESC, tax_year DESC
          LIMIT 1`,
       ),
+      listSourceChecks(pool),
     ]);
 
     const activeTaxYear = Number(seasonRes.rows[0]?.tax_year ?? new Date().getFullYear());
@@ -108,6 +110,7 @@ router.get("/site/moderator", async (req, res) => {
       publishedGuides,
       drafts,
       guidesNeedingReview,
+      sourceChecks,
       corrections: correctionsRes.rows.map(mapCorrectionRow),
       homeTasks: homeTasksRes.rows.map((row) => mapHomeTaskRow(row, taskCtx)),
       topicSignals: signalsRes.rows.map((row) => ({
@@ -441,6 +444,30 @@ router.post("/admin/reject-codes/:code/deactivate", async (req, res) => {
     res.json(mapAdminRejectCodeRow(result.rows[0]));
   } catch (err) {
     handleDbError(res, err, "POST /api/admin/reject-codes/:code/deactivate");
+  }
+});
+
+router.post("/admin/source-checks/check-off", async (req, res) => {
+  try {
+    const pool = resolvePool();
+    const access = await resolvePartnerAccess(req, pool, authDeps);
+    if (!access.authenticated || !access.userId) {
+      res.status(401).json({ error: "Sign in with a moderator account to check off a source.", code: "UNAUTHORIZED" });
+      return;
+    }
+    if (!access.verifiedMember || !isModeratorRole(access.role)) {
+      res.status(403).json({ error: "Moderator access is required to check off a source.", code: "MODERATOR_REQUIRED" });
+      return;
+    }
+    const url = typeof req.body?.url === "string" ? req.body.url : "";
+    if (!url || !(await checkOffSource(pool, url, access.userId))) {
+      res.status(404).json({ error: "That source is not on the list.", code: "SOURCE_NOT_FOUND" });
+      return;
+    }
+    invalidateBootstrapCache(pool);
+    res.status(204).end();
+  } catch (err) {
+    handleDbError(res, err, "POST /api/admin/source-checks/check-off");
   }
 });
 

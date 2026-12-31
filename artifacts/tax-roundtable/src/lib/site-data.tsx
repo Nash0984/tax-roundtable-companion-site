@@ -411,7 +411,21 @@ export interface SyncStateRecord {
   lastError: string;
 }
 
+export interface SourceChecksRecord {
+  lastRunAt: string | null;
+  items: {
+    url: string;
+    status: "changed" | "unreachable" | "too_large";
+    changedAt: string | null;
+    figures: string[];
+    guides: string[];
+    corrections: string[];
+    missingNumbers: string[];
+  }[];
+}
+
 export interface ModeratorApiData {
+  sourceChecks: SourceChecksRecord;
   isSample: boolean;
   source: string;
   publishedGuides: LiveGuide[];
@@ -717,6 +731,13 @@ export async function createIrsCalendarMilestone(
   return fetchJson("api/admin/irs-calendar-milestones", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export async function checkOffSource(url: string): Promise<void> {
+  await fetchJson("api/admin/source-checks/check-off", {
+    method: "POST",
+    body: JSON.stringify({ url }),
   });
 }
 
