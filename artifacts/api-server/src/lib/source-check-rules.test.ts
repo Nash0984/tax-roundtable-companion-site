@@ -31,6 +31,7 @@ describe("source check rules", () => {
     assert.deepEqual(absentNumbers("limit is $15,300.", ["5,300"]), ["5,300"]);
     assert.deepEqual(absentNumbers("limit is $5,300.", ["5,300"]), []);
     assert.deepEqual(absentNumbers("limit is $5,300,000", ["5,300"]), ["5,300"]);
+    assert.deepEqual(absentNumbers("limit is 5", ["\\d"]), ["\\d"]);
   });
 
   it("keeps the page's own words", () => {

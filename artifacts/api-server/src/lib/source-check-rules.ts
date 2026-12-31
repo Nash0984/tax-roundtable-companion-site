@@ -78,7 +78,7 @@ export function figureNumbers(valueText: string): string[] {
 /** The numbers the text does not hold. 5,300 is not found inside 15,300. */
 export function absentNumbers(text: string, numbers: string[]): string[] {
   return numbers.filter((number) => {
-    const escaped = number.replace(/\./g, "\\.");
+    const escaped = number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return !new RegExp(`(?<!\\d[.,]?)${escaped}(?![.,]?\\d)`).test(text);
   });
 }
