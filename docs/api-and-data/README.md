@@ -30,9 +30,12 @@ If `DATABASE_URL` (and legacy `NEON_DATABASE_URL`) is missing or blank, `getNeon
 | `400` | — | Request body or query parameters failed Zod validation |
 | `404` | — | Target published guide was not found |
 | `503` | `DB_NOT_CONFIGURED` | `DATABASE_URL` (and legacy `NEON_DATABASE_URL`) is not configured |
-| `500` | `DB_ERROR` | Unexpected PostgreSQL query failure (details logged server-side) |
+| `400` | `PERSONAL_DETAILS_BLOCKED` | Search text matched a personal detail pattern |
+| `503` | `DATABASE_UNAVAILABLE` | Search or errata could not reach a configured database |
+| `503` | `DATABASE_ERROR` | A search or errata query failed |
+| `500` | `DB_ERROR` | Unexpected PostgreSQL query failure elsewhere (details logged server-side) |
 
 ## Contents
 
-- [Database Schema](database-schema.md) — Complete reference for the core schema and summary of all 35 application tables (plus `schema_migrations`), constraints, and indexes.
+- [Database Schema](database-schema.md) — Complete reference for the core schema and summary of all 36 application tables (plus `schema_migrations`), constraints, and indexes.
 - [API Endpoints](api-endpoints.md) — Request/response documentation for every route in `artifacts/api-server/`.

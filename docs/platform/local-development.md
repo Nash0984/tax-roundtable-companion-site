@@ -44,7 +44,7 @@ The relational schema and initial verified reference dataset live under `lib/db/
 - Schema migration: `lib/db/migrations/0002-relational-reference-schema.sql`
 - Reference seed data: `lib/db/seeds/0002-seed-verified-reference-data.sql`
 
-See [Database Schema](../api-and-data/database-schema.md) in the Data & API Reference space for full table definitions and constraints.
+See [Database Schema](../api-and-data/database-schema.md) for full table definitions and constraints.
 
 ## Repository Guardrails
 

@@ -11,7 +11,7 @@ Tracks tax years and filing season calendars.
 - **Constraints**: Partial unique index `tax_seasons_single_active_idx` enforces at most one row with `is_active = true`.
 
 ### `topic_areas`
-Controlled vocabulary for the Roundtable's topic areas.
+Controlled vocabulary for the site's topic areas.
 - **Primary key**: `id` (`text`)
 - **Key columns**: `name`, `description`, `sort_order`, `is_active`, `updated_at`
 
@@ -68,9 +68,9 @@ Errata and corrections to IRS training publications (such as Pub. 4012).
 | `guide_suggestions` | `id` (`uuid`) | Moderator queue of suggested guide topics and draft outlines (`status` in `('open', 'closed')`) |
 | `moderators` | `email` (`text`) | Moderator allowlist (`role` in `('owner', 'moderator', 'reviewer')`, `is_active` flag) |
 
-## Additional Tables (Migrations `0003`–`0019`)
+## Additional Tables (Migrations `0003`–`0020`)
 
-Beyond the 14 core tables from `0002` (and `schema_migrations` from `0001`), additive migrations add 21 tables for a total of 35 application tables:
+Beyond the 14 core tables from `0002` (and `schema_migrations` from `0001`), additive migrations add 22 tables for a total of 36 application tables:
 
 | Migration | Tables | Purpose |
 | --- | --- | --- |
@@ -88,3 +88,4 @@ Beyond the 14 core tables from `0002` (and `schema_migrations` from `0001`), add
 | `0017` | `tax_number_topics` | Grouping metadata for `/figures/` tax parameters |
 | `0018` | `site_pages` | Database-backed public pages (`/privacy/`, `/accessibility/`) |
 | `0019` | `tipped_occupations` | IRS qualified tipped occupation codes for Schedule 1-A |
+| `0020` | `rag_chunk_embeddings_v2` | 1536-dimension embeddings stored beside `rag_chunks` |
