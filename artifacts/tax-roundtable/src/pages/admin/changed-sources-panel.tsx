@@ -22,11 +22,11 @@ export function ChangedSourcesPanel({
   const [errorMessage, setErrorMessage] = useState("");
   const warning = runWarning(sourceChecks.lastRunAt, new Date());
 
-  async function checkOff(url: string) {
+  async function checkOff(url: string, changedAt: string) {
     setSaving(url);
     setErrorMessage("");
     try {
-      await checkOffSource(url);
+      await checkOffSource(url, changedAt);
       await queryClient.invalidateQueries({ queryKey: ["site-moderator"] });
     } catch (err) {
       setErrorMessage(formatApiError(err, "moderator").message);
@@ -86,7 +86,7 @@ export function ChangedSourcesPanel({
                   type="button"
                   className="btn btn-outline"
                   disabled={saving !== ""}
-                  onClick={() => void checkOff(item.url)}
+                  onClick={() => void checkOff(item.url, item.changedAt!)}
                 >
                   {saving === item.url ? "Saving…" : "Mark checked"}
                 </button>

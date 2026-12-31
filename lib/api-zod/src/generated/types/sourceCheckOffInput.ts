@@ -8,4 +8,6 @@
 
 export interface SourceCheckOffInput {
   url: string;
+  /** The changedAt the desk showed. A later change stays listed. */
+  changedAt: Date;
 }

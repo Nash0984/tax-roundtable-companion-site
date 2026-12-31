@@ -1745,7 +1745,8 @@ export const DeactivateAdminRejectCodeResponse = zod.object({
  * @summary Mark a changed source as checked
  */
 export const CheckOffSourceBody = zod.object({
-  "url": zod.string()
+  "url": zod.string(),
+  "changedAt": zod.coerce.date().describe('The changedAt the desk showed. A later change stays listed.')
 })
 
 export const CheckOffSourceResponse = zod.void()

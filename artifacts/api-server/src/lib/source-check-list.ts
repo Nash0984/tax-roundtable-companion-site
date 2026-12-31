@@ -59,14 +59,25 @@ export async function listSourceChecks(pool: Queryable): Promise<SourceChecks> {
   };
 }
 
-/** Returns false when the source is not one the check knows. */
-export async function checkOffSource(pool: Queryable, url: string, userId: string): Promise<boolean> {
+/**
+ * Checks off the change the moderator saw, named by its changedAt. A later change
+ * stays listed. Returns false when the source is not one the check knows.
+ */
+export async function checkOffSource(
+  pool: Queryable,
+  url: string,
+  userId: string,
+  changedAt: string,
+): Promise<boolean> {
   const updated = await pool.query(
-    `UPDATE source_checks SET checked_off_at = now(), checked_off_by = $2, newly_absent = '[]'
-     WHERE url = $1`,
-    [url, userId],
+    `UPDATE source_checks SET checked_off_at = GREATEST(checked_off_at, $3::timestamptz), checked_off_by = $2,
+       newly_absent = CASE WHEN changed_at > $3::timestamptz THEN newly_absent ELSE '[]'::jsonb END
+     WHERE url = $1
+     RETURNING COALESCE(changed_at > $3::timestamptz, false) AS newer`,
+    [url, userId, changedAt],
   );
-  if (!updated.rowCount) return false;
+  if (!updated.rows[0]) return false;
+  if (updated.rows[0].newer) return true;
   await pool.query(
     `UPDATE guides SET source_changed_urls = array_remove(source_changed_urls, $1)
      WHERE source_changed_urls @> ARRAY[$1]`,

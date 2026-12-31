@@ -110,8 +110,16 @@ describe(
       assert.ok(item.guides.length > 0);
       assert.ok(item.missingNumbers.some((missing) => missing.endsWith(": 5,300")));
 
-      assert.equal(await checkOffSource(getNeonPool(), "https://www.irs.gov/nowhere", "mod"), false);
-      assert.equal(await checkOffSource(getNeonPool(), source, "mod"), true);
+      assert.equal(await checkOffSource(getNeonPool(), "https://www.irs.gov/nowhere", "mod", item.changedAt!), false);
+      // A click on a page older than the latest change leaves that change listed.
+      assert.equal(await checkOffSource(getNeonPool(), source, "mod", "2025-01-01T00:00:00.000Z"), true);
+      const [still] = (await listSourceChecks(getNeonPool())).items;
+      assert.equal(still.changedAt, item.changedAt);
+      assert.ok(still.missingNumbers.length > 0);
+      const flagged = await getNeonPool().query("SELECT 1 FROM guides WHERE source_changed_urls @> ARRAY[$1]", [source]);
+      assert.ok(flagged.rowCount! > 0);
+
+      assert.equal(await checkOffSource(getNeonPool(), source, "mod", item.changedAt!), true);
       assert.deepEqual((await listSourceChecks(getNeonPool())).items, []);
       const guides = await getNeonPool().query(
         "SELECT 1 FROM guides WHERE source_changed_urls @> ARRAY[$1]",
@@ -150,6 +158,26 @@ describe(
       assert.equal(rows.length, 0);
     });
 
+    it("clears the flag on guides that no longer cite a source", async () => {
+      const gone = "https://www.irs.gov/replaced.pdf";
+      await getNeonPool().query(
+        "UPDATE guides SET source_changed_urls = ARRAY[$1] WHERE slug = (SELECT min(slug) FROM guides)",
+        [gone],
+      );
+      await run(allNumbers, 3);
+      const { rowCount } = await getNeonPool().query("SELECT 1 FROM guides WHERE source_changed_urls @> ARRAY[$1]", [gone]);
+      assert.equal(rowCount, 0);
+    });
+
+    it("does not count a night when most downloads failed as a finished run", async () => {
+      const before = (await listSourceChecks(getNeonPool())).lastRunAt;
+      await runSourceCheck(getNeonPool(), {
+        fetch: async () => ({ failure: "unreachable" }),
+        now: () => new Date(Date.UTC(2026, 0, 9)),
+      });
+      assert.equal((await listSourceChecks(getNeonPool())).lastRunAt, before);
+    });
+
     it("leaves an overlapping run alone", async () => {
       const holder = await getNeonPool().connect();
       try {
@@ -183,6 +211,17 @@ describe("downloading a source", () => {
       assert.deepEqual(await fetchSource("https://www.irs.gov/a", 0), { failure: "unreachable" });
       assert.ok(!requested.includes(location));
     }
+  });
+
+  it("refuses an error page that answers 200", async () => {
+    stub((url) =>
+      url.endsWith("/error")
+        ? new Response("<p>Sorry</p>")
+        : new Response(null, { status: 302, headers: { location: "https://www.govinfo.gov/error" } }),
+    );
+    assert.deepEqual(await fetchSource("https://www.govinfo.gov/content/pkg/x.htm", 0), { failure: "unreachable" });
+    stub(() => new Response("<p>Down for maintenance</p>"));
+    assert.deepEqual(await fetchSource("https://www.irs.gov/pub/irs-drop/rp-25-32.pdf", 0), { failure: "unreachable" });
   });
 
   it("stops at 100 MB", async () => {

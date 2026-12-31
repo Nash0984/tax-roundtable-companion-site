@@ -65,7 +65,7 @@ gcloud run jobs create source-check --project tax-roundtable-prod --region us-ea
   --image "$IMAGE" --command node --args dist/jobs/source-check.mjs \
   --set-secrets DATABASE_URL=database-url:latest \
   --set-cloudsql-instances tax-roundtable-prod:us-east1:tax-roundtable-db \
-  --memory 2Gi --task-timeout 1800 --max-retries 1
+  --memory 2Gi --task-timeout 6600 --max-retries 1
 
 # Run it once. The first run records what each source says and raises nothing.
 gcloud run jobs execute source-check --project tax-roundtable-prod --region us-east1 --wait

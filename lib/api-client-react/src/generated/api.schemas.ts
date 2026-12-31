@@ -1007,6 +1007,8 @@ export interface ModeratorDataResponse {
 
 export interface SourceCheckOffInput {
   url: string;
+  /** The changedAt the desk showed. A later change stays listed. */
+  changedAt: string;
 }
 
 export interface AssistantStatus {

@@ -44,6 +44,13 @@ async function readLimited(response: Response): Promise<Uint8Array | null> {
   return new Uint8Array(Buffer.concat(chunks));
 }
 
+/** Government hosts can answer 200 with an error or maintenance page. */
+function isErrorPage(url: string, address: string, body: Uint8Array): boolean {
+  if (new URL(address).pathname === "/error") return true;
+  const wantsPdf = /\.pdf$/i.test(new URL(url).pathname);
+  return wantsPdf && Buffer.from(body.subarray(0, 5)).toString() !== "%PDF-";
+}
+
 /** One download. Every address, including each redirect, must be an allowed one. */
 async function download(url: string): Promise<Fetched> {
   const signal = AbortSignal.timeout(TIME_LIMIT_MS);
@@ -63,7 +70,9 @@ async function download(url: string): Promise<Fetched> {
         return UNREACHABLE;
       }
       const body = await readLimited(response);
-      return body ? { body, contentType: response.headers.get("content-type") ?? "" } : TOO_LARGE;
+      if (!body) return TOO_LARGE;
+      if (isErrorPage(url, address, body)) return UNREACHABLE;
+      return { body, contentType: response.headers.get("content-type") ?? "" };
     }
   } catch {
     return UNREACHABLE;
@@ -213,17 +222,25 @@ export async function runSourceCheck(
     try {
       const sources = await citedSources(client);
       await client.query("DELETE FROM source_checks WHERE NOT url = ANY($1)", [[...sources.keys()]]);
-      const now = deps.now();
+      // A guide that stopped citing a changed source would otherwise stay flagged for good.
+      await client.query(`
+        UPDATE guides g SET source_changed_urls = ARRAY(
+          SELECT u FROM unnest(g.source_changed_urls) u WHERE g.sources @> jsonb_build_array(jsonb_build_object('url', u)))
+        WHERE EXISTS (
+          SELECT 1 FROM unnest(g.source_changed_urls) u WHERE NOT g.sources @> jsonb_build_array(jsonb_build_object('url', u)))`);
       const queue = [...sources];
       // Downloads overlap; the one database connection takes the results in turn.
       let saved: Promise<void> = Promise.resolve();
+      let failed = 0;
       await Promise.all(
         Array.from({ length: AT_ONCE }, async () => {
           for (let next = queue.pop(); next; next = queue.pop()) {
             const [url, figures] = next;
             const seen = await look(await deps.fetch(url), figures);
             saved = saved.then(async () => {
-              const outcome = await save(client, url, seen, now);
+              if ("failure" in seen) failed += 1;
+              // Stamped when saved, so a check-off made during the run cannot cover it.
+              const outcome = await save(client, url, seen, deps.now());
               result.checked += 1;
               if (outcome.changed) result.changed += 1;
               if (outcome.listed) result.unreachable += 1;
@@ -232,6 +249,8 @@ export async function runSourceCheck(
           }
         }),
       );
+      // Left unrecorded, so the desk warns, when most downloads failed.
+      if (failed * 2 > result.checked) return result;
       await client.query(
         `INSERT INTO source_check_runs (id, completed_at, checked, changed, unreachable)
          VALUES (1, $1, $2, $3, $4)

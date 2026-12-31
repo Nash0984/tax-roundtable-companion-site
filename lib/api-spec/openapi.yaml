@@ -1247,6 +1247,12 @@ paths:
       responses:
         "204":
           description: Marked as checked
+        "400":
+          description: Missing or invalid changedAt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Sign-in required
           content:
@@ -3561,10 +3567,14 @@ components:
             type: string
     SourceCheckOffInput:
       type: object
-      required: [url]
+      required: [url, changedAt]
       properties:
         url:
           type: string
+        changedAt:
+          type: string
+          format: date-time
+          description: The changedAt the desk showed. A later change stays listed.
     TopicSignal:
       type: object
       required:
