@@ -255,8 +255,8 @@ importers:
         specifier: ^6.0.1
         version: 6.0.1
       '@fontsource/roboto-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/source-serif-4':
         specifier: ^5.3.2
         version: 5.3.2
@@ -1423,8 +1423,8 @@ packages:
   '@fontsource/public-sans@6.0.1':
     resolution: {integrity: sha512-4Lw8/GBPAZFmGBvhi1qjmSQMEZ0eY6i1MBPHbglLetCNBV478ZGgOSoF6fqZ6J1XKjI8H1OHxPe4BVxBs3O6kQ==}
 
-  '@fontsource/roboto-mono@5.3.1':
-    resolution: {integrity: sha512-yjxz2b7hK2UgC+cL2GTslEH5lQwSiG9kjryGvUek1lySCq/3Z04k4CqDeho0CAEo/v9zGDXK7HFZ/F3tt47HsA==}
+  '@fontsource/roboto-mono@6.0.1':
+    resolution: {integrity: sha512-l18dybjEyAeyqQWxbzVDiC6Don80ZxyZhTY3uS3bxXjuRKnMII9YLbyfRpkxMl5z+ErXh7l3seqCtZHn4It6cA==}
 
   '@fontsource/source-serif-4@5.3.2':
     resolution: {integrity: sha512-HA1ODuOAOy/gNDqPIqzFA9R6d0zmqtpHVBnhZzDBfvWVodYSy57CD0V5hHdduZ+67YV6w10tZqJ2ngrUAwuWKQ==}
@@ -6684,7 +6684,7 @@ snapshots:
 
   '@fontsource/public-sans@6.0.1': {}
 
-  '@fontsource/roboto-mono@5.3.1': {}
+  '@fontsource/roboto-mono@6.0.1': {}
 
   '@fontsource/source-serif-4@5.3.2': {}
 
