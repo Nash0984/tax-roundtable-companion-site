@@ -56,6 +56,7 @@ Thumbs.db
 .replit
 replit.md
 .replitignore
+.replit-artifact/
 
 # Environment files (never commit secrets)
 .env
