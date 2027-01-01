@@ -44,7 +44,10 @@ async function main(site: string) {
       body: JSON.stringify({ question }),
       signal: AbortSignal.timeout(120_000),
     });
-    if (!response.ok) throw new Error(`"${question}" got HTTP ${response.status}`);
+    if (!response.ok) {
+      const body = (await response.text()).slice(0, 300);
+      throw new Error(`The live assistant refused "${question}" with HTTP ${response.status}: ${body}`);
+    }
     replies.push((await response.json()) as Reply);
     await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
