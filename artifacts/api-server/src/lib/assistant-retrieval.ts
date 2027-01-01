@@ -573,6 +573,24 @@ export function addSiteWords(question: string, synonyms: readonly { phrase: stri
   return [question, ...extra].join(" ");
 }
 
+// A question about another year: matches "in 2025", "last year's" and "two years ago", rejects "this year".
+const OTHER_YEAR_PATTERN = /\b20\d{2}\b|\b(?:last|prior|previous|earlier|next|past)\s+(?:tax\s+)?years?\b|\byears?\s+ago\b/i;
+
+/**
+ * Drops a tax figure for another year when the same figure for the year being filed is there too.
+ * Someone who names no year is asking about the returns filed now.
+ */
+export function keepCurrentYearFigures<T extends { kind: string; section: string; taxYear: number | null }>(
+  items: readonly T[],
+  question: string,
+  year: number,
+): T[] {
+  if (OTHER_YEAR_PATTERN.test(question)) return [...items];
+  const figure = (item: T) => item.section.replace(/^Tax Year \d{4} /, "");
+  const current = new Set(items.filter((item) => item.kind === "tax_parameter" && item.taxYear === year).map(figure));
+  return items.filter((item) => item.kind !== "tax_parameter" || item.taxYear === year || !current.has(figure(item)));
+}
+
 export async function retrieveGroundedEvidence(
   question: string,
   requestedTaxYear?: number,
@@ -801,7 +819,7 @@ export async function retrieveGroundedEvidence(
     queryTerms.map((term) => [term, docs.filter((doc) => doc.counts.has(term)).length]),
   );
 
-  const ranked = docs
+  const scored = docs
     .map(({ candidate, counts, length }) => {
       const bm25 = queryTerms.reduce((total, term) => {
         const freq = counts.get(term) ?? 0;
@@ -818,9 +836,10 @@ export async function retrieveGroundedEvidence(
     })
     .filter((entry) => entry.score >= 1.1)
     .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+    .map(({ candidate }) => candidate);
+  const ranked = keepCurrentYearFigures(scored, question, requestedTaxYear ?? activeTaxYear).slice(0, limit);
 
-  const evidence: EvidenceRecord[] = ranked.map(({ candidate }, index) => ({
+  const evidence: EvidenceRecord[] = ranked.map((candidate, index) => ({
     label: `S${index + 1}`,
     id: candidate.id,
     kind: candidate.kind,
