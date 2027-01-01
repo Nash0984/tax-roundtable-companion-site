@@ -322,6 +322,7 @@ export function createCalendarRouter(
         pool.query(
           `SELECT tax_year, filing_season_year, is_active, season_opens_on, filing_deadline_on, annual_review_on, notes
            FROM tax_seasons
+           WHERE is_active = true
            ORDER BY tax_year DESC`,
         ),
         pool.query(

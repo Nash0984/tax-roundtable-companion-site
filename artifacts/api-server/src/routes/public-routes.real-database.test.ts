@@ -205,7 +205,8 @@ describe(
 
     it("serves the calendar with the site locator link", async () => {
       const body = await getJson("/api/calendar");
-      const season = body.taxSeasons.find((s: Json) => s.taxYear === 2026);
+      assert.deepEqual(body.taxSeasons.map((s: Json) => s.taxYear), [2026], "only the current filing season shows");
+      const season = body.taxSeasons[0];
       const ids = season.milestones.map((m: Json) => m.id);
       assert.ok(ids.includes("ty2026-federal-filing-deadline"));
       assert.ok(!ids.includes("ty2026-vita-hotline-opens"));
