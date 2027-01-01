@@ -52,6 +52,18 @@ Every push or merge to `main` on `Nash0984/tax-roundtable-companion-site` automa
 - Runs `gcloud run services update tax-roundtable --platform=managed --region=us-east1 --quiet` with the new image digest/tag.
 - **Before merging:** GitHub Actions CI (`.github/workflows/ci.yml`) runs separately from Cloud Build. Confirm it is green first.
 
+## Assistant Privacy Detector
+
+The assistant requires the self-hosted Presidio detector in `artifacts/pii-detector/`. Configure it as a private Cloud Run sidecar on the `tax-roundtable` service before deploying API code that calls it:
+
+- Build the detector image from `artifacts/pii-detector/Dockerfile`; its Python and model dependencies are pinned in `pyproject.toml` and `uv.lock`.
+- Keep the Node API as the only ingress container. The detector listens on port `3000`; use its `/healthz` startup probe and make the API container depend on the detector.
+- Set `PRESIDIO_ANALYZER_URL=http://127.0.0.1:3000` on the API container. The API rejects any non-loopback detector URL and returns `503` without retrieval or model calls if screening is unavailable.
+- The English and multilingual spaCy models are MIT-licensed. Do not add the GPL-licensed Spanish model without legal approval.
+- The detector returns only a yes/no result and does not log or persist request text. Allocate and verify enough memory for both models, then measure sidecar memory and request latency before increasing the API service's maximum scale; the sidecar memory is billed for every API instance.
+
+Cloud Run has not been changed by this code update. If the sidecar is not configured first, the rest of the site can serve, but assistant requests will fail closed with a retryable privacy-screening error.
+
 ## Nightly Source Check
 
 The job downloads every source cited by a tax number, guide or publication correction. Changed or unreachable sources appear under "Changed sources" on the moderator desk. The desk warns when no run has finished for 48 hours.

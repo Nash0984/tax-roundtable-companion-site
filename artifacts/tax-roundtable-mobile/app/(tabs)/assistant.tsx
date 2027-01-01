@@ -15,7 +15,10 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
 import { streamAssistantAnswer, type AssistantCitation } from "@/lib/roundtable-api";
-import { buildVerifiedAssistantHistory } from "@/lib/assistant-stream";
+import {
+  AssistantRequestError,
+  buildVerifiedAssistantHistory,
+} from "@/lib/assistant-stream";
 import { useRoundtable } from "@/lib/roundtable-context";
 import {
   containsPersonalDetails,
@@ -136,6 +139,20 @@ export default function AssistantScreen() {
         );
       }
     } catch (err) {
+      if (err instanceof AssistantRequestError && err.code === "PRIVACY_BLOCKED") {
+        setMessages((prev) => prev.filter((message) => message.id !== userMsg.id));
+        setPrivacyError(err.message);
+        return;
+      }
+      if (
+        err instanceof AssistantRequestError &&
+        err.code === "PRIVACY_SCREENING_UNAVAILABLE"
+      ) {
+        setMessages((prev) => prev.filter((message) => message.id !== userMsg.id));
+        setInput(text);
+        setPrivacyError(err.message);
+        return;
+      }
       const msg =
         err instanceof Error && err.name === "AbortError"
           ? "Stopped."

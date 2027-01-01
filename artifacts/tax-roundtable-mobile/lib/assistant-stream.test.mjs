@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildVerifiedAssistantHistory, getAssistantDelta } from "./assistant-stream.ts";
+import {
+  assistantRequestError,
+  buildVerifiedAssistantHistory,
+  getAssistantDelta,
+} from "./assistant-stream.ts";
 
 describe("mobile assistant stream protocol", () => {
   it("accepts only verified delta events", () => {
@@ -29,5 +33,23 @@ describe("mobile assistant stream protocol", () => {
       "Question five",
     ]);
     assert.equal(history[1].answer.length, 1200);
+  });
+
+  it("maps privacy responses to safe messages without reflecting submitted text", () => {
+    const blocked = assistantRequestError(422, {
+      code: "PRIVACY_BLOCKED",
+      error: "Question contained Jane Example.",
+    });
+    assert.equal(blocked.code, "PRIVACY_BLOCKED");
+    assert.match(blocked.message, /Remove those details/i);
+    assert.doesNotMatch(blocked.message, /Jane Example/);
+
+    const unavailable = assistantRequestError(503, {
+      code: "PRIVACY_SCREENING_UNAVAILABLE",
+      error: "Question content leaked from an internal error.",
+    });
+    assert.equal(unavailable.code, "PRIVACY_SCREENING_UNAVAILABLE");
+    assert.match(unavailable.message, /was not sent to the model/i);
+    assert.doesNotMatch(unavailable.message, /leaked/i);
   });
 });

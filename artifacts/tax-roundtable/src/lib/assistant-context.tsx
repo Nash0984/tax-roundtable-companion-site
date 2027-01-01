@@ -188,6 +188,17 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           );
         } else {
           const apiError = formatApiError(err, "assistant");
+          if (apiError.code === "PRIVACY_BLOCKED") {
+            setTurns((prev) => prev.filter((t) => t.id !== turnId));
+            setWarning(apiError.message);
+            return false;
+          }
+          if (apiError.code === "PRIVACY_SCREENING_UNAVAILABLE") {
+            setTurns((prev) => prev.filter((t) => t.id !== turnId));
+            setDraftQuestion(text);
+            setWarning(apiError.message);
+            return false;
+          }
           setTurns((prev) =>
             prev.map((t) =>
               t.id === turnId ? { ...t, stage: "error", errorMessage: apiError.message } : t,

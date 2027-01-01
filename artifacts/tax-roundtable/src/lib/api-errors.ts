@@ -1,5 +1,6 @@
 import {
   ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
+  ASSISTANT_PRIVACY_SCREENING_UNAVAILABLE_MESSAGE,
   PERSONAL_DETAILS_BLOCKED_MESSAGE,
 } from "@workspace/api-zod/privacy";
 
@@ -14,6 +15,7 @@ export type ApiErrorCode =
   | "DB_ERROR"
   | "INVALID_QUESTION"
   | "PRIVACY_BLOCKED"
+  | "PRIVACY_SCREENING_UNAVAILABLE"
   | "PAYLOAD_TOO_LARGE"
   | "INVALID_JSON"
   | "BAD_REQUEST"
@@ -83,6 +85,7 @@ function isNetworkError(error: unknown): boolean {
 export function isRetryableApiError(error: unknown): boolean {
   if (error instanceof ApiRequestError) {
     if (error.code === "DB_NOT_CONFIGURED") return false;
+    if (error.code === "PRIVACY_SCREENING_UNAVAILABLE") return true;
     if (error.code === "DB_ERROR" || error.code === "INTERNAL_SERVER_ERROR") return true;
     return error.status >= 500 && error.status !== 503;
   }
@@ -137,6 +140,14 @@ export function formatApiError(
           title: "Question blocked for taxpayer privacy",
           message: ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
           retryable: false,
+          code,
+        };
+
+      case "PRIVACY_SCREENING_UNAVAILABLE":
+        return {
+          title: "Privacy check temporarily unavailable",
+          message: ASSISTANT_PRIVACY_SCREENING_UNAVAILABLE_MESSAGE,
+          retryable: true,
           code,
         };
 

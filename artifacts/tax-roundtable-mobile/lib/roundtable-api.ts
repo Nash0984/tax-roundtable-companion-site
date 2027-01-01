@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { fetch as expoFetch } from "expo/fetch";
-import { getAssistantDelta } from "./assistant-stream";
+import { assistantRequestError, getAssistantDelta } from "./assistant-stream";
 
 export interface TaxParameterItem {
   id: string;
@@ -272,12 +272,8 @@ export async function streamAssistantAnswer(options: {
   });
 
   if (!response.ok) {
-    let errText = `Assistant request failed (HTTP ${response.status}).`;
-    try {
-      const errJson = (await response.json()) as { error?: string };
-      if (errJson.error) errText = errJson.error;
-    } catch {}
-    throw new Error(errText);
+    const errorPayload: unknown = await response.json().catch(() => null);
+    throw assistantRequestError(response.status, errorPayload);
   }
 
   const reader = response.body?.getReader();

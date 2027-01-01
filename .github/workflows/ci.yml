@@ -16,7 +16,7 @@ jobs:
   checks:
     name: Audit dependencies, validate GitBook, typecheck, tests, and production builds
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     # A throwaway database, so the database and route tests run on every pull request.
     services:
@@ -36,6 +36,18 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.15"
+          enable-cache: true
+          cache-dependency-glob: artifacts/pii-detector/uv.lock
+
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -47,6 +59,16 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Install privacy detector dependencies and pinned language models
+        working-directory: artifacts/pii-detector
+        run: uv sync --locked --group dev
+
+      - name: Test privacy detector API and language models
+        working-directory: artifacts/pii-detector
+        env:
+          PRESIDIO_PERSON_SCORE_THRESHOLD: "0.5"
+        run: uv run --no-sync pytest
 
       - name: Audit dependencies for high-severity vulnerabilities
         run: pnpm run audit:deps

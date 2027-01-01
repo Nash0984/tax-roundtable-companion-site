@@ -1,4 +1,4 @@
-import { Router, type IRouter, type Response } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
 import { z } from "zod";
 import { NeonNotConfiguredError } from "@workspace/db/neon";
 import {
@@ -9,7 +9,9 @@ import {
 import {
   containsPersonalDetails,
   ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
+  ASSISTANT_PRIVACY_SCREENING_UNAVAILABLE_MESSAGE,
 } from "../lib/privacy";
+import { assistantPersonNameDetector } from "../lib/presidio-person-name-detector";
 import {
   resolveConfiguredLlmProvider,
   SUPPORTED_LLM_PROVIDERS,
@@ -40,6 +42,49 @@ const EMPTY_VERIFICATION = {
 
 const NOT_COVERED_MESSAGE =
   "The sources on this site do not answer that question. Check IRS.gov, or ask a site coordinator. The closest sources are below.";
+
+async function allowAssistantInput(
+  req: Request,
+  res: Response,
+  texts: string[],
+): Promise<boolean> {
+  if (texts.some(containsPersonalDetails)) {
+    req.log.warn(
+      { code: "PRIVACY_BLOCKED" },
+      "Assistant rejected content containing personal details",
+    );
+    res.status(422).json({
+      error: ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
+      code: "PRIVACY_BLOCKED",
+    });
+    return false;
+  }
+
+  try {
+    if (!(await assistantPersonNameDetector.detect(texts))) {
+      return true;
+    }
+    req.log.warn(
+      { code: "PRIVACY_BLOCKED" },
+      "Assistant rejected content containing a likely person name",
+    );
+    res.status(422).json({
+      error: ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
+      code: "PRIVACY_BLOCKED",
+    });
+    return false;
+  } catch {
+    req.log.error(
+      { code: "PRIVACY_SCREENING_UNAVAILABLE" },
+      "Assistant request blocked because privacy screening failed",
+    );
+    res.status(503).json({
+      error: ASSISTANT_PRIVACY_SCREENING_UNAVAILABLE_MESSAGE,
+      code: "PRIVACY_SCREENING_UNAVAILABLE",
+    });
+    return false;
+  }
+}
 
 function handleAssistantDbError(res: Response, err: unknown): void {
   if (err instanceof NeonNotConfiguredError) {
@@ -99,14 +144,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
     return;
   }
 
-  if (containsPersonalDetails(question)) {
-    req.log.warn({ code: "PRIVACY_BLOCKED" }, "Assistant rejected question containing personal details");
-    res.status(422).json({
-      error: ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
-      code: "PRIVACY_BLOCKED",
-    });
-    return;
-  }
+  if (!(await allowAssistantInput(req, res, [question]))) return;
 
   let evidence;
   try {
@@ -269,19 +307,11 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
   }
 
   const history = parsed.data.history ?? [];
-  if (
-    containsPersonalDetails(question) ||
-    history.some(
-      (turn) => containsPersonalDetails(turn.question) || containsPersonalDetails(turn.answer),
-    )
-  ) {
-    req.log.warn({ code: "PRIVACY_BLOCKED" }, "Assistant stream rejected question containing personal details");
-    res.status(422).json({
-      error: ASSISTANT_PRIVACY_BLOCKED_MESSAGE,
-      code: "PRIVACY_BLOCKED",
-    });
-    return;
-  }
+  const privacyScreeningTexts = [
+    question,
+    ...history.flatMap((turn) => [turn.question, turn.answer]),
+  ];
+  if (!(await allowAssistantInput(req, res, privacyScreeningTexts))) return;
 
   res.status(200);
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");

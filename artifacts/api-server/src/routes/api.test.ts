@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import http, { type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { after, afterEach, before, describe, it, mock } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it, mock } from "node:test";
 import express from "express";
 import { closeNeonPool, getNeonPool } from "@workspace/db/neon";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@workspace/api-zod";
 import app from "../app";
 import { apiNotFoundHandler, errorHandler } from "../middlewares/error-handler";
+import { assistantPersonNameDetector } from "../lib/presidio-person-name-detector";
 import { createSiteContentRouter } from "./site-content";
 
 async function startServer(
@@ -1331,6 +1332,19 @@ describe("API server endpoints", () => {
   });
 
   describe("POST /api/assistant/ask", () => {
+    let personNameDecision: boolean | Error;
+    let screenedInputs: string[][];
+
+    beforeEach(() => {
+      personNameDecision = false;
+      screenedInputs = [];
+      mock.method(assistantPersonNameDetector, "detect", async (texts: string[]) => {
+        screenedInputs.push(texts);
+        if (personNameDecision instanceof Error) throw personNameDecision;
+        return personNameDecision;
+      });
+    });
+
     it("rejects empty, whitespace-only, overlong, or invalid-year questions with 400", async () => {
       const invalidBodies = [
         {},
@@ -1373,6 +1387,43 @@ describe("API server endpoints", () => {
         const body = (await res.json()) as { code: string };
         assert.equal(body.code, "PRIVACY_BLOCKED");
       }
+    });
+
+    it("blocks uncued person names before retrieval and does not echo the question", async () => {
+      personNameDecision = true;
+      const question = "Can Jane qualify for the Earned Income Tax Credit?";
+
+      const res = await fetch(`${baseUrl}/api/assistant/ask`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+
+      assert.equal(res.status, 422);
+      assert.deepEqual(await res.json(), {
+        error:
+          "Your question or earlier conversation may include a taxpayer or client name, street address, taxpayer ID, email, or phone number. Remove those details or clear the conversation and try again. Automatic checks may miss some details.",
+        code: "PRIVACY_BLOCKED",
+      });
+      assert.deepEqual(screenedInputs, [[question]]);
+    });
+
+    it("fails closed before retrieval when the name detector is unavailable", async () => {
+      personNameDecision = new Error("Failed while analyzing Jane Example.");
+      const question = "Can Jane qualify for the Earned Income Tax Credit?";
+
+      const res = await fetch(`${baseUrl}/api/assistant/ask`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+
+      assert.equal(res.status, 503);
+      const body = (await res.json()) as { error: string; code: string };
+      assert.equal(body.code, "PRIVACY_SCREENING_UNAVAILABLE");
+      assert.match(body.error, /was not sent to the model/i);
+      assert.doesNotMatch(JSON.stringify(body), /Jane/);
+      assert.deepEqual(screenedInputs, [[question]]);
     });
 
     it("returns 503 DB_NOT_CONFIGURED when database is unconfigured", async () => {
@@ -1448,6 +1499,58 @@ describe("API server endpoints", () => {
       assert.match(parsed.evidence[0]?.text ?? "", /\$5,300/);
       assert.match(parsed.message, /Automated answers are unavailable/);
       assert.doesNotMatch(parsed.message, /credential|secret/i);
+    });
+  });
+
+  describe("POST /api/assistant/ask/stream", () => {
+    let personNameDecision: boolean | Error;
+    let screenedInputs: string[][];
+
+    beforeEach(() => {
+      personNameDecision = false;
+      screenedInputs = [];
+      mock.method(assistantPersonNameDetector, "detect", async (texts: string[]) => {
+        screenedInputs.push(texts);
+        if (personNameDecision instanceof Error) throw personNameDecision;
+        return personNameDecision;
+      });
+    });
+
+    it("screens current and earlier conversation text before opening the event stream", async () => {
+      personNameDecision = true;
+      const payload = {
+        question: "What credit applies?",
+        history: [{ question: "Can Jane qualify?", answer: "The sources do not say." }],
+      };
+
+      const res = await fetch(`${baseUrl}/api/assistant/ask/stream`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      assert.equal(res.status, 422);
+      assert.notEqual(res.headers.get("content-type"), "text/event-stream; charset=utf-8");
+      assert.equal(((await res.json()) as { code: string }).code, "PRIVACY_BLOCKED");
+      assert.deepEqual(screenedInputs, [[
+        payload.question,
+        payload.history[0].question,
+        payload.history[0].answer,
+      ]]);
+    });
+
+    it("returns a retryable screening error before sending stream headers", async () => {
+      personNameDecision = new Error("Analyzer unavailable.");
+
+      const res = await fetch(`${baseUrl}/api/assistant/ask/stream`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question: "What is the qualifying relative gross income limit?" }),
+      });
+
+      assert.equal(res.status, 503);
+      assert.notEqual(res.headers.get("content-type"), "text/event-stream; charset=utf-8");
+      assert.equal(((await res.json()) as { code: string }).code, "PRIVACY_SCREENING_UNAVAILABLE");
     });
   });
 });

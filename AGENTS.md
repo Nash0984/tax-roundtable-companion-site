@@ -9,6 +9,7 @@ A live, PostgreSQL-backed reference site for VITA and TCE volunteers, providing 
 ## Monorepo Layout
 
 - `artifacts/api-server` (`@workspace/api-server`) — Express 5 API server (`pg` Pool via `@workspace/db/neon`, Zod validation, Pino logging, port `8080`).
+- `artifacts/pii-detector` — Private Python 3.12 Presidio sidecar for English and multilingual person-name screening.
 - `artifacts/tax-roundtable` (`@workspace/tax-roundtable`) — React 19 + Vite 8 + TanStack Query + Wouter + Tailwind CSS v4 + USWDS web app (port `20756`).
 - `artifacts/tax-roundtable-mobile` (`@workspace/tax-roundtable-mobile`) — Expo / React Native mobile companion app.
 - `lib/db` (`@workspace/db`) — PostgreSQL connection pool (`src/neon.ts`), SQL migrations (`migrations/`), and seeds (`seeds/`).
@@ -32,6 +33,7 @@ A live, PostgreSQL-backed reference site for VITA and TCE volunteers, providing 
 
 - **Zero hardcoded dates, years, or lists**: Active tax season, available tax years, topic areas, starter sets, home tasks, assistant starter prompts, Groups.io link, site copy, and review-due status must all be driven from PostgreSQL.
 - **Privacy protection on client and server**: Taxpayer IDs (SSN/ITIN/EIN), email addresses, and phone numbers are blocked before search or errata submission (`artifacts/tax-roundtable/src/privacy/find-taxpayer-id-numbers.ts` and `artifacts/api-server/src/lib/privacy.ts`). Never weaken these filters.
+- **Assistant name screening**: The API screens the current question and supplied conversation history with the private Presidio sidecar before retrieval or model calls. The sidecar returns only a boolean, receives traffic over loopback, and does not log or persist request text. English and multilingual spaCy models are MIT-licensed; do not replace them with a GPL-licensed model without legal approval.
 - **Verified HTTPS links only**: External IRS publications and starter links must require `https://`.
 - **Learning & RAG scope**: Cover both VITA/TCE volunteer workflows and broader individual-filing guidance, keeping official IRS requirements distinct from commercial examples.
 - **Calendar scope**: National IRS tax dates and partner events only — never local site appointments or volunteer shifts (link to the official IRS VITA/TCE site locator separately).
@@ -46,6 +48,7 @@ A live, PostgreSQL-backed reference site for VITA and TCE volunteers, providing 
 See `.env.example` for the full list of variables read by active code (never commit `.env` or `.env.*`; mount production secrets via Cloud Secret Manager `--set-secrets`):
 
 - **Core**: `DATABASE_URL` (Cloud SQL Unix socket or PostgreSQL TCP; `NEON_DATABASE_URL` fallback), `FIREBASE_PROJECT_ID`, `PORT`, `BASE_PATH`, `NODE_ENV`, `STATIC_PUBLIC_DIR`, `LOG_LEVEL`, `API_PROXY_TARGET` (default `http://localhost:8080`), `CORS_ALLOWED_ORIGINS`, `ENABLE_RATE_LIMIT_IN_TEST`, `APPLY_DB_UPDATES`, `DB_DIR` (folder holding `migrations/` and `seeds/`), `DB_UPDATES_TEST_URL` (throwaway PostgreSQL for the update tests, which skip without it).
+- **Assistant privacy**: `PRESIDIO_ANALYZER_URL` points to the loopback Presidio sidecar (example `http://127.0.0.1:3000`). The API rejects non-loopback destinations and blocks assistant processing if the detector is missing or unavailable.
 - **Assistant LLM & Embeddings**: `LLM_PROVIDER` (`gemini`|`openai`|`anthropic`|`openai-compatible`), `LLM_MODEL`, `LLM_THINKING_LEVEL` (Gemini 3 and later, default `high`), `LLM_BASE_URL`, `LLM_ALLOWED_HOSTS`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_COMPATIBLE_API_KEY`, `EMBEDDING_PROVIDER` (`openai`|`gemini`), `EMBEDDING_MODEL`, `OPENAI_BASE_URL`, `GEMINI_BASE_URL`, `RULES_API_BASE_URL`, `RULES_API_ALLOWED_HOSTS`.
 - **Groups.io**: `GROUPS_IO_API_KEY`, `GROUPS_IO_GROUP_NAME`, `GUIDE_SUGGESTION_THRESHOLD`.
 - **Mobile (`@workspace/tax-roundtable-mobile`)**: `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_DOMAIN`, `PORT` (default `3000`, `24498` in dev), `BASE_PATH` (`/mobile/`).
@@ -67,3 +70,5 @@ pnpm run test
 NODE_ENV=production pnpm --filter @workspace/api-server run build
 NODE_ENV=production PORT=20756 BASE_PATH=/ pnpm --filter @workspace/tax-roundtable run build
 ```
+
+GitHub Actions also installs the locked Python detector dependencies and runs its API and real-model tests on every push and pull request.

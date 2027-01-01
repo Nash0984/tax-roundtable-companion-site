@@ -97,6 +97,13 @@ describe("formatApiError", () => {
     assert.equal(privacy.retryable, false);
     assert.match(privacy.message, /Automatic checks may miss some details/i);
 
+    const unavailable = formatApiError(
+      new ApiRequestError("raw", 503, "PRIVACY_SCREENING_UNAVAILABLE"),
+      "assistant",
+    );
+    assert.equal(unavailable.retryable, true);
+    assert.match(unavailable.message, /was not sent to the model/i);
+
     const network = formatApiError(new TypeError("Failed to fetch"), "bootstrap");
     assert.equal(network.retryable, true);
     assert.equal(network.code, undefined);
@@ -116,6 +123,10 @@ describe("isRetryableApiError", () => {
   it("does not retry DB_NOT_CONFIGURED or 4xx ApiRequestErrors", () => {
     assert.equal(isRetryableApiError(new ApiRequestError("msg", 503, "DB_NOT_CONFIGURED")), false);
     assert.equal(isRetryableApiError(new ApiRequestError("msg", 400, "PII_BLOCKED")), false);
+    assert.equal(
+      isRetryableApiError(new ApiRequestError("msg", 503, "PRIVACY_SCREENING_UNAVAILABLE")),
+      true,
+    );
     assert.equal(isRetryableApiError(new ApiRequestError("msg", 404, "GUIDE_NOT_FOUND")), false);
   });
 

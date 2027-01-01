@@ -23,11 +23,6 @@ const NAME_CONTEXT_PATTERN = new RegExp(
   String.raw`\b(?:my\s+name\s+is|name\s*(?:is|:|=)|(?:my\s+)?(?:client|taxpayer|filer|spouse|dependent|preparer|claimant)(?:\s+(?:is|named))?)\s*[:,=]?\s+(?<candidate>[^,.;!?\n]{1,120})`,
   "giu",
 );
-const NAME_SUBJECT_TOKEN = String.raw`[\p{Lu}\p{Lt}][\p{Ll}\p{M}'’.-]+`;
-const NAME_SUBJECT_PATTERN = new RegExp(
-  String.raw`\b(?:[Cc]an|[Cc]ould|[Ww]ould|[Ss]hould|[Dd]oes|[Dd]id|[Ww]ill|[Mm]ay|[Mm]ight|[Ii]s|[Ww]as|[Hh]as|[Hh]ave|[Hh]ad)\s+(?<candidate>${NAME_SUBJECT_TOKEN}(?:\s+${NAME_SUBJECT_TOKEN})?)\s+(?=(?:qualif\w*|eligib\w*|claim\w*|fil\w*|receiv\w*|take\w*|deduct\w*|use|apply|count|include|exclude|report|owe|pay|earn|support|work|need\w*|want\w*|married|single|a\s+dependent|an\s+eligible)\b)`,
-  "gu",
-);
 const NAME_WORD_PATTERN = /\p{L}[\p{L}\p{M}'’.-]*/gu;
 const COMMON_TAX_STATUS_WORDS = new Set([
   "child",
@@ -56,6 +51,9 @@ export const PERSONAL_DETAILS_BLOCKED_MESSAGE =
 
 export const ASSISTANT_PRIVACY_BLOCKED_MESSAGE =
   "Your question or earlier conversation may include a taxpayer or client name, street address, taxpayer ID, email, or phone number. Remove those details or clear the conversation and try again. Automatic checks may miss some details.";
+
+export const ASSISTANT_PRIVACY_SCREENING_UNAVAILABLE_MESSAGE =
+  "The assistant could not complete its privacy check, so your question was not sent to the model. Try again shortly.";
 
 export const PERSONAL_DETAILS_GUIDANCE =
   "Do not enter taxpayer or client names, street addresses, taxpayer IDs, email addresses, or phone numbers. Automatic checks may miss some details.";
@@ -99,18 +97,6 @@ function hasContextualPersonName(text: string): boolean {
   return false;
 }
 
-function hasUncuedPersonName(text: string): boolean {
-  for (const match of text.matchAll(NAME_SUBJECT_PATTERN)) {
-    const firstWord = match.groups?.candidate?.match(NAME_WORD_PATTERN)?.[0];
-    if (firstWord && !COMMON_TAX_STATUS_WORDS.has(firstWord.toLowerCase())) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-// shortcut: uncued names outside common subject/action patterns can be missed; broaden after measuring false positives.
 export function containsPersonalDetails(text: string): boolean {
   return (
     looksLikeTaxpayerIdNumber(text) ||
@@ -120,7 +106,6 @@ export function containsPersonalDetails(text: string): boolean {
     PO_BOX_PATTERN.test(text) ||
     RURAL_ROUTE_PATTERN.test(text) ||
     CONTEXTUAL_ADDRESS_PATTERN.test(text) ||
-    hasContextualPersonName(text) ||
-    hasUncuedPersonName(text)
+    hasContextualPersonName(text)
   );
 }

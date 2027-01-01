@@ -35,9 +35,6 @@ describe("containsPersonalDetails", () => {
       "Taxpayer named Joaquín needs to check a credit.",
       "Taxpayer named María O’Neill needs to check a credit.",
       "My name is Maya.",
-      "Can Jane qualify for the Earned Income Tax Credit?",
-      "Would Jane Doe claim the child tax credit?",
-      "Is María eligible for the child tax credit?",
       "Please mail the form to 123 Main Street.",
       "My home address is 42 Oak.",
       "The client's address is at 42 Oak.",
@@ -47,6 +44,15 @@ describe("containsPersonalDetails", () => {
     ]) {
       assert.equal(containsPersonalDetails(text), true, text);
     }
+  });
+
+  it("leaves uncued name recognition to the server-side name detector", () => {
+    assert.equal(
+      containsPersonalDetails("Can Jane qualify for the Earned Income Tax Credit?"),
+      false,
+    );
+    assert.equal(containsPersonalDetails("Would Jane Doe claim the child tax credit?"), false);
+    assert.equal(containsPersonalDetails("Is María eligible for the child tax credit?"), false);
   });
 
   it("does not block common tax phrases as names or addresses", () => {
