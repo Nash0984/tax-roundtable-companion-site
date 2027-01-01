@@ -132,7 +132,7 @@ Run it by hand with `node scripts/src/assistant-eval.ts`. The questions are in `
 
 Production alerting uses Google Cloud Monitoring (`app=tax-roundtable`, `env=prod`, `managed_by=gcloud`) with an email notification channel (`Roundtable Site Alerts (Email)`) and 30-minute auto-close on recovery.
 
-- **Uptime check**: `Roundtable Health Check (/api/healthz)` polls `https://tax-roundtable.cloud.run/api/healthz` every 5 minutes (10s timeout, SSL validation on) from `USA_VIRGINIA`, `USA_IOWA`, and `USA_OREGON`, requiring HTTP `200` and `"database":"connected"`.
+- **Uptime check**: `Roundtable Health Check (/api/healthz)` polls `https://free-tax-prep-navigator.cloud.run/api/healthz` every 5 minutes (10s timeout, SSL validation on) from `USA_VIRGINIA`, `USA_IOWA`, and `USA_OREGON`, requiring HTTP `200` and `"database":"connected"`.
 
 | Policy | Severity | Signal & Threshold | Triage |
 | --- | --- | --- | --- |

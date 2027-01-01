@@ -93,7 +93,7 @@ describe("LLM provider adapter", () => {
     assert.throws(() => assertOutboundHostAllowed("https://evil.example.com/v1", ["api.openai.com"]), /allowlist/);
   });
 
-  it("defaults each direct provider to its economical model and ignores Replit-only proxy vars", () => {
+  it("defaults each direct provider to its economical model and ignores legacy integration proxy vars", () => {
     assert.equal(DEFAULT_LLM_MODELS.gemini, "gemini-4-hydrogen");
     assert.equal(DEFAULT_LLM_MODELS.openai, "gpt-6-luna");
     assert.equal(DEFAULT_LLM_MODELS.anthropic, "claude-haiku-5-5");

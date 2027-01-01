@@ -4,7 +4,7 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "dev": "EXPO_PUBLIC_API_URL=\"${EXPO_PUBLIC_API_URL:-https://tax-roundtable.cloud.run}\" pnpm exec expo start --port \"${PORT:-24498}\"",
+    "dev": "EXPO_PUBLIC_API_URL=\"${EXPO_PUBLIC_API_URL:-https://free-tax-prep-navigator.cloud.run}\" pnpm exec expo start --port \"${PORT:-24498}\"",
     "android": "pnpm exec expo start --android",
     "config:check": "pnpm exec expo config --type public --json > /dev/null",
     "deps:check": "pnpm exec expo install --check",

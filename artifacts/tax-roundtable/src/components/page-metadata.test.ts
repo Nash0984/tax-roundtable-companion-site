@@ -65,11 +65,11 @@ describe("page metadata", () => {
   });
 
   it("normalizes per-route canonical URLs", () => {
-    assert.equal(canonicalUrlForPath("/"), "https://tax-roundtable.cloud.run/");
-    assert.equal(canonicalUrlForPath("/tools"), "https://tax-roundtable.cloud.run/tools/");
+    assert.equal(canonicalUrlForPath("/"), "https://free-tax-prep-navigator.cloud.run/");
+    assert.equal(canonicalUrlForPath("/tools"), "https://free-tax-prep-navigator.cloud.run/tools/");
     assert.equal(
       canonicalUrlForPath("/handouts/you-owe-now-what?print=1"),
-      "https://tax-roundtable.cloud.run/handouts/you-owe-now-what/",
+      "https://free-tax-prep-navigator.cloud.run/handouts/you-owe-now-what/",
     );
   });
 

@@ -9,7 +9,7 @@ info:
 servers:
   - url: /api
     description: Relative API path (local dev and same-origin web)
-  - url: https://tax-roundtable.cloud.run/api
+  - url: https://free-tax-prep-navigator.cloud.run/api
     description: Production API
 tags:
   - name: health

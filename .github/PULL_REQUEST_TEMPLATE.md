@@ -2,7 +2,7 @@
 
 <!-- Briefly describe what changed and why. -->
 
-> **Production deploy notice:** Merging to `main` immediately triggers Cloud Build (`rmgpgab-tax-roundtable-us-east1-Nash0984-tax-roundtable-compoqt`) and deploys to live Cloud Run at `https://tax-roundtable.cloud.run`. Confirm GitHub Actions CI is green and production rollout is intended before merging.
+> **Production deploy notice:** Merging to `main` immediately triggers Cloud Build (`rmgpgab-tax-roundtable-us-east1-Nash0984-tax-roundtable-compoqt`) and deploys to live Cloud Run at `https://free-tax-prep-navigator.cloud.run`. Confirm GitHub Actions CI is green and production rollout is intended before merging.
 
 ## Verification Checklist
 

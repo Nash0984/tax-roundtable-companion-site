@@ -77,5 +77,5 @@ async function main(site: string, file: string) {
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  await main(process.argv[2] ?? "https://tax-roundtable.cloud.run", `./${process.argv[3] || "assistant-eval.json"}`);
+  await main(process.argv[2] ?? "https://free-tax-prep-navigator.cloud.run", `./${process.argv[3] || "assistant-eval.json"}`);
 }

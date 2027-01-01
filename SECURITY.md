@@ -8,11 +8,11 @@ Report security issues privately via GitHub Security Advisories:
 https://github.com/Nash0984/tax-roundtable-companion-site/security/advisories/new
 
 Our machine-readable security contact record is published at:
-https://tax-roundtable.cloud.run/.well-known/security.txt
+https://free-tax-prep-navigator.cloud.run/.well-known/security.txt
 
 ## Scope and Live Environment
 
-- Production site and API: `https://tax-roundtable.cloud.run` (Google Cloud Run, `tax-roundtable-prod`, `us-east1`).
+- Production site and API: `https://free-tax-prep-navigator.cloud.run` (Google Cloud Run, `tax-roundtable-prod`, `us-east1`).
 - Single live PostgreSQL 16 database (`tax_roundtable`). Do not run destructive testing or automated load tests against production.
 
 ## Zero-PII Boundary

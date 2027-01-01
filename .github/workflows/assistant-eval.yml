@@ -41,4 +41,4 @@ jobs:
       - name: Ask and score
         env:
           QUESTIONS: ${{ inputs.questions }}
-        run: node scripts/src/assistant-eval.ts https://tax-roundtable.cloud.run "$QUESTIONS"
+        run: node scripts/src/assistant-eval.ts https://free-tax-prep-navigator.cloud.run "$QUESTIONS"

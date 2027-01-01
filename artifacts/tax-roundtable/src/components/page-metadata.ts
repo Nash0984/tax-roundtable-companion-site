@@ -21,7 +21,7 @@ export interface FormattedPageMetadata extends PageMetadata {
 }
 
 export const DEFAULT_SITE_TITLE = "Free Tax Prep Navigator";
-export const CANONICAL_ORIGIN = "https://tax-roundtable.cloud.run";
+export const CANONICAL_ORIGIN = "https://free-tax-prep-navigator.cloud.run";
 
 export function canonicalUrlForPath(pathname: string, origin = CANONICAL_ORIGIN): string {
   const cleanOrigin = origin.replace(/\/+$/, "");

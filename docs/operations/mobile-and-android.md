@@ -9,7 +9,7 @@ pnpm --filter @workspace/tax-roundtable-mobile run dev
 pnpm --filter @workspace/tax-roundtable-mobile run android
 ```
 
-By default, `dev` sets `EXPO_PUBLIC_API_URL=https://tax-roundtable.cloud.run` and listens on `PORT` (default `24498`). Override `EXPO_PUBLIC_API_URL` or `EXPO_PUBLIC_DOMAIN` when testing against a local API server.
+By default, `dev` sets `EXPO_PUBLIC_API_URL=https://free-tax-prep-navigator.cloud.run` and listens on `PORT` (default `24498`). Override `EXPO_PUBLIC_API_URL` or `EXPO_PUBLIC_DOMAIN` when testing against a local API server.
 
 ## Checks
 
@@ -61,13 +61,13 @@ You can build the full React Native app directly with `expo prebuild --platform 
 
 ```bash
 cd artifacts/tax-roundtable-mobile
-CI=1 EXPO_PUBLIC_API_URL=https://tax-roundtable.cloud.run pnpm exec expo prebuild --platform android --no-install
+CI=1 EXPO_PUBLIC_API_URL=https://free-tax-prep-navigator.cloud.run pnpm exec expo prebuild --platform android --no-install
 cd android && ./gradlew assembleRelease
 ```
 
 ## Android App Links and Digital Asset Links
 
-`artifacts/tax-roundtable-mobile/app.json` configures verified HTTPS `intentFilters` for `https://tax-roundtable.cloud.run` paths `/figures`, `/letters-and-rejects`, and `/assistant`, backed by Expo Router redirects in `app/figures.tsx`, `app/letters-and-rejects.tsx`, and `app/assistant.tsx` that land on the matching tab.
+`artifacts/tax-roundtable-mobile/app.json` configures verified HTTPS `intentFilters` for `https://free-tax-prep-navigator.cloud.run` paths `/figures`, `/letters-and-rejects`, and `/assistant`, backed by Expo Router redirects in `app/figures.tsx`, `app/letters-and-rejects.tsx`, and `app/assistant.tsx` that land on the matching tab.
 
 The app also supports **System / Light / Dark** appearance modes (`lib/theme-context.tsx`), synced to `StatusBar` and the dark splash screen in `app.json`.
 
@@ -85,7 +85,7 @@ The API server serves `GET /.well-known/assetlinks.json` using the `ANDROID_APP_
      --update-env-vars="^@^ANDROID_APP_SHA256_CERT_FINGERPRINTS=<PREVIEW_SHA256>,<PLAY_APP_SIGNING_SHA256>" \
      --quiet
    ```
-4. Verify `https://tax-roundtable.cloud.run/.well-known/assetlinks.json` returns `delegate_permission/common.handle_all_urls` for `com.taxroundtable.mobile`.
+4. Verify `https://free-tax-prep-navigator.cloud.run/.well-known/assetlinks.json` returns `delegate_permission/common.handle_all_urls` for `com.taxroundtable.mobile`.
 
 ## Companion web page and PWA install
 

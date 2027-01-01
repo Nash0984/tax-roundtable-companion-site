@@ -15,7 +15,7 @@ on:
         description: Backend API URL bundled into the app
         type: string
         required: false
-        default: https://tax-roundtable.cloud.run
+        default: https://free-tax-prep-navigator.cloud.run
   push:
     tags:
       - "mobile-v*"
@@ -80,7 +80,7 @@ jobs:
         working-directory: artifacts/tax-roundtable-mobile
         env:
           CI: "1"
-          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || 'https://tax-roundtable.cloud.run' }}
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || 'https://free-tax-prep-navigator.cloud.run' }}
         run: pnpm exec expo prebuild --platform android --no-install
 
       - name: Prepare Android signing keystore if secrets are configured
@@ -111,7 +111,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_TYPE: ${{ inputs.artifact_type }}
-          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || 'https://tax-roundtable.cloud.run' }}
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || 'https://free-tax-prep-navigator.cloud.run' }}
         run: |
           if [ "${EVENT_NAME}" = "push" ]; then
             ./gradlew assembleRelease bundleRelease --no-daemon

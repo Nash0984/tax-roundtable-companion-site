@@ -10,7 +10,10 @@ describe("sitemap helpers", () => {
   });
 
   it("accepts only plain host names", () => {
-    assert.equal(sitemapOrigin("tax-roundtable.cloud.run"), "https://tax-roundtable.cloud.run");
+    assert.equal(
+      sitemapOrigin("free-tax-prep-navigator.cloud.run"),
+      "https://free-tax-prep-navigator.cloud.run",
+    );
     assert.equal(sitemapOrigin("localhost:8080"), "https://localhost:8080");
     assert.equal(sitemapOrigin("evil.example/<script>"), null);
     assert.equal(sitemapOrigin("javascript:alert(1)"), null);

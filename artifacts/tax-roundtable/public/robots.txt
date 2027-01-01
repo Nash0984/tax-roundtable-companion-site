@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://tax-roundtable.cloud.run/sitemap.xml
+Sitemap: https://free-tax-prep-navigator.cloud.run/sitemap.xml

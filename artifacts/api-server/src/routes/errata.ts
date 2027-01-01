@@ -107,7 +107,7 @@ export function createErrataRouter(deps: ErrataRouterDeps = {}): IRouter {
          LIMIT 50`,
       );
 
-      const baseUrl = "https://tax-roundtable.cloud.run";
+      const baseUrl = "https://free-tax-prep-navigator.cloud.run";
       const itemsXml = result.rows
         .map(fillFigures)
         .map((row: Record<string, unknown>) => {

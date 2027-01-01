@@ -2,7 +2,7 @@
 
 Independent field reference, effective-dated tax figures, and cited IRS guidance for free community tax preparation volunteers, including VITA, TCE, and partner programs.
 
-Live site: [https://tax-roundtable.cloud.run](https://tax-roundtable.cloud.run)
+Live site: [https://free-tax-prep-navigator.cloud.run](https://free-tax-prep-navigator.cloud.run)
 
 ## What It Includes
 
@@ -73,7 +73,7 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for development standards and [SECURITY
 
 ## Deployment
 
-Production deploys to Google Cloud Run at `https://tax-roundtable.cloud.run`. Before merging changes to `main`:
+Production deploys to Google Cloud Run at `https://free-tax-prep-navigator.cloud.run`. Before merging changes to `main`:
 
 1. Verify `pnpm test`, `pnpm run build`, and `pnpm run audit:deps` pass locally and in CI.
 2. Avoid changing existing JSON contract keys or enum values without updating Zod schemas and tests together.

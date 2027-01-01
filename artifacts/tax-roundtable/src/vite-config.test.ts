@@ -35,7 +35,6 @@ async function resolveConfig(
 ) {
   setEnvironment({
     NODE_ENV: 'production',
-    REPL_ID: undefined,
     PORT: undefined,
     BASE_PATH: '/tax-roundtable/',
     ...environment,
@@ -69,34 +68,34 @@ test('serve config assigns valid PORT boundaries to dev and preview servers', as
   }
 });
 
-test('serve config requires PORT', async () => {
-  await assert.rejects(
-    resolveConfig('serve', { PORT: undefined }),
-    /PORT environment variable is required/,
-  );
+test('serve config defaults PORT to 3000 when unset', async () => {
+  const config = await resolveConfig('serve', { PORT: undefined });
+
+  assert.equal(config.server?.port, 3000);
+  assert.equal(config.preview?.port, 3000);
 });
 
-test('serve config rejects invalid PORT values', async (t) => {
+test('serve config falls back to port 3000 for invalid PORT values', async (t) => {
   for (const port of ['0', '65536', '1.5', 'not-a-port']) {
-    await t.test(`rejects PORT=${port}`, async () => {
-      await assert.rejects(
-        resolveConfig('serve', { PORT: port }),
-        new RegExp(`Invalid PORT value: "${port}"`),
-      );
+    await t.test(`falls back for PORT=${port}`, async () => {
+      const config = await resolveConfig('serve', { PORT: port });
+
+      assert.equal(config.server?.port, 3000);
+      assert.equal(config.preview?.port, 3000);
     });
   }
 });
 
-test('build config requires BASE_PATH without requiring PORT', async () => {
-  await assert.rejects(
-    resolveConfig('build', { BASE_PATH: undefined, PORT: undefined }),
-    /BASE_PATH environment variable is required/,
-  );
+test('build config defaults BASE_PATH to / without requiring PORT', async () => {
+  const config = await resolveConfig('build', { BASE_PATH: undefined, PORT: undefined });
+
+  assert.equal(config.base, '/');
+  assert.equal(config.server?.port, undefined);
 });
 
-test('serve config requires BASE_PATH', async () => {
-  await assert.rejects(
-    resolveConfig('serve', { BASE_PATH: undefined, PORT: '5173' }),
-    /BASE_PATH environment variable is required/,
-  );
+test('serve config defaults BASE_PATH to /', async () => {
+  const config = await resolveConfig('serve', { BASE_PATH: undefined, PORT: '5173' });
+
+  assert.equal(config.base, '/');
+  assert.equal(config.server?.port, 5173);
 });

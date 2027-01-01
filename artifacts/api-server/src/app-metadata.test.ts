@@ -50,8 +50,8 @@ describe("initial guide HTML metadata", () => {
 
   it("escapes guide metadata, updates canonical and og:url, and applies the correct crawler directive", () => {
     const html = `<title>old</title>
-      <link rel="canonical" href="https://tax-roundtable.cloud.run/" />
-      <meta property="og:url" content="https://tax-roundtable.cloud.run/" />
+      <link rel="canonical" href="https://free-tax-prep-navigator.cloud.run/" />
+      <meta property="og:url" content="https://free-tax-prep-navigator.cloud.run/" />
       <meta name="description" content="old" />
       <meta name="robots" content="index, follow" />
       <meta property="og:title" content="old" />
@@ -63,12 +63,18 @@ describe("initial guide HTML metadata", () => {
       `Print: A <Guide> | Roundtable`,
       `Use Form 13614-C & review the <source>.`,
       true,
-      "https://tax-roundtable.cloud.run/guides/intake/print/",
+      "https://free-tax-prep-navigator.cloud.run/guides/intake/print/",
     );
 
     assert.match(updated, /<title>Print: A &lt;Guide&gt; \| Roundtable<\/title>/);
-    assert.match(updated, /rel="canonical" href="https:\/\/tax-roundtable\.cloud\.run\/guides\/intake\/print\/"/);
-    assert.match(updated, /property="og:url" content="https:\/\/tax-roundtable\.cloud\.run\/guides\/intake\/print\/"/);
+    assert.match(
+      updated,
+      /rel="canonical" href="https:\/\/free-tax-prep-navigator\.cloud\.run\/guides\/intake\/print\/"/,
+    );
+    assert.match(
+      updated,
+      /property="og:url" content="https:\/\/free-tax-prep-navigator\.cloud\.run\/guides\/intake\/print\/"/,
+    );
     assert.match(updated, /name="description" content="Use Form 13614-C &amp; review the &lt;source&gt;."/);
     assert.match(updated, /name="robots" content="noindex, nofollow"/);
     assert.match(updated, /property="og:title" content="Print: A &lt;Guide&gt; \| Roundtable"/);
@@ -76,10 +82,16 @@ describe("initial guide HTML metadata", () => {
   });
 
   it("updates canonical and og:url standalone", () => {
-    const html = `<link rel="canonical" href="https://tax-roundtable.cloud.run/" /><meta property="og:url" content="https://tax-roundtable.cloud.run/" />`;
-    const updated = updatePageCanonical(html, "https://tax-roundtable.cloud.run/tools/");
-    assert.match(updated, /rel="canonical" href="https:\/\/tax-roundtable\.cloud\.run\/tools\/"/);
-    assert.match(updated, /property="og:url" content="https:\/\/tax-roundtable\.cloud\.run\/tools\/"/);
+    const html = `<link rel="canonical" href="https://free-tax-prep-navigator.cloud.run/" /><meta property="og:url" content="https://free-tax-prep-navigator.cloud.run/" />`;
+    const updated = updatePageCanonical(html, "https://free-tax-prep-navigator.cloud.run/tools/");
+    assert.match(
+      updated,
+      /rel="canonical" href="https:\/\/free-tax-prep-navigator\.cloud\.run\/tools\/"/,
+    );
+    assert.match(
+      updated,
+      /property="og:url" content="https:\/\/free-tax-prep-navigator\.cloud\.run\/tools\/"/,
+    );
   });
 
   it("updates static route titles with the current site title without duplicating the home title", () => {
@@ -103,7 +115,8 @@ describe("initial guide HTML metadata", () => {
 describe("CORS origin allow-list and site title cache", () => {
   it("allows same-origin, Cloud Run production, and localhost in non-production while blocking arbitrary origins", () => {
     assert.equal(isAllowedCorsOrigin(undefined), true);
-    assert.equal(isAllowedCorsOrigin("https://tax-roundtable.cloud.run"), true);
+    assert.equal(isAllowedCorsOrigin("https://free-tax-prep-navigator.cloud.run"), true);
+    assert.equal(isAllowedCorsOrigin("https://tax-roundtable.cloud.run"), false);
     assert.equal(isAllowedCorsOrigin("http://localhost:20756"), true);
     assert.equal(isAllowedCorsOrigin("https://evil.example.com"), false);
     assert.equal(isAllowedCorsOrigin("not-a-valid-url"), false);
@@ -157,7 +170,7 @@ describe("RFC 9116 security.txt builder", () => {
     );
     assert.match(
       body,
-      /^Canonical: https:\/\/tax-roundtable\.cloud\.run\/\.well-known\/security\.txt$/m,
+      /^Canonical: https:\/\/free-tax-prep-navigator\.cloud\.run\/\.well-known\/security\.txt$/m,
     );
     assert.match(body, /^Preferred-Languages: en, es$/m);
     assert.match(body, /^Expires: 2027-12-31T23:59:59Z$/m);

@@ -165,7 +165,7 @@
   ],
   "links": [
     { "id": "pub-5683-vita-tce-scope", "title": "Pub. 5683 — VITA/TCE partner and site coordinator handbook", "kind": "starter-link", "url": "https://www.irs.gov/pub/irs-pdf/p5683.pdf", "description": "Official IRS publication, revised October 2026." },
-    { "id": "taxslayer-practice-lab", "title": "TaxSlayer VITA/TCE Practice Lab", "kind": "starter-link", "url": "https://vita.taxslayerpro.com/IRSTraining", "description": "Official practice environment for VITA/TCE volunteers. This read-only Replit preview is not connected to it." },
+    { "id": "taxslayer-practice-lab", "title": "TaxSlayer VITA/TCE Practice Lab", "kind": "starter-link", "url": "https://vita.taxslayerpro.com/IRSTraining", "description": "Official practice environment for VITA/TCE volunteers. This read-only preview is not connected to it." },
     { "id": "irs-volunteer-alerts", "title": "IRS Quality and tax alerts for volunteer programs", "kind": "starter-link", "url": "https://www.irs.gov/individuals/quality-and-tax-alerts-for-irs-volunteer-programs", "description": "Official IRS page for current and prior volunteer alerts; it currently lists VTA 2027-01." },
     { "id": "irs-vita-tce-grants", "title": "IRS VITA and TCE grants", "kind": "starter-link", "url": "https://www.irs.gov/individuals/irs-vita-and-tce-grants", "description": "Official IRS grant program information." },
     { "id": "taxslayer-support", "title": "TaxSlayer VITA/TCE Springboard", "kind": "starter-link", "url": "https://vita.taxslayerpro.com/", "description": "Official support portal and knowledge base. The publicly linked Pro Desktop guide is from 2024; confirm the current edition in the portal." },

@@ -99,15 +99,15 @@ describe("mobile lookup and web tool URL builder", () => {
 
   it("validates web tool URLs strictly", () => {
     assert.equal(
-      buildWebToolUrl("https://tax-roundtable.cloud.run", "/tools/"),
-      "https://tax-roundtable.cloud.run/tools/",
+      buildWebToolUrl("https://free-tax-prep-navigator.cloud.run", "/tools/"),
+      "https://free-tax-prep-navigator.cloud.run/tools/",
     );
     assert.equal(
       buildWebToolUrl("http://localhost:8080", "/prwora/"),
       "http://localhost:8080/prwora/",
     );
     assert.equal(buildWebToolUrl("http://example.com", "/tools/"), null);
-    assert.equal(buildWebToolUrl("https://tax-roundtable.cloud.run", "//evil.example"), null);
+    assert.equal(buildWebToolUrl("https://free-tax-prep-navigator.cloud.run", "//evil.example"), null);
     assert.equal(buildWebToolUrl("not-a-url", "/tools/"), null);
   });
 });

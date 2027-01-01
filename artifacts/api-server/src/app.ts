@@ -38,7 +38,7 @@ function replaceMetaContent(html: string, attribute: "name" | "property", key: s
   return html.replace(pattern, (_tag, before: string, after: string) => `${before}${escapedContent}${after}`);
 }
 
-const CANONICAL_ORIGIN = "https://tax-roundtable.cloud.run";
+export const CANONICAL_ORIGIN = "https://free-tax-prep-navigator.cloud.run";
 
 function canonicalUrlForPath(pathname: string): string {
   const trimmed = pathname.trim().replace(/^\/+|\/+$/g, "");
@@ -171,7 +171,7 @@ export function isAllowedCorsOrigin(origin: string | undefined): boolean {
   }
 
   const normalized = parsed.origin.toLowerCase();
-  const allowed = new Set<string>(["https://tax-roundtable.cloud.run"]);
+  const allowed = new Set<string>([CANONICAL_ORIGIN]);
 
   const explicit = process.env["CORS_ALLOWED_ORIGINS"] ?? "";
   for (const item of explicit.split(",")) {
@@ -392,7 +392,7 @@ export function buildSecurityTxt(expiresIso = "2027-12-31T23:59:59Z"): string {
   return [
     "Contact: https://github.com/Nash0984/tax-roundtable-companion-site/security/advisories/new",
     "Policy: https://github.com/Nash0984/tax-roundtable-companion-site/blob/main/SECURITY.md",
-    "Canonical: https://tax-roundtable.cloud.run/.well-known/security.txt",
+    `Canonical: ${CANONICAL_ORIGIN}/.well-known/security.txt`,
     "Preferred-Languages: en, es",
     `Expires: ${expiresIso}`,
     "",

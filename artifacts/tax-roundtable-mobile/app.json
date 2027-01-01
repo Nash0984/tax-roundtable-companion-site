@@ -25,17 +25,17 @@
           "data": [
             {
               "scheme": "https",
-              "host": "tax-roundtable.cloud.run",
+              "host": "free-tax-prep-navigator.cloud.run",
               "pathPrefix": "/figures"
             },
             {
               "scheme": "https",
-              "host": "tax-roundtable.cloud.run",
+              "host": "free-tax-prep-navigator.cloud.run",
               "pathPrefix": "/letters-and-rejects"
             },
             {
               "scheme": "https",
-              "host": "tax-roundtable.cloud.run",
+              "host": "free-tax-prep-navigator.cloud.run",
               "pathPrefix": "/assistant"
             }
           ],
@@ -63,7 +63,7 @@
       ]
     ],
     "extra": {
-      "productionApiUrl": "https://tax-roundtable.cloud.run",
+      "productionApiUrl": "https://free-tax-prep-navigator.cloud.run",
       "router": {
         "asyncRoutes": {
           "web": true

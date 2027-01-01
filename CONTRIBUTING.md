@@ -1,6 +1,6 @@
 # Contributing to Free Tax Prep Roundtable
 
-Thank you for helping improve Free Tax Prep Roundtable (`https://tax-roundtable.cloud.run`).
+Thank you for helping improve Free Tax Prep Roundtable (`https://free-tax-prep-navigator.cloud.run`).
 
 ## Prerequisites
 
