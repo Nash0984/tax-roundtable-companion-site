@@ -394,4 +394,5 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "seeds/0050-add-plain-question-search-words.sql" },
   { file: "migrations/0021-source-checks.sql" },
   { file: "seeds/0051-cite-the-2025-law-for-amended-statutes.sql" },
+  { file: "seeds/0052-hold-three-unsupported-corrections.sql" },
 ];
