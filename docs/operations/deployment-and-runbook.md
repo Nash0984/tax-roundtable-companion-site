@@ -101,7 +101,7 @@ gcloud run jobs update source-check --region us-east1 --image <the image built i
 
 After each production deploy, the "Assistant evaluation" workflow asks the live assistant 28 fixed volunteer questions. The run summary lists each result. It fails when an expected source is not retrieved, a raw `{{param:...}}` placeholder appears, or fewer than 40% of questions get a checked answer.
 
-Run it by hand with `node scripts/src/assistant-eval.ts`. The questions are in `scripts/src/assistant-eval.json`. Each run costs 28 model questions, and the assistant allows 30 in 15 minutes.
+Run it by hand with `node scripts/src/assistant-eval.ts`. The questions are in `scripts/src/assistant-eval.json`. To ask 28 others, start the workflow by hand and pick `assistant-eval-second-set.json`. Each run costs 28 model questions, and the assistant allows 30 in 15 minutes.
 
 ## Storage Options: Cloud SQL PostgreSQL vs. Legacy Stores
 

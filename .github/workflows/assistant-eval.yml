@@ -5,13 +5,14 @@ on:
   check_run:
     types: [completed]
   workflow_dispatch:
+    inputs:
+      questions:
+        description: Question file
+        type: choice
+        options: [assistant-eval.json, assistant-eval-second-set.json]
 
 permissions:
   contents: read
-
-concurrency:
-  group: assistant-eval
-  cancel-in-progress: true
 
 jobs:
   evaluate:
@@ -21,6 +22,10 @@ jobs:
        github.event.check_run.conclusion == 'success' &&
        github.event.check_run.check_suite.head_branch == 'main')
     name: Ask the live assistant
+    # On the job, so that the skipped runs other checks start do not cancel a real one.
+    concurrency:
+      group: assistant-eval
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -34,4 +39,6 @@ jobs:
           package-manager-cache: false
 
       - name: Ask and score
-        run: node scripts/src/assistant-eval.ts
+        env:
+          QUESTIONS: ${{ inputs.questions }}
+        run: node scripts/src/assistant-eval.ts https://tax-roundtable.cloud.run "$QUESTIONS"
