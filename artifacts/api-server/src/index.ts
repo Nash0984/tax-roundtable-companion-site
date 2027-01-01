@@ -24,11 +24,15 @@ const dbDir =
   process.env["DB_DIR"] ??
   path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../lib/db");
 
-try {
-  await updateDatabaseOnStartup(dbDir);
-} catch (err) {
-  logger.fatal({ err }, "Database update failed and was rolled back; not starting");
-  process.exit(1);
+if (process.env["DATABASE_URL"] || process.env["NEON_DATABASE_URL"]) {
+  try {
+    await updateDatabaseOnStartup(dbDir);
+  } catch (err) {
+    logger.fatal({ err }, "Database update failed and was rolled back; not starting");
+    process.exit(1);
+  }
+} else {
+  logger.warn("DATABASE_URL not set — skipping startup database updates");
 }
 
 const server = app.listen(port, "0.0.0.0", (err) => {

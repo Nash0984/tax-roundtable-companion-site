@@ -1,0 +1,8 @@
+{
+  "name": "Free Tax Prep Navigator",
+  "description": "Independent field reference, tax-year figures, and cited IRS guidance for free community tax preparation volunteers, including VITA, TCE, and partner programs.",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

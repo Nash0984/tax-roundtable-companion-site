@@ -8,6 +8,6 @@
     "./privacy": "./src/privacy.ts"
   },
   "dependencies": {
-    "zod": "catalog:"
+    "zod": "^4.6.6"
   }
 }

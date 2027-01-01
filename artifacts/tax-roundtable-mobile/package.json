@@ -16,15 +16,15 @@
   "devDependencies": {
     "@expo-google-fonts/inter": "^0.4.0",
     "@stardazed/streams-text-encoding": "^1.0.2",
-    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-query": "^5.109.0",
     "@types/react": "~19.3.4",
     "@ungap/structured-clone": "^1.4.1",
-    "@workspace/api-client-react": "workspace:*",
-    "@workspace/api-zod": "workspace:*",
+    "@workspace/api-client-react": "*",
+    "@workspace/api-zod": "*",
     "create-launch": "0.4.1",
-    "tsx": "catalog:",
+    "tsx": "^4.23.17",
     "typescript": "~6.0.3",
-    "zod": "catalog:",
+    "zod": "^4.6.6",
     "zod-validation-error": "^3.4.0"
   },
   "dependencies": {

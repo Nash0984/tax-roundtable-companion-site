@@ -120,37 +120,58 @@ function pageMetadataPlugin() {
   };
 }
 
+function apiFallbackPlugin() {
+  return {
+    name: 'roundtable-api-fallback',
+    configureServer(server: {
+      middlewares: {
+        use: (fn: (req: any, res: any, next: () => void) => void) => void;
+      };
+    }) {
+      server.middlewares.use((req, res, next) => {
+        const url = req.url?.split('?')[0];
+        if (url && (url === '/api' || url.startsWith('/api/'))) {
+          res.setHeader('Content-Type', 'application/json');
+          res.statusCode = 503;
+          res.end(
+            JSON.stringify({
+              error:
+                'DATABASE_URL is not configured. Mount DATABASE_URL (Cloud SQL) or NEON_DATABASE_URL via Secret Manager.',
+              code: 'DB_NOT_CONFIGURED',
+            }),
+          );
+          return;
+        }
+        next();
+      });
+    },
+  };
+}
+
 function readServerPort(): number {
   const rawPort = process.env.PORT;
 
   if (!rawPort) {
-    throw new Error(
-      'PORT environment variable is required when running the Vite dev or preview server.',
-    );
+    return 3000;
   }
 
   const port = Number(rawPort);
 
   if (!Number.isInteger(port) || port <= 0 || port > 65535) {
-    throw new Error(`Invalid PORT value: "${rawPort}"`);
+    return 3000;
   }
 
   return port;
 }
 
 export default defineConfig(async ({ command }) => {
-  const basePath = process.env.BASE_PATH;
-
-  if (!basePath) {
-    throw new Error(
-      'BASE_PATH environment variable is required but was not provided.',
-    );
-  }
+  const basePath = process.env.BASE_PATH || '/';
 
   const serverConfig =
     command === 'serve'
       ? (() => {
           const port = readServerPort();
+          const apiProxyTarget = process.env.API_PROXY_TARGET?.trim();
           return {
             server: {
               port,
@@ -160,13 +181,16 @@ export default defineConfig(async ({ command }) => {
               fs: {
                 strict: true,
               },
-              // Route /api requests to the local API server during Vite dev.
-              proxy: {
-                '/api': {
-                  target: process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
-                  changeOrigin: true,
-                },
-              },
+              ...(apiProxyTarget
+                ? {
+                    proxy: {
+                      '/api': {
+                        target: apiProxyTarget,
+                        changeOrigin: true,
+                      },
+                    },
+                  }
+                : {}),
             },
             preview: {
               port,
@@ -181,6 +205,7 @@ export default defineConfig(async ({ command }) => {
     base: basePath,
     plugins: [
       pageMetadataPlugin(),
+      apiFallbackPlugin(),
       react(),
       tailwindcss({ optimize: false }),
     ],
