@@ -301,7 +301,7 @@ function TrainingPageContent({ data }: { data: SiteShellData & SiteTrainingData 
                 </div>
               </div>
               <div className="card">
-                <ul className="bullets">
+                <ul className="content-bullets">
                   <li>
                     <strong>Fictional information only:</strong> Use made-up names, dates of birth,
                     and test SSNs. Never enter real taxpayer information in Practice Lab.

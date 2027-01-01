@@ -10,10 +10,10 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: var(--r);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field);
   background: var(--surface);
   color: var(--navy);
   font: inherit;
@@ -35,7 +35,7 @@
 .figures-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 4px;
   background: var(--surface);
 }
 .figures-table {
@@ -72,24 +72,28 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 32px;
-  padding: 0 9px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--head);
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid var(--field);
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
 }
-.figures-action-btn:hover { background: var(--b5); border-color: var(--blue-solid); }
+.figures-action-btn:hover { background: var(--b5); border-color: var(--blue-solid); color: var(--navy); }
 .figures-action-btn.is-ai {
   background: var(--navy-solid);
   border-color: var(--navy-solid);
   color: #ffffff;
 }
-.figures-action-btn.is-ai:hover { opacity: 0.92; }
+.figures-action-btn.is-ai:hover {
+  background: var(--ed-cta-hover, var(--blue-solid));
+  border-color: var(--ed-cta-hover, var(--blue-solid));
+  color: #ffffff;
+}
 
 @media print {
   .site-header, .site-footer, .peer-bar, .offline-bar, .subnav-tabs, .floating-assistant,
@@ -102,11 +106,11 @@
 
 /* E-File Reject Code Lookup & Hot Topics */
 .reject-code-pill {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--mono);
   font-size: 0.92rem;
   font-weight: 700;
   padding: 3px 10px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--b5);
   color: var(--navy);
 }
@@ -204,7 +208,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 16px;
-  border-radius: 12px;
+  border-radius: 4px;
   border: 1px solid var(--line);
   background: var(--surface);
 }
@@ -264,14 +268,14 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
+  border-radius: 4px;
+  border: 1px solid var(--line2);
   background: var(--head);
   color: var(--blue);
   font-size: 0.78rem;
   font-weight: 600;
   text-decoration: none;
-  min-height: 28px;
+  min-height: 36px;
 }
 .hot-topic-chip:hover {
   border-color: var(--blue);
@@ -309,12 +313,12 @@
   appearance: none;
   flex: none;
   scroll-snap-align: start;
-  border: 1px solid var(--line);
-  background: var(--head);
+  border: 1px solid var(--field);
+  background: var(--surface);
   color: var(--ink);
-  border-radius: 999px;
-  padding: 7px 13px;
-  font-size: 0.85rem;
+  border-radius: 4px;
+  padding: 7px 14px;
+  font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
   min-height: 44px;
@@ -322,7 +326,7 @@
   position: relative;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.tools-tab:hover { border-color: var(--navy-solid); }
+.tools-tab:hover { border-color: var(--navy-solid); background: var(--b5); color: var(--navy); }
 .tools-tab.is-active,
 .tools-tab[aria-selected="true"] {
   background: var(--navy-solid);
@@ -373,7 +377,7 @@
   display: inline-flex;
   align-items: center;
   padding: 2px 9px;
-  border-radius: 999px;
+  border-radius: 4px;
   font-size: 0.76rem;
   font-weight: 700;
   line-height: 1.5;
@@ -494,10 +498,11 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 36px;
   padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--head);
+  border-radius: 4px;
+  border: 1px solid var(--field);
+  background: var(--surface);
   color: var(--ink2);
   font-size: 0.8rem;
   font-weight: 600;
@@ -507,13 +512,14 @@
 .source-info-tip > summary::-webkit-details-marker { display: none; }
 .source-info-tip > summary:hover {
   border-color: var(--blue-solid);
+  background: var(--b5);
   color: var(--navy);
 }
 .source-info-popover {
   margin-top: 8px;
   max-width: 460px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: 4px;
   border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--navy-light) 12%, transparent);

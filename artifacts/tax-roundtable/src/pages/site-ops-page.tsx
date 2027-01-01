@@ -93,7 +93,7 @@ function SiteOpsPageContent({ data }: { data: SiteShellData }) {
                 Go to laptop privacy check
               </a>
               {readyCount > 0 && (
-                <button type="button" className="btn-link" onClick={resetOpsChecks}>
+                <button type="button" className="figures-action-btn" onClick={resetOpsChecks}>
                   <RotateCcw size={14} aria-hidden="true" /> Reset
                 </button>
               )}
@@ -143,6 +143,13 @@ function SiteOpsPageContent({ data }: { data: SiteShellData }) {
           <section className="card">
             <h2>Related volunteer areas</h2>
             <ul className="plain">
+              <li>
+                <Link href="/tools/?tab=pre-queue-guard">Before e-filing check (EFIN &amp; Form 8879)</Link>
+                <p className="small muted" style={{ marginTop: 4, marginBottom: 0 }}>
+                  Verify active EFIN, paid-preparer PTIN, refund account ownership, and Form 8879
+                  re-signing before releasing returns.
+                </p>
+              </li>
               <li>
                 <Link href="/training/">Training — site coordinator path</Link>
                 <p className="small muted" style={{ marginTop: 4, marginBottom: 0 }}>

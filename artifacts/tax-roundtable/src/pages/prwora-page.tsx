@@ -20,6 +20,12 @@ export function PrworaPage() {
         </p>
         <RefundableCreditsCheck />
         <div className="btn-row actions" style={{ marginTop: "20px" }}>
+          <Link className="btn btn-outline" href="/law-watch/">
+            2027 rule changes &amp; effective dates
+          </Link>
+          <Link className="btn btn-outline" href="/handouts/refund-asset-shield-6409-client-sheet/">
+            Print 12-month refund protection handout
+          </Link>
           <Link className="btn btn-outline" href="/guides/itin-form-w7-and-prwora-refundable-credit-rules/">
             Read the ITIN and refundable credits guide
           </Link>

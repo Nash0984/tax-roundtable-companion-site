@@ -20,7 +20,10 @@ export type ToolTab =
   | "qr-runner"
   | "filing-status"
   | "education-credits"
-  | "ss-tax";
+  | "ss-tax"
+  | "pre-queue-guard"
+  | "balance-due-hardship"
+  | "post-filing-flags";
 
 export const dollars = (value: number) => `$${Math.round(value).toLocaleString("en-US")}`;
 const currencyCents = new Intl.NumberFormat("en-US", {

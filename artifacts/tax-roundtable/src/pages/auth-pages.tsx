@@ -51,9 +51,9 @@ function PartnerGoogleAuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
             <div>
               <h1 className="text-[var(--navy)] font-serif text-2xl font-semibold m-0">{heading}</h1>
               <p className="text-[var(--ink2)] text-sm mt-1">
-                Public guides, forms, corrections, and search require no sign-in. Sign in with the
-                Google account matching your Free Tax Prep Roundtable Groups.io email to submit
-                partner calendar events or access the moderator desk.
+                Public guides, forms, corrections, and search require no sign-in. Sign in with your
+                Google account to submit partner calendar events or manage site settings on the
+                moderator desk.
               </p>
             </div>
 

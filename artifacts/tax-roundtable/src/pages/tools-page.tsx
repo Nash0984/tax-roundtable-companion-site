@@ -14,6 +14,8 @@ import {
   HeartPulse,
   Landmark,
   Receipt,
+  Scale,
+  ShieldAlert,
   ShieldCheck,
   Users,
   Wallet,
@@ -50,15 +52,21 @@ import {
   SubstantialPresenceTool,
   UnbankedRefundTool,
 } from "./tools/intake-tools";
+import {
+  BalanceDueHardshipTool,
+  PostFilingFlagsTool,
+  PreQueueGuardTool,
+} from "./tools/hr11373-tools";
 import type { ToolTab } from "./tools/shared";
 
-type ToolCategory = "all" | "intake" | "credits" | "income";
+type ToolCategory = "all" | "intake" | "credits" | "income" | "filing-post";
 
 const TOOL_CATEGORIES: Array<{ id: ToolCategory; label: string }> = [
   { id: "all", label: "All tools" },
   { id: "intake", label: "Intake and scope" },
   { id: "credits", label: "Family and credits" },
   { id: "income", label: "Income and deductions" },
+  { id: "filing-post", label: "E-file, hardship & IRS letters" },
 ];
 
 const TOOL_TABS: Array<{
@@ -85,6 +93,24 @@ const TOOL_TABS: Array<{
   { id: "obbba", label: "Tips, overtime, age 65", category: "income", Icon: Calculator },
   { id: "tipped-jobs", label: "Tipped jobs (TTOC)", category: "income", Icon: Briefcase },
   { id: "vin", label: "Car assembly check", category: "income", Icon: Car },
+  {
+    id: "pre-queue-guard",
+    label: "Before e-filing (EFIN & 8879)",
+    category: "filing-post",
+    Icon: ShieldAlert,
+  },
+  {
+    id: "balance-due-hardship",
+    label: "Hardship (250% FPL) & OBR",
+    category: "filing-post",
+    Icon: Wallet,
+  },
+  {
+    id: "post-filing-flags",
+    label: "IRS letter dates & Tax Court",
+    category: "filing-post",
+    Icon: Scale,
+  },
 ];
 
 function ToolsPageContent({ data }: { data: SiteShellData }) {
@@ -150,8 +176,9 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
         <PrepReferenceSubnav active="tools" />
         <h1>Calculators and checks</h1>
         <p className="lead">
-          Quick checks for the front desk and quality review. Never enter a client's name or Social
-          Security number. Also see the <Link href="/prwora/">Refundable credits check</Link>.
+          Quick checks for intake, return preparation, and quality review. Never enter a
+          client&apos;s name, bank account number, or Social Security number. Also see the{" "}
+          <Link href="/prwora/">Refundable credits check</Link>.
         </p>
 
         <div className="tools-category-row" role="group" aria-label="Filter calculators by category">
@@ -219,6 +246,12 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
             { id: "refund-cutoff", node: <RefundDeadlineTool activeTaxYear={data.activeTaxYear} /> },
             { id: "spt", node: <SubstantialPresenceTool taxYear={data.activeTaxYear} /> },
             { id: "530a", node: <ChildAccountTool /> },
+            { id: "pre-queue-guard", node: <PreQueueGuardTool /> },
+            {
+              id: "balance-due-hardship",
+              node: <BalanceDueHardshipTool taxYear={data.activeTaxYear} />,
+            },
+            { id: "post-filing-flags", node: <PostFilingFlagsTool /> },
           ] as const
         ).map(({ id, node }) => (
           <div

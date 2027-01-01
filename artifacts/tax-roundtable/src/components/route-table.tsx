@@ -73,6 +73,9 @@ const TaxpayerResourcesPage = lazy(() =>
 const MobileAppPage = lazy(() =>
   import("@/pages/mobile-app-page").then((m) => ({ default: m.MobileAppPage })),
 );
+const LawWatchPage = lazy(() =>
+  import("@/pages/law-watch-page").then((m) => ({ default: m.LawWatchPage })),
+);
 
 function RouteLoadingFallback() {
   return (
@@ -116,6 +119,7 @@ export function RouteTable() {
           <Redirect to="/letters-and-rejects/" replace />
         </Route>
         <Route path="/prwora/" component={PrworaPage} />
+        <Route path="/law-watch/" component={LawWatchPage} />
         <Route path="/tools/" component={ToolsPage} />
         <Route path="/mobile/" component={MobileAppPage} />
         <Route path="/taxpayer-resources/" component={TaxpayerResourcesPage} />

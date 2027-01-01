@@ -17,7 +17,7 @@
     margin-bottom: 14px;
     padding: 14px;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: 4px;
     background: var(--surface);
     box-shadow: 0 1px 4px color-mix(in srgb, var(--navy-light) 5%, transparent);
   }
@@ -261,12 +261,16 @@ html, body {
   flex: 1 1 280px;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--field);
   border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
   font-family: var(--mono);
   font-size: 0.95rem;
   letter-spacing: 0.04em;
 }
+.tools-input:hover { border-color: var(--ink2); }
+.tools-input:focus { outline: 3px solid var(--focus); outline-offset: 1px; border-color: var(--blue-solid); }
 .tools-num-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -283,10 +287,14 @@ html, body {
 .tools-field input {
   min-height: 44px;
   padding: 7px 10px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--field);
   border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 0.95rem;
 }
+.tools-field input:hover { border-color: var(--ink2); }
+.tools-field input:focus { outline: 3px solid var(--focus); outline-offset: 1px; border-color: var(--blue-solid); }
 .tools-field small, .choice small { display: block; font-weight: 400; color: var(--ink2); }
 .tools-field-action { display: flex; align-items: flex-end; }
 .tools-vin-label { flex-basis: 100%; }
@@ -308,7 +316,7 @@ html, body {
   cursor: pointer;
 }
 .link-button:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 .ttoc-filters {
@@ -350,7 +358,7 @@ html, body {
   gap: 10px;
   min-height: 44px;
   padding: 10px 14px;
-  border: 1px solid var(--line2);
+  border: 1px solid var(--field);
   border-radius: var(--r-sm);
   background: var(--surface);
   font-size: 0.95rem;
@@ -358,7 +366,7 @@ html, body {
 }
 .choice:hover { border-color: var(--navy-solid); }
 .choice:has(input:checked) { border-color: var(--navy-solid); background: var(--b5); box-shadow: inset 0 0 0 1px var(--navy); }
-.choice:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+.choice:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .choice input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--navy); }
 .tools-check {
   width: fit-content;
@@ -602,9 +610,9 @@ html, body {
   gap: 6px;
 }
 .qr-status-group .chip {
-  min-height: 36px;
-  padding: 4px 10px;
-  font-size: 0.82rem;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
 }
 
 

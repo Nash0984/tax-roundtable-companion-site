@@ -42,7 +42,7 @@ const ICONS: Record<PaletteItem["group"], LucideIcon> = {
   "Handouts to print": Printer,
   Training: GraduationCap,
   "Corrections to IRS publications": AlertTriangle,
-  "Forms and desk aids": FileText,
+  "IRS forms and publications": FileText,
   Links: FileText,
   "Go to": ArrowRight,
   Assistant: Sparkles,

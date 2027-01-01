@@ -12,7 +12,7 @@ export const SEARCH_GROUPS = [
   "Handouts to print",
   "Training",
   "Corrections to IRS publications",
-  "Forms and desk aids",
+  "IRS forms and publications",
   "Links",
 ] as const;
 export type SearchGroup = (typeof SEARCH_GROUPS)[number];
@@ -198,6 +198,27 @@ const PAGES: Array<Pick<SearchDocument, "id" | "title" | "summary" | "href" | "k
     keywords: "form 8863 8863 1098-t 1098t aotc american opportunity llc lifetime learning education credit",
   },
   {
+    id: "page-pre-queue-guard",
+    title: "Before you e-file: EFIN, PTIN & Form 8879 check",
+    summary: "Checks site EFIN, paid-preparer PTIN, client-owned bank accounts, and Form 8879 re-signing after quality review changes.",
+    href: "/tools/?tab=pre-queue-guard",
+    keywords: "efin ptin form 8879 8879 re-signature 6695 sec 2502 sec 2503 sec 2504 bank blocklist e-file",
+  },
+  {
+    id: "page-balance-due-hardship",
+    title: "Hardship & payment options (250% poverty guideline & OBR)",
+    summary: "Checks 250% of the federal poverty guideline for fee waivers, CNC, OIC, and pre-file Form 911 Offset Bypass Refund warnings.",
+    href: "/tools/?tab=balance-due-hardship",
+    keywords: "250% fpl hardship ppia oic cnc installment agreement fee waiver form 13844 form 911 obr offset bypass refund sec 2106 sec 2107 sec 2108 balance due",
+  },
+  {
+    id: "page-post-filing-flags",
+    title: "IRS letter due dates & Tax Court flags",
+    summary: "Checks paper IRS letter deadlines, Small Tax Case eligibility ($100,000 or less), and immediate 2- or 10-year credit ban review.",
+    href: "/tools/?tab=post-filing-flags",
+    keywords: "tax court s-case 100000 sec 2312 sec 2305 credit ban 2 year 10 year eitc ctc aotc math error 60 day 120 day 90 day notice deficiency cp3219a lt11",
+  },
+  {
     id: "page-ss-tax",
     title: "Social Security taxation (SSA-1099) estimator",
     summary: "Calculates provisional income and the taxable share of Social Security benefits (0%, 50%, 85%).",
@@ -297,7 +318,7 @@ export function buildSearchDocuments(
     })),
     ...data.files.map((file) => ({
       id: `file-${file.id}`,
-      group: "Forms and desk aids" as const,
+      group: "IRS forms and publications" as const,
       title: file.title,
       summary: file.note,
       badge: file.tag,

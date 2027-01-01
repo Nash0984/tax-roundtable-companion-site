@@ -120,33 +120,6 @@ function pageMetadataPlugin() {
   };
 }
 
-function apiFallbackPlugin() {
-  return {
-    name: 'roundtable-api-fallback',
-    configureServer(server: {
-      middlewares: {
-        use: (fn: (req: any, res: any, next: () => void) => void) => void;
-      };
-    }) {
-      server.middlewares.use((req, res, next) => {
-        const url = req.url?.split('?')[0];
-        if (url && (url === '/api' || url.startsWith('/api/'))) {
-          res.setHeader('Content-Type', 'application/json');
-          res.statusCode = 503;
-          res.end(
-            JSON.stringify({
-              error:
-                'DATABASE_URL is not configured. Mount DATABASE_URL (Cloud SQL) or NEON_DATABASE_URL via Secret Manager.',
-              code: 'DB_NOT_CONFIGURED',
-            }),
-          );
-          return;
-        }
-        next();
-      });
-    },
-  };
-}
 
 function readServerPort(): number {
   const rawPort = process.env.PORT;
@@ -180,6 +153,7 @@ export default defineConfig(async ({ command }) => {
               allowedHosts: true as const,
               fs: {
                 strict: true,
+                allow: [path.resolve(import.meta.dirname, '..', '..')],
               },
               ...(apiProxyTarget
                 ? {
@@ -205,7 +179,6 @@ export default defineConfig(async ({ command }) => {
     base: basePath,
     plugins: [
       pageMetadataPlugin(),
-      apiFallbackPlugin(),
       react(),
       tailwindcss({ optimize: false }),
     ],

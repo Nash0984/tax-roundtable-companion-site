@@ -68,8 +68,8 @@ function GuideIndexPageContent({ data }: { data: SiteShellData }) {
           <h1>Tax prep reference</h1>
           <p className="lead">
             Guides, e-file reject fixes, IRS forms, and publication corrections for answering
-            questions at the desk. Need coordinator rules, grants, or site setup? Visit{" "}
-            <Link href="/site-ops/">Site operations</Link>.
+            questions during return preparation and quality review. Need coordinator rules, grants,
+            or site setup? Visit <Link href="/site-ops/">Site operations</Link>.
           </p>
           <PrepReferenceSubnav active="guides" />
         </div>

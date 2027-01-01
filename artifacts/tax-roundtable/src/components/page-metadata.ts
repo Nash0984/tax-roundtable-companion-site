@@ -85,6 +85,12 @@ const pages: Record<string, PageMetadata> = {
       "See who can claim the Child Tax Credit, EITC, education credits and Adoption Credit, and who can be paid the refunded part, by SSN and immigration status.",
     noIndex: false,
   },
+  "/law-watch": {
+    title: "2027 Law Changes, Benefits & Rule Watch",
+    description:
+      "Start dates for H.R. 11373, 12-month federal refund protection (26 U.S.C. 6409), TAS and LITC referral triggers, and pending 2027 court cases.",
+    noIndex: false,
+  },
   "/tools": {
     title: "Calculators and checks | Tax prep reference",
     description:

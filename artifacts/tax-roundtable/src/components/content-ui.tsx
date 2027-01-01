@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import { FloatingAssistant } from "@/components/assistant-chat";
 import { CommandPalette } from "@/components/command-palette";
 import { SourceInfoTooltip } from "@/components/source-info-tooltip";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -39,11 +38,6 @@ export function SiteShell({
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   const [location] = useLocation();
   const { data, isLoading } = useSiteData();
-  const hideFloatingAssistant =
-    location.startsWith("/sign-in") ||
-    location.startsWith("/sign-up") ||
-    location.startsWith("/admin") ||
-    location.startsWith("/calendar/submit");
 
   useEffect(() => {
     const handleOnline = () => setIsOffline(false);
@@ -99,11 +93,11 @@ export function SiteShell({
   }, [data?.guides, handouts, location, siteTitle]);
 
   const nav = [
-    { label: "Training", href: "/training/", id: "training" },
     { label: "Tax prep reference", href: "/guides/", id: "guides" },
-    { label: "Site operations", href: "/site-ops/", id: "site-ops" },
+    { label: "2027 watch", href: "/law-watch/", id: "law-watch" },
+    { label: "Training", href: "/training/", id: "training" },
+    { label: "Site ops", href: "/site-ops/", id: "site-ops" },
     { label: "Calendar", href: "/calendar/", id: "calendar" },
-    { label: "Tax law assistant", href: "/assistant/", id: "assistant" },
   ];
 
   return (
@@ -118,26 +112,17 @@ export function SiteShell({
           </div>
         </aside>
       )}
-      <header className="site-header">
-        <div className="wrap hdr-row">
+      <header className="site-header ed-topbar">
+        <div className="wrap hdr-row ed-topbar-row">
           <Link
-            className="brand"
+            className="brand ed-brand"
             href="/"
             aria-current={section === "home" ? "page" : undefined}
           >
-            <img className="brand-mark" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={38} height={38} />
-            <span className="brand-text">
-              <span className="brand-title">
-                {siteTitle || "Free Tax Prep Navigator"}
-                <span className="sr-only"> home</span>
-              </span>
-              {siteTagline ? (
-                <span className="brand-sub">{siteTagline}</span>
-              ) : isLoading ? (
-                <span className="brand-sub" aria-hidden="true">
-                  {"\u00A0"}
-                </span>
-              ) : null}
+            <img className="brand-mark" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={30} height={30} />
+            <span className="brand-title ed-brand-title">
+              {siteTitle || "Free Tax Prep Navigator"}
+              <span className="sr-only"> home</span>
             </span>
           </Link>
           <button
@@ -152,7 +137,7 @@ export function SiteShell({
             <span aria-hidden="true">{open ? "×" : "≡"}</span>
             <span>{open ? "Close" : "Menu"}</span>
           </button>
-          <nav className={`nav${open ? "" : " closed"}`} id="site-nav" aria-label="Main">
+          <nav className={`nav ed-nav${open ? "" : " closed"}`} id="site-nav" aria-label="Main">
             <ul>
               {nav.map((item) => (
                 <li key={item.href}>
@@ -166,26 +151,33 @@ export function SiteShell({
                   </Link>
                 </li>
               ))}
-              <li>
-                <button
-                  type="button"
-                  className="nav-cmdk-btn"
-                  data-testid="button-open-command-palette"
-                  onClick={() => {
-                    setOpen(false);
-                    setCmdkOpen(true);
-                  }}
-                >
-                  <Search size={14} aria-hidden="true" />
-                  <span>Search</span>
-                  <span className="sr-only"> reference content (Command K)</span>
-                  <kbd aria-hidden="true">⌘K</kbd>
-                </button>
-              </li>
-              <li>
-                <ThemeToggle />
-              </li>
             </ul>
+            <div className="ed-topbar-actions">
+              <button
+                type="button"
+                className="nav-cmdk-btn"
+                data-testid="button-open-command-palette"
+                onClick={() => {
+                  setOpen(false);
+                  setCmdkOpen(true);
+                }}
+              >
+                <Search size={14} aria-hidden="true" />
+                <span>Search</span>
+                <span className="sr-only"> reference content (Command K)</span>
+                <kbd aria-hidden="true">⌘K</kbd>
+              </button>
+              <ThemeToggle />
+              <Link
+                data-testid="link-nav-assistant"
+                className="ed-nav-cta"
+                href="/assistant/"
+                aria-current={section === "assistant" ? "page" : undefined}
+                onClick={() => setOpen(false)}
+              >
+                Ask assistant
+              </Link>
+            </div>
           </nav>
         </div>
       </header>
@@ -208,10 +200,11 @@ export function SiteShell({
       <main id="main-content" tabIndex={-1}>
         {children}
       </main>
-      {section !== "assistant" && !hideFloatingAssistant && <FloatingAssistant />}
-      <footer className="site-footer">
-        <div className="wrap ft">
-          <div>
+      <footer className="site-footer ed-footer">
+        <div className="wrap ed-footer-grid">
+          <div className="ed-footer-about">
+            <p className="ed-footer-brand">{siteTitle || "Free Tax Prep Navigator"}</p>
+            {siteTagline && <p className="ed-footer-tagline">{siteTagline}</p>}
             {footerDisclaimer && <p className="ft-disc">{footerDisclaimer}</p>}
             {showJawnBranding && (
               <p className="ft-disc" data-testid="footer-jawn-branding">
@@ -219,26 +212,39 @@ export function SiteShell({
               </p>
             )}
             {contentAsOf && <SourceInfoTooltip variant="compact" />}
+            {groupsIoUrl && (
+              <p className="ed-footer-community">
+                <External href={groupsIoUrl}>{groupsIoLabel}</External>
+              </p>
+            )}
           </div>
-          <nav className="footer-links" aria-label="More site pages">
+          <nav className="ed-footer-col" aria-label="Return preparation">
+            <h2>Return preparation</h2>
+            <Link href="/guides/">How-to guides</Link>
             <Link href="/figures/">Tax numbers</Link>
-            <Link href="/letters-and-rejects/">IRS letters and rejects</Link>
+            <Link href="/letters-and-rejects/">IRS letters &amp; rejects</Link>
             <Link href="/prwora/">Refundable credits check</Link>
-            <Link href="/tools/">Calculators and checks</Link>
-            <Link href="/mobile/">Mobile &amp; Android app</Link>
-            <Link href="/handouts/">Handouts</Link>
-            <Link href="/files/">Forms and checklists</Link>
+            <Link href="/tools/">Calculators &amp; checks</Link>
+            <Link href="/handouts/">Printable handouts</Link>
+          </nav>
+          <nav className="ed-footer-col" aria-label="2027 law and operations">
+            <h2>2027 law &amp; operations</h2>
+            <Link href="/law-watch/">2027 law &amp; benefits</Link>
+            <Link href="/taxpayer-resources/">TAS &amp; LITC referrals</Link>
+            <Link href="/files/">IRS forms &amp; publications</Link>
             <Link href="/errata/">Publication corrections</Link>
+            <Link href="/training/">Volunteer training</Link>
+            <Link href="/calendar/">IRS dates &amp; events</Link>
+          </nav>
+          <nav className="ed-footer-col" aria-label="Governance and tools">
+            <h2>Governance &amp; access</h2>
+            <Link href="/assistant/">Tax law assistant</Link>
             <Link href="/calendar/submit/">Submit a training event</Link>
+            <Link href="/mobile/">Mobile &amp; offline app</Link>
             <Link href="/privacy/">Privacy</Link>
             <Link href="/accessibility/">Accessibility</Link>
             <Link href="/admin/sign-in/">Moderator sign-in</Link>
           </nav>
-          {groupsIoUrl && (
-            <div>
-              <External href={groupsIoUrl}>{groupsIoLabel}</External>
-            </div>
-          )}
         </div>
       </footer>
       <CommandPalette open={cmdkOpen} onClose={() => setCmdkOpen(false)} />
@@ -524,24 +530,22 @@ export function Status({ status }: { status: string }) {
 }
 
 export function GuideCard({ guide }: { guide: LiveGuideSummary }) {
+  const refSummary = guide.references.slice(0, 4).join(" · ");
   return (
     <li>
-      <article className="card gcard">
+      <article className="card gcard ed-guide-card">
         <h3>
           <Link data-testid={`link-guide-${guide.slug}`} href={`/guides/${guide.slug}/`}>
             {guide.title}
           </Link>
         </h3>
-        <p>{guide.summary}</p>
-        <p className="refs">
-          {guide.references.map((ref) => (
-            <span className="ref" key={ref}>
-              {ref}
-            </span>
-          ))}
-        </p>
-        <p className="small muted">
-          Tax year {guide.taxYear} returns · Last reviewed {formatDate(guide.lastReviewedOn)}
+        <p className="ed-guide-summary">{guide.summary}</p>
+        <p className="ed-guide-meta">
+          {refSummary ? <span className="ed-guide-refs">{refSummary}</span> : null}
+          {refSummary ? <span aria-hidden="true"> · </span> : null}
+          <span className="ed-tabular">
+            TY {guide.taxYear} · Reviewed {formatDate(guide.lastReviewedOn)}
+          </span>
         </p>
       </article>
     </li>

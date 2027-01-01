@@ -13,7 +13,7 @@
   min-height: 360px;
   background: var(--surface, #ffffff);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 4px;
   box-shadow: 0 2px 12px rgba(22, 46, 81, 0.05);
   overflow: hidden;
 }
@@ -48,9 +48,10 @@
 }
 .chat-starter-chip {
   text-align: left;
+  min-height: 44px;
   padding: 8px 13px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
+  border-radius: 4px;
+  border: 1px solid var(--field);
   background: var(--head);
   color: var(--ink);
   font-size: 0.875rem;
@@ -79,7 +80,7 @@
   align-self: flex-end;
   max-width: 86%;
   padding: 10px 14px;
-  border-radius: 14px 14px 4px 14px;
+  border-radius: 4px;
   background: var(--navy-solid);
   color: #ffffff;
   font-size: 0.95rem;
@@ -135,7 +136,7 @@
   height: 20px;
   padding: 0 5px;
   margin: 0 2px;
-  border-radius: 999px;
+  border-radius: 4px;
   border: 1px solid var(--b10);
   background: var(--b5);
   color: var(--navy);
@@ -162,7 +163,7 @@
   gap: 6px;
   width: fit-content;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--g5);
   border: 1px solid var(--gbd);
   color: var(--ink);
@@ -179,7 +180,7 @@
 }
 .chat-sources {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--head);
   overflow: hidden;
 }
@@ -208,7 +209,7 @@
 }
 .chat-sources-list li {
   padding: 10px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--surface);
   border: 1px solid var(--line);
   font-size: 0.85rem;
@@ -229,7 +230,7 @@
   justify-content: center;
   width: 20px;
   height: 20px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--b5);
   color: var(--navy);
   font-size: 0.75rem;
@@ -264,22 +265,23 @@
 .chat-warning {
   margin: 0 0 8px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--y5);
   border: 1px solid var(--ybd);
   font-size: 0.85rem;
 }
 .chat-input-box {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--head);
+  border: 1px solid var(--field);
+  border-radius: 4px;
+  background: var(--surface);
   padding: 10px 12px 8px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .chat-input-box:focus-within {
   border-color: var(--blue-solid);
   background: var(--surface);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue-solid) 12%, transparent);
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
 }
 .chat-textarea {
   width: 100%;
@@ -309,12 +311,13 @@
   gap: 4px;
 }
 .chat-year-pill {
-  padding: 3px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
+  padding: 3px 9px;
+  min-height: 32px;
+  border-radius: 4px;
+  border: 1px solid var(--field);
   background: var(--surface);
   color: var(--ink2);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -346,9 +349,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
   border: 0;
   background: transparent;
   color: var(--ink2);
@@ -359,14 +362,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 38px;
+  height: 38px;
+  border-radius: 4px;
   border: 0;
   background: var(--blue-solid);
   color: #ffffff;
   cursor: pointer;
 }
+.chat-send-btn:hover:not(:disabled) { background: var(--ed-cta-hover, var(--navy-solid)); }
 .chat-send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .chat-send-btn.is-stop { background: var(--navy-solid); }
 .chat-privacy-footnote {
@@ -399,7 +403,7 @@
   gap: 8px;
   min-height: 46px;
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: var(--navy-solid);
   color: #ffffff;
@@ -429,7 +433,7 @@
   flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 4px;
   box-shadow: 0 18px 48px rgba(22, 46, 81, 0.22);
   overflow: hidden;
 }
@@ -480,7 +484,7 @@
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--blue-solid);
   color: #ffffff;
   font-size: 0.74rem;
@@ -494,9 +498,9 @@
   gap: 6px;
   min-height: 44px;
   padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--head);
+  border-radius: 4px;
+  border: 1px solid var(--field);
+  background: var(--surface);
   color: var(--ink2);
   font: inherit;
   font-size: 0.85rem;
@@ -513,7 +517,7 @@
   padding: 1px 5px;
   border-radius: 4px;
   border: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--head);
   color: var(--ink2);
   font-family: inherit;
   font-size: 0.72rem;
@@ -527,7 +531,7 @@
   max-height: min(74vh, 560px);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 4px;
   box-shadow: 0 24px 64px color-mix(in srgb, var(--navy-light) 28%, transparent);
   overflow: hidden;
   color: var(--ink);
@@ -584,7 +588,7 @@
   gap: 12px;
   padding: 10px 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 4px;
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -600,7 +604,7 @@
   justify-content: center;
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--head);
   color: var(--navy);
   flex: 0 0 auto;
@@ -630,7 +634,7 @@
 .cmdk-item-badge {
   flex: 0 0 auto;
   padding: 3px 8px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--head);
   border: 1px solid var(--line);
   color: var(--navy);

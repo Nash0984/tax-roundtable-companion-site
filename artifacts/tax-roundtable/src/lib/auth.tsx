@@ -13,6 +13,7 @@ import type { Auth, User } from "firebase/auth";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { clearAccessToken } from "@/services/googleAuth";
+import firebaseAppletConfig from "../../../../firebase-applet-config.json";
 
 export interface AuthUser {
   id: string;
@@ -75,19 +76,22 @@ export function isAuthPath(pathname: string): boolean {
 }
 
 function readBuildTimeFirebaseConfig(): FirebaseOptions | null {
-  const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim();
-  const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim();
-  const appId = import.meta.env.VITE_FIREBASE_APP_ID?.trim();
-  if (!apiKey || !projectId || !appId) return null;
-  return {
-    apiKey,
-    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || `${projectId}.firebaseapp.com`,
-    projectId,
-    storageBucket:
-      import.meta.env.VITE_FIREBASE_STORAGE_BUCKET?.trim() || `${projectId}.firebasestorage.app`,
-    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim() || "",
-    appId,
-  };
+  if (
+    firebaseAppletConfig?.apiKey &&
+    firebaseAppletConfig?.projectId &&
+    firebaseAppletConfig?.appId
+  ) {
+    return {
+      apiKey: firebaseAppletConfig.apiKey,
+      authDomain: firebaseAppletConfig.authDomain || `${firebaseAppletConfig.projectId}.firebaseapp.com`,
+      projectId: firebaseAppletConfig.projectId,
+      storageBucket:
+        firebaseAppletConfig.storageBucket || `${firebaseAppletConfig.projectId}.firebasestorage.app`,
+      messagingSenderId: firebaseAppletConfig.messagingSenderId || "",
+      appId: firebaseAppletConfig.appId,
+    };
+  }
+  return null;
 }
 
 function getAuthConfigUrl(): string {

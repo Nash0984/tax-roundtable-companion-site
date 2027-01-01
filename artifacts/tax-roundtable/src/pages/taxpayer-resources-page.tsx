@@ -41,24 +41,19 @@ function TaxpayerResourcesContent() {
 
         <section className="card" aria-labelledby="litc-vs-tas-heading">
           <h2 id="litc-vs-tas-heading">LITC vs. Taxpayer Advocate Service (TAS)</h2>
-          <div className="tools-breakdown">
-            <div>
-              <dt>Low Income Taxpayer Clinic (LITC)</dt>
-              <dd>
-                Independent free or low-cost representation for audits, appeals, collection
-                disputes, and Tax Court (generally for incomes up to 250% of the federal poverty
-                guidelines).
-              </dd>
-            </div>
-            <div>
-              <dt>Taxpayer Advocate Service (TAS)</dt>
-              <dd>
-                Independent organization within the IRS (<strong>1-877-777-4778</strong>,{" "}
-                <External href="https://www.irs.gov/pub/irs-pdf/f911.pdf">Form 911</External>) for
-                economic hardship, systemic delays, or unresolved IRS account problems.
-              </dd>
-            </div>
-          </div>
+          <ul className="content-bullets">
+            <li>
+              <strong>Low Income Taxpayer Clinic (LITC):</strong> Independent free or low-cost
+              representation for audits, appeals, collection disputes, and Tax Court (generally for
+              incomes up to 250% of the federal poverty guidelines).
+            </li>
+            <li>
+              <strong>Taxpayer Advocate Service (TAS):</strong> Independent organization within the
+              IRS (<strong>1-877-777-4778</strong>,{" "}
+              <External href="https://www.irs.gov/pub/irs-pdf/f911.pdf">Form 911</External>) for
+              economic hardship, systemic delays, or unresolved IRS account problems.
+            </li>
+          </ul>
           <p className="hint">
             <External href="https://www.taxpayeradvocate.irs.gov/about-us/low-income-taxpayer-clinics-litc/">
               Find a local LITC (TAS directory)
@@ -66,13 +61,14 @@ function TaxpayerResourcesContent() {
             ·{" "}
             <External href="https://www.irs.gov/pub/irs-pdf/p4134.pdf">
               IRS Pub. 4134 — Low Income Taxpayer Clinic List (PDF)
-            </External>
+            </External>{" "}
+            · <Link href="/tools/?tab=balance-due-hardship">Check 250% poverty guideline</Link>
           </p>
         </section>
 
-        <section className="card" aria-labelledby="collection-options-heading">
+        <section className="card stack-gap" aria-labelledby="collection-options-heading">
           <h2 id="collection-options-heading">Collection alternatives &amp; 6-year compliance</h2>
-          <ul className="bullets">
+          <ul className="content-bullets">
             <li>
               <strong>Currently Not Collectible (CNC):</strong> If basic living expenses leave no
               ability to pay, an LITC or TAS can help request CNC status to pause IRS levies and
@@ -95,7 +91,8 @@ function TaxpayerResourcesContent() {
           </ul>
           <p className="hint">
             Related:{" "}
-            <Link href="/letters-and-rejects/">IRS letters and e-file rejects lookup</Link> ·{" "}
+            <Link href="/tools/?tab=post-filing-flags">IRS letter dates &amp; Tax Court check</Link>{" "}
+            · <Link href="/letters-and-rejects/">IRS letters and e-file rejects lookup</Link> ·{" "}
             <Link href="/guides/irs-letters-identity-theft-and-litc-tas-referrals/">
               IRS letters, identity theft &amp; LITC/TAS guide
             </Link>{" "}
