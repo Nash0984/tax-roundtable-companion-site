@@ -4,6 +4,7 @@ import {
   assertOutboundHostAllowed,
   createLlmProvider,
   DEFAULT_LLM_MODELS,
+  generationTimeoutMs,
   normalizeProviderBaseUrl,
   resolveConfiguredLlmProvider,
 } from "./llm-provider";
@@ -565,13 +566,18 @@ describe("Gemini thinking models", () => {
     return bodies.map((body) => [body.maxOutputTokens, body.thinkingConfig?.thinkingLevel]);
   }
 
-  it("gives room for thinking and asks for little of it", async () => {
-    assert.deepEqual(await sent("gemini-4-hydrogen"), [[65536, "LOW"], [65536, "LOW"]]);
+  it("gives room for thinking, at the level that answered the most questions", async () => {
+    assert.deepEqual(await sent("gemini-4-hydrogen"), [[65536, "HIGH"], [65536, "HIGH"]]);
   });
 
   it("takes the level from the environment, ignoring one Gemini does not know", async () => {
     assert.deepEqual(await sent("gemini-4-hydrogen", "medium"), [[65536, "MEDIUM"], [65536, "MEDIUM"]]);
-    assert.deepEqual(await sent("gemini-4-hydrogen", "huge"), [[65536, "LOW"], [65536, "LOW"]]);
+    assert.deepEqual(await sent("gemini-4-hydrogen", "huge"), [[65536, "HIGH"], [65536, "HIGH"]]);
+  });
+
+  it("waits long enough for a thinking model", () => {
+    assert.equal(generationTimeoutMs("gemini-4-hydrogen"), 60_000);
+    assert.equal(generationTimeoutMs("gemini-2.0-flash"), 30_000);
   });
 
   it("leaves older models as they were", async () => {
