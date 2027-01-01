@@ -30,10 +30,14 @@ describe("containsPersonalDetails", () => {
   it("blocks names identified by personal context and common street-address formats", () => {
     for (const text of [
       "My client Jane Doe needs help with a filing status question.",
+      "My client JOHN DOE needs help with a filing status question.",
       "My client is Maya and needs help with a filing status question.",
       "Taxpayer named Joaquín needs to check a credit.",
       "Taxpayer named María O’Neill needs to check a credit.",
       "My name is Maya.",
+      "Can Jane qualify for the Earned Income Tax Credit?",
+      "Would Jane Doe claim the child tax credit?",
+      "Is María eligible for the child tax credit?",
       "Please mail the form to 123 Main Street.",
       "My home address is 42 Oak.",
       "The client's address is at 42 Oak.",
@@ -48,6 +52,8 @@ describe("containsPersonalDetails", () => {
   it("does not block common tax phrases as names or addresses", () => {
     for (const text of [
       "What is the 2026 standard deduction for Married Filing Jointly?",
+      "Can the Earned Income Tax Credit help my family?",
+      "Can IRS publications explain the credit?",
       "The Earned Income Tax Credit is refundable.",
       "Taxpayer is married filing jointly.",
       "Taxpayer is Single.",
