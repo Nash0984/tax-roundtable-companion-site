@@ -22,7 +22,7 @@
   {"question": "How does a family in Puerto Rico claim the child tax credit?", "source": "1040-SS", "answer": "1040-SS"},
   {"question": "Can an active-duty service member deduct moving expenses?", "source": "active.duty|permanent change", "answer": "active.duty|permanent change"},
   {"question": "Who has to sign Form 13615?", "source": "13615", "answer": "13615"},
-  {"question": "What is the late filing penalty?", "source": "5%|5 percent", "answer": "5%|5 percent"},
+  {"question": "What is the late filing penalty?", "source": "5%", "answer": "\\$535"},
   {"question": "What can a client do if they cannot pay the tax they owe?", "source": "payment plan|installment", "answer": "payment plan|installment"},
   {"question": "How long after filing can someone claim a refund?", "source": "3 years|three years", "answer": "3 years|three years"},
   {"question": "Can someone with a work-only Social Security number claim the child tax credit?", "source": "valid for (work|employment)|SSN", "answer": "valid for (work|employment)|SSN"},
