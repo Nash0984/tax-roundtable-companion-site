@@ -23,9 +23,10 @@ const NAME_CONTEXT_PATTERN = new RegExp(
   String.raw`\b(?:my\s+name\s+is|name\s*(?:is|:|=)|(?:my\s+)?(?:client|taxpayer|filer|spouse|dependent|preparer|claimant)(?:\s+(?:is|named))?)\s*[:,=]?\s+(?<candidate>[^,.;!?\n]{1,120})`,
   "giu",
 );
+const NAME_SUBJECT_TOKEN = String.raw`[\p{Lu}\p{Lt}][\p{Ll}\p{M}'’.-]+`;
 const NAME_SUBJECT_PATTERN = new RegExp(
-  String.raw`\b(?:can|could|would|should|does|did|will|may|might|is|was|has|have|had)\s+(?<candidate>${NAME_TOKEN}(?:\s+${NAME_TOKEN})?)\s+(?=(?:qualif\w*|eligib\w*|claim\w*|fil\w*|receiv\w*|take\w*|deduct\w*|use|apply|count|include|exclude|report|owe|pay|earn|support|work|need\w*|want\w*|married|single|a\s+dependent|an\s+eligible)\b)`,
-  "giu",
+  String.raw`\b(?:[Cc]an|[Cc]ould|[Ww]ould|[Ss]hould|[Dd]oes|[Dd]id|[Ww]ill|[Mm]ay|[Mm]ight|[Ii]s|[Ww]as|[Hh]as|[Hh]ave|[Hh]ad)\s+(?<candidate>${NAME_SUBJECT_TOKEN}(?:\s+${NAME_SUBJECT_TOKEN})?)\s+(?=(?:qualif\w*|eligib\w*|claim\w*|fil\w*|receiv\w*|take\w*|deduct\w*|use|apply|count|include|exclude|report|owe|pay|earn|support|work|need\w*|want\w*|married|single|a\s+dependent|an\s+eligible)\b)`,
+  "gu",
 );
 const NAME_WORD_PATTERN = /\p{L}[\p{L}\p{M}'’.-]*/gu;
 const COMMON_TAX_STATUS_WORDS = new Set([
@@ -70,35 +71,39 @@ export function looksLikeTaxpayerIdNumber(text: string): boolean {
 }
 
 function hasContextualPersonName(text: string): boolean {
-  for (const pattern of [NAME_CONTEXT_PATTERN, NAME_SUBJECT_PATTERN]) {
-    for (const match of text.matchAll(pattern)) {
-      const candidate = match.groups?.candidate?.trim() ?? "";
-      const nameWords = candidate.match(NAME_WORD_PATTERN) ?? [];
-      const firstWordIndex = ["a", "an", "the"].includes(nameWords[0]?.toLowerCase() ?? "") ? 1 : 0;
-      const firstWord = nameWords[firstWordIndex];
-      const secondWord = nameWords[firstWordIndex + 1];
-      const thirdWord = nameWords[firstWordIndex + 2];
-      const hasExplicitPersonalCue = pattern === NAME_CONTEXT_PATTERN;
-      const isCapitalizedName = (word: string | undefined) =>
-        Boolean(
-          word &&
-            /^\p{Lu}/u.test(word) &&
-            (hasExplicitPersonalCue || !/^\p{Lu}+$/u.test(word)),
-        );
-      const isCommonTaxStatusWord = COMMON_TAX_STATUS_WORDS.has(firstWord?.toLowerCase() ?? "");
-      const isSingleContextualName =
-        isCapitalizedName(firstWord) &&
-        !isCommonTaxStatusWord &&
-        !isCapitalizedName(secondWord);
-      const isMultiWordName =
-        isCapitalizedName(firstWord) &&
-        !isCommonTaxStatusWord &&
-        isCapitalizedName(secondWord) &&
-        !isCapitalizedName(thirdWord);
+  for (const match of text.matchAll(NAME_CONTEXT_PATTERN)) {
+    const candidate = match.groups?.candidate?.trim() ?? "";
+    const nameWords = candidate.match(NAME_WORD_PATTERN) ?? [];
+    const firstWordIndex = ["a", "an", "the"].includes(nameWords[0]?.toLowerCase() ?? "") ? 1 : 0;
+    const firstWord = nameWords[firstWordIndex];
+    const secondWord = nameWords[firstWordIndex + 1];
+    const isCommonTaxStatusWord = COMMON_TAX_STATUS_WORDS.has(firstWord?.toLowerCase() ?? "");
+    const isSingleContextualName =
+      firstWord &&
+      /^\p{Lu}/u.test(firstWord) &&
+      !isCommonTaxStatusWord &&
+      (!secondWord || !/^\p{Lu}/u.test(secondWord));
+    const isMultiWordName =
+      firstWord &&
+      /^\p{Lu}/u.test(firstWord) &&
+      !isCommonTaxStatusWord &&
+      secondWord &&
+      /^\p{Lu}/u.test(secondWord) &&
+      !/^\p{Lu}/u.test(nameWords[firstWordIndex + 2] ?? "");
 
-      if (isSingleContextualName || isMultiWordName) {
-        return true;
-      }
+    if (isSingleContextualName || isMultiWordName) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function hasUncuedPersonName(text: string): boolean {
+  for (const match of text.matchAll(NAME_SUBJECT_PATTERN)) {
+    const firstWord = match.groups?.candidate?.match(NAME_WORD_PATTERN)?.[0];
+    if (firstWord && !COMMON_TAX_STATUS_WORDS.has(firstWord.toLowerCase())) {
+      return true;
     }
   }
 
@@ -115,6 +120,7 @@ export function containsPersonalDetails(text: string): boolean {
     PO_BOX_PATTERN.test(text) ||
     RURAL_ROUTE_PATTERN.test(text) ||
     CONTEXTUAL_ADDRESS_PATTERN.test(text) ||
-    hasContextualPersonName(text)
+    hasContextualPersonName(text) ||
+    hasUncuedPersonName(text)
   );
 }
