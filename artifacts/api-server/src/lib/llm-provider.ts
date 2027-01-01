@@ -92,14 +92,20 @@ const THINKING_LEVELS = ["LOW", "MEDIUM", "HIGH", "XHIGH"];
 const THINKING_OUTPUT_TOKENS = 65_536;
 
 /**
- * Output limit and thinking level for Gemini. The limit is Google's default for these
- * models. The level is low, since the assistant copies sentences, unless LLM_THINKING_LEVEL says.
+ * Output limit and thinking level for Gemini, both Google's defaults for these models.
+ * At "low" the assistant changed quotes and dropped labels: 14 of 28 evaluation
+ * questions passed, against 17 or 18 at "high". LLM_THINKING_LEVEL overrides it.
  */
 function geminiLimits(model: string, request: LlmRequest) {
   if (!GEMINI_THINKING_MODEL.test(model)) return { maxOutputTokens: request.maxOutputTokens ?? 1200 };
   const wanted = process.env["LLM_THINKING_LEVEL"]?.trim().toUpperCase() ?? "";
-  const thinkingLevel = (THINKING_LEVELS.includes(wanted) ? wanted : "LOW") as ThinkingLevel;
+  const thinkingLevel = (THINKING_LEVELS.includes(wanted) ? wanted : "HIGH") as ThinkingLevel;
   return { maxOutputTokens: THINKING_OUTPUT_TOKENS, thinkingConfig: { thinkingLevel } };
+}
+
+/** How long one reply may take. Thinking at "high" needs more than the usual 30 seconds. */
+export function generationTimeoutMs(model: string): number {
+  return GEMINI_THINKING_MODEL.test(model) ? 60_000 : 30_000;
 }
 
 function asString(value: unknown): string {
@@ -362,7 +368,7 @@ class HostedLlmProvider implements LlmProvider {
           systemInstruction: request.system,
           temperature: request.temperature ?? 0,
           ...geminiLimits(this.model, request),
-          abortSignal: AbortSignal.timeout(30_000),
+          abortSignal: AbortSignal.timeout(generationTimeoutMs(this.model)),
         },
       });
       reportStop(request, res);
@@ -380,7 +386,7 @@ class HostedLlmProvider implements LlmProvider {
         ...this.spec.headers(apiKey),
       },
       body: JSON.stringify(this.spec.body(this.model, request)),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(generationTimeoutMs(this.model)),
     });
 
     if (!response.ok) {
@@ -419,7 +425,7 @@ class HostedLlmProvider implements LlmProvider {
     const allowedHosts = [...defaultHosts, ...(this.options.allowedHosts ?? [])];
     assertOutboundHostAllowed(url, allowedHosts);
 
-    const timeoutSignal = AbortSignal.timeout(45_000);
+    const timeoutSignal = AbortSignal.timeout(Math.max(45_000, generationTimeoutMs(this.model)));
     const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
 
     if (this.provider === "gemini" && !this.options.fetchFn) {
