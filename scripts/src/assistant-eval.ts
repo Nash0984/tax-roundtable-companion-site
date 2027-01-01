@@ -1,5 +1,5 @@
 // Asks the live assistant a fixed set of volunteer questions and scores the replies.
-// Run: node scripts/src/assistant-eval.ts [site address]
+// Run: node scripts/src/assistant-eval.ts [site address] [question file]
 import fs from "node:fs";
 
 export interface EvalCase {
@@ -40,8 +40,8 @@ export function score(cases: EvalCase[], replies: Reply[]) {
   return { answered, missed, leaked, offTopic, failed, reasons };
 }
 
-async function main(site: string) {
-  const cases = JSON.parse(fs.readFileSync(new URL("./assistant-eval.json", import.meta.url), "utf8")) as EvalCase[];
+async function main(site: string, file: string) {
+  const cases = JSON.parse(fs.readFileSync(new URL(file, import.meta.url), "utf8")) as EvalCase[];
   const replies: Reply[] = [];
   for (const { question } of cases) {
     const response = await fetch(new URL("/api/assistant/ask", site), {
@@ -77,5 +77,5 @@ async function main(site: string) {
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
-  await main(process.argv[2] ?? "https://tax-roundtable.cloud.run");
+  await main(process.argv[2] ?? "https://tax-roundtable.cloud.run", `./${process.argv[3] || "assistant-eval.json"}`);
 }

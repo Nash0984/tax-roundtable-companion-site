@@ -5,6 +5,11 @@ on:
   check_run:
     types: [completed]
   workflow_dispatch:
+    inputs:
+      questions:
+        description: Question file
+        type: choice
+        options: [assistant-eval.json, assistant-eval-second-set.json]
 
 permissions:
   contents: read
@@ -34,4 +39,6 @@ jobs:
           package-manager-cache: false
 
       - name: Ask and score
-        run: node scripts/src/assistant-eval.ts
+        env:
+          QUESTIONS: ${{ inputs.questions }}
+        run: node scripts/src/assistant-eval.ts https://tax-roundtable.cloud.run "$QUESTIONS"

@@ -32,9 +32,11 @@ describe("assistant evaluation", () => {
   });
 
   it("stays under the assistant's limit of 30 questions in 15 minutes", () => {
-    const stored = JSON.parse(fs.readFileSync(new URL("./assistant-eval.json", import.meta.url), "utf8")) as EvalCase[];
-    assert.ok(stored.length >= 20 && stored.length <= 30);
-    for (const item of stored) assert.doesNotThrow(() => [new RegExp(item.source, "i"), new RegExp(item.answer, "i")]);
+    for (const file of ["./assistant-eval.json", "./assistant-eval-second-set.json"]) {
+      const stored = JSON.parse(fs.readFileSync(new URL(file, import.meta.url), "utf8")) as EvalCase[];
+      assert.ok(stored.length >= 20 && stored.length <= 30);
+      for (const item of stored) assert.doesNotThrow(() => [new RegExp(item.source, "i"), new RegExp(item.answer, "i")]);
+    }
   });
 });
 
