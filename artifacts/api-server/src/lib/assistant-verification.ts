@@ -31,7 +31,20 @@ export interface VerificationResult {
   uncitedSentenceCount: number;
   unsupportedSentenceCount: number;
   citationCount: number;
+  /** Why the draft was rejected. Names the kind of fault and never repeats the draft. */
+  rejectionReasons: RejectionReason[];
 }
+
+export type RejectionReason =
+  | "empty_draft"
+  | "uncited"
+  | "unknown_label"
+  | "unverified_figure"
+  | "changed_quote"
+  | "part_of_sentence"
+  | "wrong_label"
+  | "not_in_source"
+  | "no_citation";
 
 const CITATION_PATTERN = /\[S(\d{1,2})\]/g;
 // Models also write two or more labels in one bracket, as in "[S1, S2]".
@@ -226,7 +239,7 @@ export function verifyGroundedAnswer(
   const uncitedSentenceCount = splitAnswerSentences(trimmed).filter(
     (sentence) => !/\[S\d{1,2}\]/.test(sentence),
   ).length;
-  const unsupportedSentenceCount = splitAnswerSentences(trimmed).filter((sentence) => {
+  const unsupported = splitAnswerSentences(trimmed).filter((sentence) => {
     const citedSentenceEvidence = [...sentence.matchAll(CITATION_PATTERN)]
       .map((match) => Number(match[1]))
       .filter((num) => num >= 1 && num <= evidence.length)
@@ -240,7 +253,19 @@ export function verifyGroundedAnswer(
         ),
       )
     );
-  }).length;
+  });
+  const unsupportedSentenceCount = unsupported.length;
+
+  const isWholeSentence = (item: EvidenceRecord, sentence: string) =>
+    sourceSentences(item.text).some((source) => normalizeEvidenceSentence(source) === sentence);
+  // Uncited sentences are counted above, so only cited ones are explained here.
+  const faults = unsupported
+    .filter((sentence) => /\[S\d{1,2}\]/.test(sentence))
+    .map((sentence): RejectionReason => {
+      const words = normalizeEvidenceSentence(sentence);
+      if (evidence.some((item) => isWholeSentence(item, words))) return "wrong_label";
+      return evidence.some((item) => normalizeText(item.text).includes(words)) ? "part_of_sentence" : "not_in_source";
+    });
 
   const hasValidCitation = citedEvidence.length > 0;
   const passed =
@@ -252,7 +277,20 @@ export function verifyGroundedAnswer(
     uncitedSentenceCount === 0 &&
     unsupportedSentenceCount === 0;
 
+  const found: [boolean, RejectionReason][] = [
+    [trimmed.length === 0, "empty_draft"],
+    [uncitedSentenceCount > 0, "uncited"],
+    [unknownCitations.length > 0, "unknown_label"],
+    [unverifiedFigures.length > 0, "unverified_figure"],
+    [failedQuotes.length > 0, "changed_quote"],
+    ...(["part_of_sentence", "wrong_label", "not_in_source"] as const).map(
+      (reason): [boolean, RejectionReason] => [faults.includes(reason), reason],
+    ),
+    [trimmed.length > 0 && !hasValidCitation, "no_citation"],
+  ];
+
   return {
+    rejectionReasons: found.filter(([present]) => present).map(([, reason]) => reason),
     passed,
     checkedFigures,
     unverifiedFigures,

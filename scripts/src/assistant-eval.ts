@@ -11,6 +11,7 @@ export interface EvalCase {
 export interface Reply {
   status: string;
   evidence?: { title: string; section: string; text: string }[];
+  verification?: { rejectionReasons?: string[] };
 }
 
 /** Below the first measured share (14 of 28), with room for the model to vary. */
@@ -26,7 +27,11 @@ export function score(cases: EvalCase[], replies: Reply[]) {
   const leaked = cases.filter((_, i) => sources[i]!.some((text) => text.includes("{{"))).map(({ question }) => question);
   const answered = replies.filter((reply) => reply.status === "verified_answer").length;
   const failed = missed.length > 0 || leaked.length > 0 || answered < cases.length * LOWEST_ANSWER_SHARE;
-  return { answered, missed, leaked, failed };
+  const reasons: Record<string, number> = {};
+  for (const reason of replies.flatMap((reply) => reply.verification?.rejectionReasons ?? []).sort()) {
+    reasons[reason] = (reasons[reason] ?? 0) + 1;
+  }
+  return { answered, missed, leaked, failed, reasons };
 }
 
 async function main(site: string) {
@@ -53,6 +58,7 @@ async function main(site: string) {
     "",
     `Expected source not retrieved: ${result.missed.join("; ") || "none"}`,
     `Raw placeholders shown: ${result.leaked.join("; ") || "none"}`,
+    `Why drafts were rejected: ${Object.entries(result.reasons).map(([name, n]) => `${name} ${n}`).join(", ") || "none"}`,
   ].join("\n");
   console.log(report);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);

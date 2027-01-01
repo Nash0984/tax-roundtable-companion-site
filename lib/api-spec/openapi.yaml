@@ -3831,6 +3831,11 @@ components:
         uncitedSentenceCount:
           type: integer
           minimum: 0
+        rejectionReasons:
+          type: array
+          description: Kinds of fault that kept a draft from being shown. Holds no draft text.
+          items:
+            type: string
         citationCount:
           type: integer
     AssistantAnswer:

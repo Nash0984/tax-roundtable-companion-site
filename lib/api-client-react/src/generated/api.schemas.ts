@@ -1110,6 +1110,8 @@ export interface AssistantVerification {
   failedQuotes: string[];
   /** @minimum 0 */
   uncitedSentenceCount: number;
+  /** Kinds of fault that kept a draft from being shown. Holds no draft text. */
+  rejectionReasons?: string[];
   citationCount: number;
 }
 

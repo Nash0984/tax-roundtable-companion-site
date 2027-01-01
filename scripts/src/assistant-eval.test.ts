@@ -30,3 +30,13 @@ describe("assistant evaluation", () => {
     for (const item of stored) assert.doesNotThrow(() => new RegExp(item.source, "i"));
   });
 });
+
+describe("rejection reasons in the evaluation", () => {
+  it("counts how many answers each reason rejected", () => {
+    const reply = (reasons: string[]) => ({ status: "verification_failed", verification: { rejectionReasons: reasons } });
+    assert.deepEqual(score(cases, [reply(["uncited", "part_of_sentence"]), reply(["uncited"])]).reasons, {
+      part_of_sentence: 1,
+      uncited: 2,
+    });
+  });
+});

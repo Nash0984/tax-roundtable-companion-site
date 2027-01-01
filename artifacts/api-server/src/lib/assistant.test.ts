@@ -456,3 +456,21 @@ describe("bullet lists in source text", () => {
     assert.equal(check("Do not file. • You may not claim the credit if married.", "claim the credit if married."), false);
   });
 });
+
+describe("why an answer was rejected", () => {
+  const record = (label: string, text: string) => ({ ...SAMPLE_EVIDENCE[0]!, label, text });
+  const evidence = [
+    record("S1", "You must file a joint return if married."),
+    record("S2", "Keep every record for three years."),
+  ];
+  const why = (answer: string) => verifyGroundedAnswer(answer, evidence, "q").rejectionReasons;
+
+  it("names each way a draft can fail, without repeating the draft", () => {
+    assert.deepEqual(why(""), ["empty_draft"]);
+    assert.deepEqual(why("“You must file a joint return” [S1]"), ["part_of_sentence"]);
+    assert.deepEqual(why("“Keep every record for three years.” [S1] “You must file a joint return if married.” [S2]"), ["wrong_label"]);
+    assert.deepEqual(why("“Married people file together.” [S1]"), ["changed_quote", "not_in_source"]);
+    assert.deepEqual(why("Married people file together."), ["uncited", "no_citation"]);
+    assert.deepEqual(why("“You must file a joint return if married.” [S1]"), []);
+  });
+});
