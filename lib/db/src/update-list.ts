@@ -396,4 +396,5 @@ export const DB_UPDATES: DbUpdate[] = [
   { file: "seeds/0051-cite-the-2025-law-for-amended-statutes.sql" },
   { file: "seeds/0052-hold-three-unsupported-corrections.sql" },
   { file: "seeds/0053-update-the-site-for-january-1-2027.sql" },
+  { file: "seeds/0054-say-which-credits-an-itin-allows.sql" },
 ];

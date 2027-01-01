@@ -3,8 +3,8 @@ import {
   buildGroundedPrompt,
   isNotCovered,
   orderByTaxYear,
-  splitGroupedCitations,
-  verifyGroundedAnswer,
+  quoteChosenSentences,
+  verifyQuotedLines,
   type AssistantHistoryTurn,
   type EvidenceRecord,
   type VerificationResult,
@@ -17,22 +17,11 @@ export interface CheckedAnswer {
   attempts: number;
 }
 
-/** What to tell the model about a draft that failed. Never includes the draft itself. */
+/** What to tell the model about a reply that failed. Never includes the reply itself. */
 function describeFailure(result: VerificationResult): string {
-  return [
-    result.uncitedSentenceCount > 0 && "some sentences had no citation label",
-    result.unknownCitations.length > 0 &&
-      "it used labels that are not in the evidence",
-    result.unverifiedFigures.length > 0 &&
-      "it gave amounts or percentages that are not in the cited records",
-    result.failedQuotes.length > 0 &&
-      "a quotation did not match its source word for word",
-    result.unsupportedSentenceCount > 0 &&
-      "some sentences were not copied exactly from a cited source",
-    result.citationCount === 0 && "it cited no evidence",
-  ]
-    .filter(Boolean)
-    .join("; ");
+  return result.rejectionReasons.includes("unknown_sentence")
+    ? "it gave sentence numbers that are not in the evidence"
+    : "it gave no sentence numbers";
 }
 
 /** Checks an answer and retries one failure; callers only show answers that pass. */
@@ -62,15 +51,23 @@ export async function generateCheckedAnswer({
       stop = reason;
     },
   };
-  const check = (draft: string, attempts: number): CheckedAnswer => {
-    const answer = orderByTaxYear(splitGroupedCitations(draft), evidence, question, taxYear);
-    const verification = verifyGroundedAnswer(answer, evidence, question);
+  const check = (reply: string, attempts: number): CheckedAnswer => {
+    const { answer: quoted, unknown } = quoteChosenSentences(reply, evidence);
+    const answer = orderByTaxYear(quoted, evidence, question, taxYear);
+    const notCovered = isNotCovered(reply);
+    const verification = verifyQuotedLines(answer, evidence, question);
+    if (unknown.length > 0) {
+      verification.passed = false;
+      verification.rejectionReasons.push("unknown_sentence");
+    } else if (!answer && reply.trim()) {
+      verification.rejectionReasons = ["no_sentence_chosen"];
+    }
     // Only a short code is kept, never text a model could put a question or draft into.
-    if (!answer.trim() && /^[A-Z_]{1,40}$/.test(stop)) {
+    if (!reply.trim() && /^[A-Z_]{1,40}$/.test(stop)) {
       verification.rejectionReasons.push(`stopped_${stop.toLowerCase()}`);
     }
     stop = "";
-    return { answer, notCovered: isNotCovered(answer), verification, attempts };
+    return { answer: notCovered ? reply : answer, notCovered, verification, attempts };
   };
 
   const first = check(await generate(request), 1);
@@ -78,7 +75,7 @@ export async function generateCheckedAnswer({
   try {
     const answer = await retry({
       ...request,
-      system: `${prompt.system}\n\nAn earlier draft was rejected because ${describeFailure(first.verification)}. Write the answer again and follow every rule.`,
+      system: `${prompt.system}\n\nAn earlier reply was rejected because ${describeFailure(first.verification)}. Choose again and reply with sentence numbers only.`,
     });
     return check(answer, 2);
   } catch {

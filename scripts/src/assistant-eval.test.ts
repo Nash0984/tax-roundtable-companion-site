@@ -4,16 +4,23 @@ import { describe, it } from "node:test";
 import { score, type EvalCase } from "./assistant-eval.js";
 
 const cases: EvalCase[] = [
-  { question: "a", source: "\\$5,300" },
-  { question: "b", source: "overtime" },
+  { question: "a", source: "\\$5,300", answer: "\\$5,300" },
+  { question: "b", source: "overtime", answer: "overtime" },
 ];
-const answered = { status: "verified_answer", evidence: [{ title: "t", section: "s", text: "limit $5,300" }] };
+const answered = { status: "verified_answer", answer: "“limit $5,300” [S1]", evidence: [{ title: "t", section: "s", text: "limit $5,300" }] };
 const rejected = { status: "verification_failed", evidence: [{ title: "t", section: "s", text: "Overtime pay" }] };
 
 describe("assistant evaluation", () => {
-  it("passes when sources are found and enough answers are shown", () => {
-    const result = score(cases, [answered, rejected]);
-    assert.deepEqual([result.answered, result.missed, result.leaked, result.failed], [1, [], [], false]);
+  const overtime = { ...rejected, status: "verified_answer", answer: "“Overtime pay” [S1]" };
+
+  it("passes when sources are found and the answers hold the expected facts", () => {
+    const result = score(cases, [answered, overtime]);
+    assert.deepEqual([result.answered, result.missed, result.leaked, result.offTopic, result.failed], [2, [], [], [], false]);
+  });
+
+  it("does not count an answer without the expected fact", () => {
+    const result = score(cases, [answered, { ...overtime, answer: "“Keep records.” [S1]" }]);
+    assert.deepEqual([result.answered, result.offTopic, result.failed], [1, ["b"], true]);
   });
 
   it("fails on a missing source, a raw placeholder or too few answers", () => {
@@ -27,7 +34,7 @@ describe("assistant evaluation", () => {
   it("stays under the assistant's limit of 30 questions in 15 minutes", () => {
     const stored = JSON.parse(fs.readFileSync(new URL("./assistant-eval.json", import.meta.url), "utf8")) as EvalCase[];
     assert.ok(stored.length >= 20 && stored.length <= 30);
-    for (const item of stored) assert.doesNotThrow(() => new RegExp(item.source, "i"));
+    for (const item of stored) assert.doesNotThrow(() => [new RegExp(item.source, "i"), new RegExp(item.answer, "i")]);
   });
 });
 
