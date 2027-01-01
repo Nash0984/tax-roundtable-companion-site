@@ -40,6 +40,8 @@ export interface LlmRequest {
   user: string;
   maxOutputTokens?: number;
   temperature?: number;
+  /** Told why the model stopped, such as "RECITATION" or "MAX_TOKENS". Gemini only. */
+  onStop?: (reason: string) => void;
 }
 
 export interface LlmProvider {
@@ -72,6 +74,16 @@ interface ProviderSpec {
   body(model: string, request: LlmRequest, stream?: boolean): unknown;
   extractText(response: unknown): string;
   extractStreamDelta(event: unknown): string;
+}
+
+/** Why Gemini stopped writing, or why it refused the request. */
+function reportStop(request: LlmRequest, response: unknown): void {
+  const { candidates, promptFeedback } = (response ?? {}) as {
+    candidates?: { finishReason?: string }[];
+    promptFeedback?: { blockReason?: string };
+  };
+  const reason = candidates?.[0]?.finishReason ?? promptFeedback?.blockReason;
+  if (reason) request.onStop?.(reason);
 }
 
 function asString(value: unknown): string {
@@ -337,6 +349,7 @@ class HostedLlmProvider implements LlmProvider {
           abortSignal: AbortSignal.timeout(30_000),
         },
       });
+      reportStop(request, res);
       const text = (res.text ?? "").trim();
       if (text.length > 1_000_000) {
         throw new Error(`${this.provider} response exceeded the size limit`);
@@ -359,6 +372,7 @@ class HostedLlmProvider implements LlmProvider {
     }
 
     const payload = await response.json();
+    if (this.provider === "gemini") reportStop(request, payload);
     const text = this.spec.extractText(payload).trim();
     if (text.length > 1_000_000) {
       throw new Error(`${this.provider} response exceeded the size limit`);
@@ -406,6 +420,7 @@ class HostedLlmProvider implements LlmProvider {
       });
       let fullText = "";
       for await (const chunk of stream) {
+        reportStop(request, chunk);
         const delta = chunk.text ?? "";
         if (delta) {
           fullText += delta;
@@ -436,6 +451,7 @@ class HostedLlmProvider implements LlmProvider {
     const contentType = response.headers.get("content-type") ?? "";
     if (!response.body || !contentType.includes("text/event-stream")) {
       const payload = await response.json();
+      if (this.provider === "gemini") reportStop(request, payload);
       const text = this.spec.extractText(payload).trim();
       if (text) onDelta(text);
       return text;
@@ -453,6 +469,7 @@ class HostedLlmProvider implements LlmProvider {
       if (!dataStr || dataStr === "[DONE]") return;
       try {
         const parsed = JSON.parse(dataStr);
+        if (this.provider === "gemini") reportStop(request, parsed);
         const delta = this.spec.extractStreamDelta(parsed);
         if (delta) {
           fullText += delta;
