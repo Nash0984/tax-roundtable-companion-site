@@ -501,3 +501,44 @@ describe("order of a shown answer", () => {
     assert.match(system, /requirement the person in the question does not meet/);
   });
 });
+
+describe("why the model returned no text", () => {
+  const request = { system: "s", user: "u" };
+  const reply = (body: unknown) =>
+    (async () => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })) as typeof fetch;
+
+  it("reads the stop reason from Gemini, through its library and without it", async () => {
+    const realFetch = global.fetch;
+    try {
+      for (const [body, expected] of [
+        [{ candidates: [{ finishReason: "RECITATION" }] }, "RECITATION"],
+        [{ promptFeedback: { blockReason: "SAFETY" } }, "SAFETY"],
+      ] as const) {
+        global.fetch = reply(body);
+        for (const options of [{ apiKey: "k" }, { apiKey: "k", fetchFn: reply(body) }]) {
+          let stopped = "";
+          const text = await createLlmProvider("gemini", options).generate({ ...request, onStop: (r) => (stopped = r) });
+          assert.deepEqual([text, stopped], ["", expected]);
+        }
+      }
+    } finally {
+      global.fetch = realFetch;
+    }
+  });
+
+  it("names the stop reason of an empty draft, and drops anything that is not a code", async () => {
+    const reasons = async (stop: string) =>
+      (
+        await generateCheckedAnswer({
+          question: "q",
+          evidence: SAMPLE_EVIDENCE,
+          generate: async (r) => {
+            r.onStop?.(stop);
+            return "";
+          },
+        })
+      ).verification.rejectionReasons;
+    assert.deepEqual(await reasons("RECITATION"), ["empty_draft", "stopped_recitation"]);
+    assert.deepEqual(await reasons("the draft said something"), ["empty_draft"]);
+  });
+});

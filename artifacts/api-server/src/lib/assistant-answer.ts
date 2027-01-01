@@ -53,15 +53,24 @@ export async function generateCheckedAnswer({
   retry?: (request: LlmRequest) => Promise<string>;
 }): Promise<CheckedAnswer> {
   const prompt = buildGroundedPrompt(question, evidence, history);
-  const request = { ...prompt, maxOutputTokens: 4096, temperature: 0 };
+  let stop = "";
+  const request = {
+    ...prompt,
+    maxOutputTokens: 4096,
+    temperature: 0,
+    onStop: (reason: string) => {
+      stop = reason;
+    },
+  };
   const check = (draft: string, attempts: number): CheckedAnswer => {
     const answer = orderByTaxYear(splitGroupedCitations(draft), evidence, question, taxYear);
-    return {
-      answer,
-      notCovered: isNotCovered(answer),
-      verification: verifyGroundedAnswer(answer, evidence, question),
-      attempts,
-    };
+    const verification = verifyGroundedAnswer(answer, evidence, question);
+    // Only a short code is kept, never text a model could put a question or draft into.
+    if (!answer.trim() && /^[A-Z_]{1,40}$/.test(stop)) {
+      verification.rejectionReasons.push(`stopped_${stop.toLowerCase()}`);
+    }
+    stop = "";
+    return { answer, notCovered: isNotCovered(answer), verification, attempts };
   };
 
   const first = check(await generate(request), 1);

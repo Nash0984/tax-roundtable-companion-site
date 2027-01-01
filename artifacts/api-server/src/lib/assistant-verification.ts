@@ -37,6 +37,8 @@ export interface VerificationResult {
 
 export type RejectionReason =
   | "empty_draft"
+  /** The model's own stop code for an empty draft, as in "stopped_recitation". */
+  | `stopped_${string}`
   | "uncited"
   | "unknown_label"
   | "unverified_figure"
