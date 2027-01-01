@@ -601,8 +601,9 @@ export async function retrieveGroundedEvidence(
        ORDER BY verified_on DESC`,
     ),
     pool.query(
-      `SELECT count(*) FILTER (WHERE embedding IS NOT NULL)::int AS embedded_cnt
-       FROM public.rag_chunks`,
+      resolveConfiguredEmbeddingProvider()?.vectorColumn === "embedding_v2"
+        ? `SELECT count(*)::int AS embedded_cnt FROM public.rag_chunk_embeddings_v2`
+        : `SELECT count(*) FILTER (WHERE embedding IS NOT NULL)::int AS embedded_cnt FROM public.rag_chunks`,
     ),
   ]);
 
