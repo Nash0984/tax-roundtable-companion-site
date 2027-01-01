@@ -8,7 +8,7 @@ import {
   DEFAULT_SITE_TITLE,
   getFormattedPageMetadata,
   PAGE_METADATA_PATHS,
-} from './src/components/page-metadata';
+} from './src/components/page-metadata.ts';
 
 function escapeHtml(value: string): string {
   return value

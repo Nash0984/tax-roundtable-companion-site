@@ -2,3 +2,4 @@
 - [Partner events and calendar scope](partner-events-and-calendar.md) — The calendar covers IRS tax dates and partner events, not volunteer shifts or site appointments.
 - [VITA tax-prep learning scope](vita-tax-prep-learning.md) — Cover both VITA/TCE volunteer workflows and broader guidance at the individual-filing level.
 - [Vite route metadata rendering](vite-route-metadata.md) — Use the original request URL for SPA fallback metadata and emit static route HTML after Vite has added its root HTML asset.
+- [Presidio licensing choice](presidio-licensing.md) — The approved detector stack includes MPL-bearing dependencies; preserve notices and avoid unapproved copyleft changes.
