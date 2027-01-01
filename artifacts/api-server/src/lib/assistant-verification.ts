@@ -132,7 +132,9 @@ Strict rules you must obey:
 9. Keep answers plain and direct. Do not add greetings, headings, or unsupported framing.
 10. Write one factual sentence per line. Every sentence must be an exact sentence from its cited evidence record, in quotation marks, followed by a valid citation. Do not put multiple sentences on one line.
 11. If a correction or tax_parameter record disagrees with an irs_publication or guide record, follow the correction or tax_parameter record and leave the other statement out.
-12. If a rule differs by tax year, say which year each statement is for, and answer for the year asked about first.`;
+12. If a rule differs by tax year, say which year each statement is for, and answer for the year asked about first.
+13. The first line is the sentence that answers the question most directly.
+14. A requirement the person in the question does not meet answers whether they qualify. Quote that requirement instead of saying the sources do not answer.`;
 
 export interface AssistantHistoryTurn {
   question: string;
@@ -195,6 +197,32 @@ function sourceSentences(text: string): string[] {
     else parts.push(part);
   }
   return parts.flatMap(splitAnswerSentences);
+}
+
+const TAX_YEAR_PATTERN = /\b20\d{2}\b/g;
+
+/**
+ * Moves lines that cite only other tax years below the rest, keeping each group's order.
+ * The year wanted is the one requested, else one named in the question, else the latest cited.
+ */
+export function orderByTaxYear(
+  answer: string,
+  evidence: EvidenceRecord[],
+  question: string,
+  requestedYear?: number,
+): string {
+  const lines = answer.split("\n").filter((line) => line.trim().length > 0);
+  const yearsOf = (line: string) =>
+    [...line.matchAll(CITATION_PATTERN)].map((match) => evidence[Number(match[1]) - 1]?.taxYear ?? null);
+  const asked = requestedYear ? [requestedYear] : [...question.matchAll(TAX_YEAR_PATTERN)].map((match) => Number(match[0]));
+  const cited = lines.flatMap(yearsOf).filter((year): year is number => year !== null);
+  const wanted = asked.length > 0 ? asked : cited.length > 0 ? [Math.max(...cited)] : [];
+  if (wanted.length === 0) return answer;
+  const other = (line: string) => {
+    const years = yearsOf(line);
+    return years.length > 0 && years.every((year) => year !== null && !wanted.includes(year)) ? 1 : 0;
+  };
+  return [...lines].sort((a, b) => other(a) - other(b)).join("\n");
 }
 
 export function verifyGroundedAnswer(

@@ -474,3 +474,30 @@ describe("why an answer was rejected", () => {
     assert.deepEqual(why("“You must file a joint return if married.” [S1]"), []);
   });
 });
+
+describe("order of a shown answer", () => {
+  const record = (label: string, taxYear: number | null, text: string) => ({ ...SAMPLE_EVIDENCE[0]!, label, taxYear, text });
+  const evidence = [
+    record("S1", 2026, "The 2026 limit is $5,300."),
+    record("S2", 2025, "The 2025 limit is $5,200."),
+    record("S3", null, "Keep the worksheet."),
+  ];
+  const draft = "“The 2025 limit is $5,200.” [S2]\n“The 2026 limit is $5,300.” [S1]\n“Keep the worksheet.” [S3]";
+  const ask = async (question: string, taxYear?: number) =>
+    (await generateCheckedAnswer({ question, taxYear, evidence, generate: async () => draft })).answer.split("\n");
+
+  it("puts the latest year first and older years last", async () => {
+    assert.deepEqual((await ask("What is the limit?")).map((line) => line.slice(-4)), ["[S1]", "[S3]", "[S2]"]);
+  });
+
+  it("leads with the year asked for", async () => {
+    assert.equal((await ask("What is the limit?", 2025))[0]!.slice(-4), "[S2]");
+    assert.equal((await ask("What was the 2025 limit?"))[0]!.slice(-4), "[S2]");
+  });
+
+  it("asks the model to lead with the direct sentence and to quote unmet requirements", () => {
+    const { system } = buildGroundedPrompt("q", evidence);
+    assert.match(system, /answers the question most directly/);
+    assert.match(system, /requirement the person in the question does not meet/);
+  });
+});

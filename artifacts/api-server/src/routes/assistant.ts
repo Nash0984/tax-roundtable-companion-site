@@ -155,6 +155,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
   try {
     checked = await generateCheckedAnswer({
       question,
+      taxYear: parsed.data.taxYear,
       evidence,
       generate: (request) => provider.generate(request),
     });
@@ -369,6 +370,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
   try {
     checked = await generateCheckedStreamAnswer({
       question,
+      taxYear: parsed.data.taxYear,
       evidence,
       history,
       generateStream: (request, onDraftChunk) =>
