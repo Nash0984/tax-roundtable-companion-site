@@ -225,6 +225,18 @@ describe(
       assert.ok((await getJson("/api/search?q=C-3")).corrections.length > 0);
     });
 
+    it("keeps a correction hidden while its cited source does not support it", async () => {
+      const body = await getJson("/api/site/bootstrap");
+      const ids = body.corrections.map((item: Json) => item.id);
+      for (const id of [
+        "correction-2026-pub-4189-update",
+        "correction-2026-foreign-student-pre-obbba",
+        "correction-2026-military-cert-training",
+      ]) {
+        assert.ok(!ids.includes(id), id);
+      }
+    });
+
     it("shows corrections with their figures filled in", async () => {
       const list = await getJson("/api/errata");
       const c3 = list.items.find((item: Json) => item.id === "correction-pub-4012-p-c-3");
