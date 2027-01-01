@@ -54,7 +54,7 @@ Every push or merge to `main` on `Nash0984/tax-roundtable-companion-site` automa
 
 ## Assistant Privacy Detector
 
-The assistant requires the self-hosted Presidio detector in `artifacts/pii-detector/`. Configure it as a private Cloud Run sidecar on the `tax-roundtable` service before deploying API code that calls it:
+The self-hosted Presidio detector in `artifacts/pii-detector/` catches names the pattern filter misses. It needs about 1.1 GB of memory (measured January 1, 2027). The assistant uses it once it is set up as a private Cloud Run sidecar on the `tax-roundtable` service:
 
 - Build the detector image from `artifacts/pii-detector/Dockerfile`; its Python and model dependencies are pinned in `pyproject.toml` and `uv.lock`.
 - Keep the Node API as the only ingress container. The detector listens on port `3000`; use its `/healthz` startup probe and make the API container depend on the detector.
@@ -62,7 +62,7 @@ The assistant requires the self-hosted Presidio detector in `artifacts/pii-detec
 - The English and multilingual spaCy models are MIT-licensed. Do not add the GPL-licensed Spanish model without legal approval.
 - The detector returns only a yes/no result and does not log or persist request text. Allocate and verify enough memory for both models, then measure sidecar memory and request latency before increasing the API service's maximum scale; the sidecar memory is billed for every API instance.
 
-Cloud Run has not been changed by this code update. If the sidecar is not configured first, the rest of the site can serve, but assistant requests will fail closed with a retryable privacy-screening error.
+The sidecar is not set up yet. Until `PRESIDIO_ANALYZER_URL` is set, the pattern filter is the only name check. After it is set, a detector that fails blocks assistant questions with a retryable error.
 
 ## Nightly Source Check
 
