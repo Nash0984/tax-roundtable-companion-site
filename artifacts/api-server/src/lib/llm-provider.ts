@@ -9,7 +9,7 @@
  * - The adapter has no tool access, no database access, and never logs prompts or keys.
  */
 
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type ThinkingLevel } from "@google/genai";
 
 export const SUPPORTED_LLM_PROVIDERS = [
   "anthropic",
@@ -84,6 +84,22 @@ function reportStop(request: LlmRequest, response: unknown): void {
   };
   const reason = candidates?.[0]?.finishReason ?? promptFeedback?.blockReason;
   if (reason) request.onStop?.(reason);
+}
+
+// Gemini 3 and later think before writing, and the thinking counts against the output limit.
+const GEMINI_THINKING_MODEL = /^gemini-(?:[34]\b|[34][.-]|helium)/;
+const THINKING_LEVELS = ["LOW", "MEDIUM", "HIGH", "XHIGH"];
+const THINKING_OUTPUT_TOKENS = 65_536;
+
+/**
+ * Output limit and thinking level for Gemini. The limit is Google's default for these
+ * models. The level is low, since the assistant copies sentences, unless LLM_THINKING_LEVEL says.
+ */
+function geminiLimits(model: string, request: LlmRequest) {
+  if (!GEMINI_THINKING_MODEL.test(model)) return { maxOutputTokens: request.maxOutputTokens ?? 1200 };
+  const wanted = process.env["LLM_THINKING_LEVEL"]?.trim().toUpperCase() ?? "";
+  const thinkingLevel = (THINKING_LEVELS.includes(wanted) ? wanted : "LOW") as ThinkingLevel;
+  return { maxOutputTokens: THINKING_OUTPUT_TOKENS, thinkingConfig: { thinkingLevel } };
 }
 
 function asString(value: unknown): string {
@@ -232,12 +248,12 @@ const PROVIDER_SPECS: Record<LlmProviderName, ProviderSpec> = {
     streamEndpoint: (base, model) =>
       `${base}/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
     headers: (key) => ({ "x-goog-api-key": key }),
-    body: (_model, r) => ({
+    body: (model, r) => ({
       systemInstruction: { parts: [{ text: r.system }] },
       contents: [{ role: "user", parts: [{ text: r.user }] }],
       generationConfig: {
         temperature: r.temperature ?? 0,
-        maxOutputTokens: r.maxOutputTokens ?? 1200,
+        ...geminiLimits(model, r),
       },
     }),
     extractText: (response) =>
@@ -345,7 +361,7 @@ class HostedLlmProvider implements LlmProvider {
         config: {
           systemInstruction: request.system,
           temperature: request.temperature ?? 0,
-          maxOutputTokens: request.maxOutputTokens ?? 1200,
+          ...geminiLimits(this.model, request),
           abortSignal: AbortSignal.timeout(30_000),
         },
       });
@@ -414,7 +430,7 @@ class HostedLlmProvider implements LlmProvider {
         config: {
           systemInstruction: request.system,
           temperature: request.temperature ?? 0,
-          maxOutputTokens: request.maxOutputTokens ?? 1200,
+          ...geminiLimits(this.model, request),
           abortSignal: combinedSignal,
         },
       });
