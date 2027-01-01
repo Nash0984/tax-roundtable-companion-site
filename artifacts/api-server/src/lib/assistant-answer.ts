@@ -2,6 +2,7 @@ import type { LlmRequest } from "./llm-provider";
 import {
   buildGroundedPrompt,
   isNotCovered,
+  splitGroupedCitations,
   verifyGroundedAnswer,
   type AssistantHistoryTurn,
   type EvidenceRecord,
@@ -50,12 +51,15 @@ export async function generateCheckedAnswer({
 }): Promise<CheckedAnswer> {
   const prompt = buildGroundedPrompt(question, evidence, history);
   const request = { ...prompt, maxOutputTokens: 4096, temperature: 0 };
-  const check = (answer: string, attempts: number): CheckedAnswer => ({
-    answer,
-    notCovered: isNotCovered(answer),
-    verification: verifyGroundedAnswer(answer, evidence, question),
-    attempts,
-  });
+  const check = (draft: string, attempts: number): CheckedAnswer => {
+    const answer = splitGroupedCitations(draft);
+    return {
+      answer,
+      notCovered: isNotCovered(answer),
+      verification: verifyGroundedAnswer(answer, evidence, question),
+      attempts,
+    };
+  };
 
   const first = check(await generate(request), 1);
   if (first.notCovered || first.verification.passed) return first;

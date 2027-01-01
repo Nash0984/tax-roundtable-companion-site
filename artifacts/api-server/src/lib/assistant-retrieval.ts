@@ -748,8 +748,10 @@ export async function retrieveGroundedEvidence(
   for (const row of correctionsRes.rows) {
     const pub = String(row.publication_label ?? "").trim();
     const page = String(row.page ?? "").trim();
-    const whatIsWrong = stripInlineMarkup(String(row.what_is_wrong ?? ""));
-    const whatToDoInstead = stripInlineMarkup(String(row.what_to_do_instead ?? ""));
+    const ctx = { activeTaxYear, guideTaxYear: Number(row.tax_year) || activeTaxYear, params: paramLookup };
+    const fill = (value: unknown) => stripInlineMarkup(resolveTemplateTokens(String(value ?? ""), ctx));
+    const whatIsWrong = fill(row.what_is_wrong);
+    const whatToDoInstead = fill(row.what_to_do_instead);
     const text = [
       `${pub} ${page}: ${whatIsWrong}`,
       whatToDoInstead ? `Do this instead: ${whatToDoInstead}` : "",
