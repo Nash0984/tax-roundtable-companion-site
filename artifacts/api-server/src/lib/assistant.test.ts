@@ -542,3 +542,39 @@ describe("why the model returned no text", () => {
     assert.deepEqual(await reasons("the draft said something"), ["empty_draft"]);
   });
 });
+
+describe("Gemini thinking models", () => {
+  /** The settings sent to Gemini, through its library and without it. */
+  async function sent(model: string, level?: string) {
+    const bodies: Record<string, any>[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const capture = (async (_url: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)).generationConfig);
+      return new Response("{}", { headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    const realFetch = global.fetch;
+    global.fetch = capture;
+    if (level) process.env.LLM_THINKING_LEVEL = level;
+    try {
+      for (const options of [{ apiKey: "k", model }, { apiKey: "k", model, fetchFn: capture }]) {
+        await createLlmProvider("gemini", options).generate({ system: "s", user: "u", maxOutputTokens: 4096 });
+      }
+    } finally {
+      global.fetch = realFetch;
+      delete process.env.LLM_THINKING_LEVEL;
+    }
+    return bodies.map((body) => [body.maxOutputTokens, body.thinkingConfig?.thinkingLevel]);
+  }
+
+  it("gives room for thinking and asks for little of it", async () => {
+    assert.deepEqual(await sent("gemini-4-hydrogen"), [[65536, "LOW"], [65536, "LOW"]]);
+  });
+
+  it("takes the level from the environment, ignoring one Gemini does not know", async () => {
+    assert.deepEqual(await sent("gemini-4-hydrogen", "medium"), [[65536, "MEDIUM"], [65536, "MEDIUM"]]);
+    assert.deepEqual(await sent("gemini-4-hydrogen", "huge"), [[65536, "LOW"], [65536, "LOW"]]);
+  });
+
+  it("leaves older models as they were", async () => {
+    assert.deepEqual(await sent("gemini-2.0-flash"), [[4096, undefined], [4096, undefined]]);
+  });
+});
