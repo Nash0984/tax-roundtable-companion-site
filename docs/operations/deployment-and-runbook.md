@@ -85,6 +85,12 @@ Then add a step to the Cloud Build trigger, after the service update, so the job
 gcloud run jobs update source-check --region us-east1 --image <the image built in this run>
 ```
 
+## Assistant Evaluation
+
+After each production deploy, the "Assistant evaluation" workflow asks the live assistant 28 fixed volunteer questions. The run summary lists each result. It fails when an expected source is not retrieved, a raw `{{param:...}}` placeholder appears, or fewer than 40% of questions get a checked answer.
+
+Run it by hand with `node scripts/src/assistant-eval.ts`. The questions are in `scripts/src/assistant-eval.json`. Each run costs 28 model questions, and the assistant allows 30 in 15 minutes.
+
 ## Storage Options: Cloud SQL PostgreSQL vs. Legacy Stores
 
 - **Relational PostgreSQL on Google Cloud SQL (current monorepo)**: Uses `DATABASE_URL` (with legacy `NEON_DATABASE_URL` fallback in `lib/db/src/neon.ts`) against Cloud SQL for PostgreSQL 16 (`tax-roundtable-prod:us-east1:tax-roundtable-db`, database `tax_roundtable`), with the relational schema starting in `lib/db/migrations/0002-relational-reference-schema.sql` and verified reference seed data starting in `lib/db/seeds/0002-seed-verified-reference-data.sql`. Database connections stay strictly server-side inside `artifacts/api-server/`.
