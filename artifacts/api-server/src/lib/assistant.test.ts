@@ -431,3 +431,28 @@ describe("citation labels written together", () => {
     assert.equal(result.verification.passed, true);
   });
 });
+
+describe("bullet lists in source text", () => {
+  const check = (text: string, quote: string) =>
+    verifyGroundedAnswer(`“${quote}” [S1]`, [{ ...SAMPLE_EVIDENCE[0]!, text }], "q").passed;
+
+  it("lets one complete bullet be quoted", () => {
+    const afterSentence = "You must have a valid SSN. • If you are married, you must file a joint return. • Keep records.";
+    assert.equal(check(afterSentence, "If you are married, you must file a joint return."), true);
+    assert.equal(check(afterSentence, "You must have a valid SSN."), true);
+    const afterHeading = "TaxSlayer Income>Schedule E; or Keyword: SC • Rental of a residence only is in scope.";
+    assert.equal(check(afterHeading, "Rental of a residence only is in scope."), true);
+    const sub = "Scope limits apply. o Gambling losses are limited.";
+    assert.equal(check(sub, "Gambling losses are limited."), true);
+  });
+
+  it("never quotes a bullet without the lead-in that governs it", () => {
+    const denied = "You cannot claim the credit if: • You file a separate return. • You can be claimed by another person.";
+    assert.equal(check(denied, "You file a separate return."), false);
+    assert.equal(check(denied, "You can be claimed by another person."), false);
+  });
+
+  it("still rejects part of a sentence", () => {
+    assert.equal(check("Do not file. • You may not claim the credit if married.", "claim the credit if married."), false);
+  });
+});

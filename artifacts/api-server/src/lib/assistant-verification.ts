@@ -164,6 +164,26 @@ export function buildGroundedPrompt(
   };
 }
 
+// A bullet mark in text taken from a PDF: "•" and similar, or a lone "o" before a capital or figure.
+const BULLET_PATTERN = /(?:[•▪■●○◦]|(?<=\s)o(?= [A-Z0-9]))\s+/;
+
+/**
+ * The sentences a source may be quoted from. Each bullet is its own sentence, except
+ * after a lead-in ending in a colon ("You cannot claim it if:"), where a bullet
+ * alone could say the opposite of the source.
+ */
+function sourceSentences(text: string): string[] {
+  const parts: string[] = [];
+  let governed = false;
+  for (const part of text.split(BULLET_PATTERN)) {
+    const previous = parts.at(-1);
+    governed ||= previous !== undefined && previous.trimEnd().endsWith(":");
+    if (governed && previous !== undefined) parts[parts.length - 1] = `${previous} • ${part}`;
+    else parts.push(part);
+  }
+  return parts.flatMap(splitAnswerSentences);
+}
+
 export function verifyGroundedAnswer(
   answer: string,
   evidence: EvidenceRecord[],
@@ -215,7 +235,7 @@ export function verifyGroundedAnswer(
     return (
       !answerSentence ||
       !citedSentenceEvidence.some((item) =>
-        splitAnswerSentences(item.text).some(
+        sourceSentences(item.text).some(
           (sourceSentence) => normalizeEvidenceSentence(sourceSentence) === answerSentence,
         ),
       )
