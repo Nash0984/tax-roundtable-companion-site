@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Printer, Search, Table2 } from "lucide-react";
+import { Printer, Search, Sparkles, Table2 } from "lucide-react";
 import { Link, useSearch } from "wouter";
 import {
   Breadcrumbs,
@@ -11,6 +11,7 @@ import {
 } from "@/components/content-ui";
 import { CopyNoteButton } from "@/components/copy-note-button";
 import { exportFiguresToGoogleSheet, WorkspaceConfirmDialog } from "@/components/workspace-export";
+import { useAssistantChat } from "@/lib/assistant-context";
 import {
   buildReportCorrectionHref,
   formatApiError,
@@ -24,7 +25,15 @@ import { taxNumberTopics, type TaxNumberRow } from "@/tools/tax-number-table";
 
 const topicId = (topic: string) => `topic-${topic.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
-function NumberRow({ row, year }: { row: TaxNumberRow; year: number }) {
+function NumberRow({
+  row,
+  year,
+  onAsk,
+}: {
+  row: TaxNumberRow;
+  year: number;
+  onAsk: (question: string, taxYear: number) => void;
+}) {
   const shown = row.current ?? row.prior;
   if (!shown) return null;
   const href = safeHttpsHref(shown.authorityUrl);
@@ -47,10 +56,26 @@ function NumberRow({ row, year }: { row: TaxNumberRow; year: number }) {
         {href ? <External href={href}>{shown.authorityCitation}</External> : shown.authorityCitation}
       </td>
       <td className="no-print numbers-copy">
-        <CopyNoteButton
-          label="Copy"
-          text={`${row.label}, tax year ${shown.taxYear}: ${shown.valueText}. ${shown.notes} Source: ${shown.authorityCitation}`}
-        />
+        <div className="figures-row-actions">
+          <CopyNoteButton
+            label="Copy"
+            text={`${row.label}, tax year ${shown.taxYear}: ${shown.valueText}. ${shown.notes} Source: ${shown.authorityCitation}`}
+          />
+          <button
+            type="button"
+            className="figures-action-btn"
+            aria-label={`Check rule or ask about ${row.label}`}
+            onClick={() =>
+              onAsk(
+                `Explain the tax year ${shown.taxYear} rule and eligibility conditions for ${row.label} (${shown.valueText}).`,
+                shown.taxYear,
+              )
+            }
+          >
+            <Sparkles size={13} aria-hidden="true" />
+            <span>Ask</span>
+          </button>
+        </div>
       </td>
     </tr>
   );
@@ -59,6 +84,7 @@ function NumberRow({ row, year }: { row: TaxNumberRow; year: number }) {
 function TaxNumbers({ data, figures }: { data: SiteShellData; figures: SiteFiguresData }) {
   const [filter, setFilter] = useState(new URLSearchParams(useSearch()).get("q") ?? "");
   const [exportOpen, setExportOpen] = useState(false);
+  const { openWithQuestion, setSelectedYear } = useAssistantChat();
   const year = data.activeTaxYear;
   const index = useMemo(() => indexDocuments(taxNumberDocuments(figures.parameters)), [figures.parameters]);
   const topics = useMemo(() => {
@@ -175,13 +201,21 @@ function TaxNumbers({ data, figures }: { data: SiteShellData; figures: SiteFigur
                       </th>
                       <th scope="col">Source</th>
                       <th scope="col" className="no-print">
-                        <span className="sr-only">Copy</span>
+                        <span className="sr-only">Actions</span>
                       </th>
                     </tr>
                   </thead>
                   <tbody>
                     {topic.rows.map((row) => (
-                      <NumberRow key={row.key} row={row} year={year} />
+                      <NumberRow
+                        key={row.key}
+                        row={row}
+                        year={year}
+                        onAsk={(question, taxYear) => {
+                          setSelectedYear(taxYear);
+                          openWithQuestion(question, true);
+                        }}
+                      />
                     ))}
                   </tbody>
                 </table>

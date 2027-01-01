@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { Link } from "wouter";
+import { RuleTraceCard } from "@/components/rule-trace-card";
 import { SourceInfoTooltip } from "@/components/source-info-tooltip";
 import { useAssistantChat } from "@/lib/assistant-context";
 import {
@@ -23,8 +24,17 @@ import {
   fetchAssistantStatus,
   useSiteData,
   type AssistantEvidenceItemData,
+  type AssistantSourceScope,
   type SiteShellData,
 } from "@/lib/site-data";
+
+const SOURCE_SCOPE_OPTIONS: Array<{ id: AssistantSourceScope; label: string }> = [
+  { id: "all", label: "All sources" },
+  { id: "guides_and_numbers", label: "Guides & numbers" },
+  { id: "irs_pubs", label: "IRS pubs" },
+  { id: "letters_and_rejects", label: "Letters & rejects" },
+  { id: "corrections", label: "Corrections" },
+];
 
 const EVIDENCE_KIND_LABEL: Record<AssistantEvidenceItemData["kind"], string> = {
   tax_parameter: "Tax parameter",
@@ -144,7 +154,9 @@ export function AssistantChat({
     isStreaming,
     warning,
     selectedYear,
+    sourceScope,
     setSelectedYear,
+    setSourceScope,
     clearTurns,
     stopStreaming,
     askQuestion,
@@ -389,6 +401,14 @@ export function AssistantChat({
                       </div>
                     )}
 
+                    {turn.ruleTrace && (
+                      <RuleTraceCard
+                        trace={turn.ruleTrace}
+                        compact={variant === "drawer"}
+                        onSelectFollowUp={(followUp) => void askQuestion(followUp)}
+                      />
+                    )}
+
                     {turn.stage === "done" && turn.response && !isVerified && (
                       <div
                         className="chat-withheld"
@@ -439,6 +459,20 @@ export function AssistantChat({
             Live assistant status is unavailable. You can still ask a question: if a cited answer isn&apos;t available, we&apos;ll let you know.
           </p>
         )}
+        <div className="chat-scope-bar" role="group" aria-label="Reference source filter">
+          {SOURCE_SCOPE_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={`chat-scope-btn${sourceScope === opt.id ? " is-active" : ""}`}
+              aria-pressed={sourceScope === opt.id}
+              data-testid={`button-scope-${opt.id}`}
+              onClick={() => setSourceScope(opt.id)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
         <div className="chat-input-box">
           <label className="sr-only" htmlFor={`chat-input-${variant}`}>
             Ask the Tax law assistant

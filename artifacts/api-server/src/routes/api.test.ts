@@ -1553,6 +1553,123 @@ describe("API server endpoints", () => {
       assert.equal(((await res.json()) as { code: string }).code, "PRIVACY_SCREENING_UNAVAILABLE");
     });
   });
+
+  describe("GET /api/assistant/rules and POST /api/assistant/evaluate-rule", () => {
+    beforeEach(() => {
+      mock.method(assistantPersonNameDetector, "detect", async () => false);
+    });
+
+    it("returns the active rule catalog with available tax years", async () => {
+      stubNeonQueries(async (sql) => {
+        if (sql.includes("FROM tax_seasons")) {
+          return { rows: [{ tax_year: 2026, is_active: true }, { tax_year: 2025, is_active: false }] };
+        }
+        return { rows: [] };
+      });
+
+      const res = await fetch(`${baseUrl}/api/assistant/rules`);
+      assert.equal(res.status, 200);
+      const body = (await res.json()) as { activeTaxYear: number; taxYears: number[]; rules: unknown[] };
+      assert.equal(body.activeTaxYear, 2026);
+      assert.deepEqual(body.taxYears, [2026, 2025]);
+      assert.equal(body.rules.length, 8);
+    });
+
+    it("blocks personal details on POST /api/assistant/evaluate-rule", async () => {
+      const res = await fetch(`${baseUrl}/api/assistant/evaluate-rule`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          ruleId: "standard_deduction",
+          taxYear: 2026,
+          facts: { note: "SSN 123-45-6789" },
+        }),
+      });
+      assert.equal(res.status, 422);
+      assert.equal(((await res.json()) as { code: string }).code, "PRIVACY_BLOCKED");
+    });
+
+    it("evaluates a deterministic rule trace using live DB parameters and attaches ruleTrace to /ask", async () => {
+      stubNeonQueries(async (sql) => {
+        if (sql.includes("FROM tax_seasons")) {
+          return { rows: [{ tax_year: 2026, is_active: true }] };
+        }
+        if (sql.includes("FROM tax_parameters")) {
+          return {
+            rows: [
+              {
+                id: "std-mfj-2026",
+                parameter_key: "standard_deduction_mfj_qss",
+                label: "Standard deduction: Married Filing Jointly",
+                jurisdiction: "US-FED",
+                tax_year: 2026,
+                effective_from: "2026-01-01",
+                effective_to: "2026-12-31",
+                value_type: "currency",
+                value_numeric: 32200,
+                value_text: "$32,200",
+                unit: "USD",
+                authority_citation: "IRC 63(c)(2); Rev. Proc. 2025-32",
+                authority_url: "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf",
+                verified_on: "2026-12-16",
+                notes: "Basic standard deduction for MFJ.",
+              },
+              {
+                id: "add-married-2026",
+                parameter_key: "additional_standard_deduction_married",
+                label: "Additional standard deduction (age 65+ or blind): married",
+                jurisdiction: "US-FED",
+                tax_year: 2026,
+                effective_from: "2026-01-01",
+                effective_to: "2026-12-31",
+                value_type: "currency",
+                value_numeric: 1650,
+                value_text: "$1,650 per condition",
+                unit: "USD",
+                authority_citation: "IRC 63(f); Rev. Proc. 2025-32",
+                authority_url: "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf",
+                verified_on: "2026-12-16",
+                notes: "Additional deduction for married seniors.",
+              },
+            ],
+          };
+        }
+        return { rows: [] };
+      });
+
+      const evalRes = await fetch(`${baseUrl}/api/assistant/evaluate-rule`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          ruleId: "standard_deduction",
+          taxYear: 2026,
+          facts: { filingStatus: "mfj", age: 67, spouseAge: 66 },
+        }),
+      });
+      assert.equal(evalRes.status, 200);
+      const evalBody = (await evalRes.json()) as {
+        ruleTrace: { ruleId: string; verdictStatus: string; headline: string };
+      };
+      assert.equal(evalBody.ruleTrace.ruleId, "standard_deduction");
+      assert.equal(evalBody.ruleTrace.verdictStatus, "determined_pass");
+      assert.match(evalBody.ruleTrace.headline, /\$35,500/);
+
+      const askRes = await fetch(`${baseUrl}/api/assistant/ask`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          question: "What is the standard deduction for Married Filing Jointly both age 65+?",
+          taxYear: 2026,
+          sourceScope: "guides_and_numbers",
+        }),
+      });
+      assert.equal(askRes.status, 200);
+      const askBody = AskAssistantResponse.parse(await askRes.json());
+      assert.ok(askBody.ruleTrace);
+      assert.equal(askBody.ruleTrace.ruleId, "standard_deduction");
+      assert.match(askBody.ruleTrace.headline, /\$35,500/);
+    });
+  });
 });
 
 describe("API JSON error handling", () => {

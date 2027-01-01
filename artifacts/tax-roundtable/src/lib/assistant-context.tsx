@@ -17,6 +17,8 @@ import {
   useSiteData,
   type AssistantAnswerData,
   type AssistantEvidenceItemData,
+  type AssistantSourceScope,
+  type RuleEvaluationTrace,
 } from "@/lib/site-data";
 
 export interface ChatTurn {
@@ -25,6 +27,7 @@ export interface ChatTurn {
   stage: "retrieving" | "generating" | "done" | "error";
   streamedText: string;
   evidence: AssistantEvidenceItemData[];
+  ruleTrace: RuleEvaluationTrace | null;
   response: AssistantAnswerData | null;
   errorMessage?: string;
 }
@@ -34,8 +37,10 @@ interface AssistantContextValue {
   isStreaming: boolean;
   warning: string;
   selectedYear: number | undefined;
+  sourceScope: AssistantSourceScope;
   drawerOpen: boolean;
   setSelectedYear: (year: number | undefined) => void;
+  setSourceScope: (scope: AssistantSourceScope) => void;
   setDrawerOpen: (open: boolean) => void;
   clearTurns: () => void;
   stopStreaming: () => void;
@@ -53,6 +58,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const [isStreaming, setIsStreaming] = useState(false);
   const [warning, setWarning] = useState("");
   const [selectedYear, setSelectedYear] = useState<number | undefined>(undefined);
+  const [sourceScope, setSourceScope] = useState<AssistantSourceScope>("all");
   const [yearInitialized, setYearInitialized] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [draftQuestion, setDraftQuestion] = useState("");
@@ -125,6 +131,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           stage: "retrieving",
           streamedText: "",
           evidence: [],
+          ruleTrace: null,
           response: null,
         },
       ]);
@@ -137,6 +144,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           {
             question: text,
             taxYear: selectedYear,
+            sourceScope,
             history: priorHistory.length > 0 ? priorHistory : undefined,
           },
           {
@@ -145,6 +153,9 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
             },
             onEvidence: (evidence) => {
               setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, evidence } : t)));
+            },
+            onRuleTrace: (ruleTrace) => {
+              setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, ruleTrace } : t)));
             },
             onDelta: (delta) => {
               setTurns((prev) =>
@@ -163,6 +174,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
                         ...t,
                         stage: "done",
                         evidence: response.evidence,
+                        ruleTrace: response.ruleTrace ?? t.ruleTrace,
                         response,
                         streamedText: response.answer ?? t.streamedText,
                       }
@@ -211,7 +223,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       }
       return true;
     },
-    [isStreaming, selectedYear],
+    [isStreaming, selectedYear, sourceScope],
   );
 
   const openWithQuestion = useCallback(
@@ -233,8 +245,10 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         isStreaming,
         warning,
         selectedYear,
+        sourceScope,
         drawerOpen,
         setSelectedYear,
+        setSourceScope,
         setDrawerOpen,
         clearTurns,
         stopStreaming,

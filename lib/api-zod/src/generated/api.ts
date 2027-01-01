@@ -1443,14 +1443,98 @@ export const askAssistantBodyTaxYearMax = 2035;
 
 
 
+export const AssistantSourceScope = zod.enum([
+  "all",
+  "guides_and_numbers",
+  "irs_pubs",
+  "letters_and_rejects",
+  "corrections",
+]);
+
+export const RuleIdSchema = zod.enum([
+  "vita_scope",
+  "standard_deduction",
+  "eitc",
+  "ctc",
+  "social_security",
+  "spt_residency",
+  "hardship_fpl",
+  "tax_court_post_filing",
+]);
+
+export const RuleEvaluationTraceSchema = zod.object({
+  "ruleId": RuleIdSchema,
+  "ruleTitle": zod.string(),
+  "taxYear": zod.int(),
+  "verdictStatus": zod.enum(["determined_pass", "determined_fail", "needs_facts", "conditional"]),
+  "headline": zod.string(),
+  "summary": zod.string(),
+  "calculatorTab": zod.string().nullable(),
+  "calculatorLabel": zod.string().nullable(),
+  "factsUsed": zod.array(zod.object({
+    "key": zod.string(),
+    "label": zod.string(),
+    "value": zod.string(),
+    "origin": zod.enum(["extracted", "user_input"]),
+  })),
+  "missingFacts": zod.array(zod.string()),
+  "quickFollowUps": zod.array(zod.string()),
+  "steps": zod.array(zod.object({
+    "id": zod.string(),
+    "label": zod.string(),
+    "ruleText": zod.string(),
+    "status": zod.enum(["pass", "fail", "unknown"]),
+    "calculation": zod.string().optional(),
+    "authorityCitation": zod.string(),
+    "authorityUrl": zod.string(),
+  })),
+  "exceptionsChecked": zod.array(zod.object({
+    "id": zod.string(),
+    "label": zod.string(),
+    "status": zod.enum(["applies", "not_applicable", "check_needed"]),
+    "detail": zod.string(),
+    "authorityCitation": zod.string(),
+  })),
+  "parametersUsed": zod.array(zod.object({
+    "parameterKey": zod.string(),
+    "label": zod.string(),
+    "valueText": zod.string(),
+    "valueNumeric": zod.number().nullable(),
+    "taxYear": zod.int(),
+    "effectiveFrom": zod.string().nullable(),
+    "authorityCitation": zod.string(),
+    "authorityUrl": zod.string(),
+  })),
+  "citations": zod.array(zod.object({
+    "label": zod.string(),
+    "url": zod.string(),
+  })),
+});
+
 export const AskAssistantBody = zod.object({
   "question": zod.string().min(askAssistantBodyQuestionMin).max(askAssistantBodyQuestionMax),
-  "taxYear": zod.int().min(askAssistantBodyTaxYearMin).max(askAssistantBodyTaxYearMax).optional()
+  "taxYear": zod.int().min(askAssistantBodyTaxYearMin).max(askAssistantBodyTaxYearMax).optional(),
+  "sourceScope": AssistantSourceScope.optional(),
 })
 
 export const askAssistantResponseVerificationUncitedSentenceCountMin = 0;
 
-
+export const AssistantEvidenceItemSchema = zod.object({
+  "label": zod.string(),
+  "id": zod.string(),
+  "kind": zod.enum(['tax_parameter', 'shared_rule', 'guide', 'correction', 'irs_publication']),
+  "title": zod.string(),
+  "section": zod.string(),
+  "text": zod.string(),
+  "url": zod.string().nullable(),
+  "taxYear": zod.int().nullable(),
+  "effectiveFrom": zod.string().nullable(),
+  "asOf": zod.string(),
+  "primarySources": zod.array(zod.object({
+  "label": zod.string(),
+  "url": zod.string()
+}))
+});
 
 export const AskAssistantResponse = zod.object({
   "status": zod.enum(['verified_answer', 'provider_not_configured', 'verification_failed', 'no_matching_evidence', 'provider_error']),
@@ -1467,22 +1551,8 @@ export const AskAssistantResponse = zod.object({
   "rejectionReasons": zod.array(zod.string()).optional().describe('Kinds of fault that kept a draft from being shown. Holds no draft text.'),
   "citationCount": zod.int()
 }),
-  "evidence": zod.array(zod.object({
-  "label": zod.string(),
-  "id": zod.string(),
-  "kind": zod.enum(['tax_parameter', 'shared_rule', 'guide', 'correction', 'irs_publication']),
-  "title": zod.string(),
-  "section": zod.string(),
-  "text": zod.string(),
-  "url": zod.string().nullable(),
-  "taxYear": zod.int().nullable(),
-  "effectiveFrom": zod.string().nullable(),
-  "asOf": zod.string(),
-  "primarySources": zod.array(zod.object({
-  "label": zod.string(),
-  "url": zod.string()
-}))
-}))
+  "evidence": zod.array(AssistantEvidenceItemSchema),
+  "ruleTrace": RuleEvaluationTraceSchema.nullable().optional(),
 })
 
 
@@ -1509,6 +1579,7 @@ export const streamAssistantBodyHistoryMax = 3;
 export const StreamAssistantBody = zod.object({
   "question": zod.string().min(streamAssistantBodyQuestionMin).max(streamAssistantBodyQuestionMax),
   "taxYear": zod.int().min(streamAssistantBodyTaxYearMin).max(streamAssistantBodyTaxYearMax).optional(),
+  "sourceScope": AssistantSourceScope.optional(),
   "history": zod.array(zod.object({
   "question": zod.string().min(streamAssistantBodyHistoryItemQuestionMin).max(streamAssistantBodyHistoryItemQuestionMax),
   "answer": zod.string().min(streamAssistantBodyHistoryItemAnswerMin).max(streamAssistantBodyHistoryItemAnswerMax)
@@ -1516,6 +1587,26 @@ export const StreamAssistantBody = zod.object({
 })
 
 export const StreamAssistantResponse = zod.unknown()
+
+export const EvaluateRuleBody = zod.object({
+  "ruleId": RuleIdSchema,
+  "taxYear": zod.int().min(askAssistantBodyTaxYearMin).max(askAssistantBodyTaxYearMax).optional(),
+  "facts": zod.record(
+    zod.string(),
+    zod.union([zod.string().max(120), zod.number(), zod.boolean(), zod.null()]),
+  ).optional(),
+})
+
+export const EvaluateRuleResponse = zod.object({
+  "ruleTrace": RuleEvaluationTraceSchema,
+  "evidence": zod.array(AssistantEvidenceItemSchema),
+})
+
+export const GetAssistantRulesResponse = zod.object({
+  "activeTaxYear": zod.int(),
+  "taxYears": zod.array(zod.int()),
+  "rules": zod.array(zod.record(zod.string(), zod.unknown())),
+})
 
 
 /**

@@ -1030,6 +1030,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /assistant/rules:
+    get:
+      operationId: getAssistantRules
+      tags: [assistant]
+      summary: List neurosymbolic rule modules
+      description: Returns available deterministic rule modules, structured input fields, and preset scenarios for the Rule Proof Simulator.
+      responses:
+        "200":
+          description: Rule catalog and active tax year
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantRulesCatalog"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /assistant/evaluate-rule:
+    post:
+      operationId: evaluateAssistantRule
+      tags: [assistant]
+      summary: Deterministically evaluate a tax or VITA rule
+      description: Evaluates a statutory rule module against structured facts and live database tax parameters with full PII screening.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluateRuleInput"
+      responses:
+        "200":
+          description: Deterministic rule evaluation proof trace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluateRuleResponse"
+        "400":
+          description: Invalid rule input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Input rejected because it appears to contain personal details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /admin/home-tasks/order:
     put:
       operationId: updateHomeTaskOrder
@@ -3717,6 +3779,9 @@ components:
           type: integer
           minimum: 2020
           maximum: 2035
+        sourceScope:
+          type: string
+          enum: [all, guides_and_numbers, irs_pubs, letters_and_rejects, corrections]
     StreamHistoryTurn:
       type: object
       required:
@@ -3744,6 +3809,9 @@ components:
           type: integer
           minimum: 2000
           maximum: 2100
+        sourceScope:
+          type: string
+          enum: [all, guides_and_numbers, irs_pubs, letters_and_rejects, corrections]
         history:
           type: array
           maxItems: 3
@@ -3864,6 +3932,139 @@ components:
           type: string
         verification:
           $ref: "#/components/schemas/AssistantVerification"
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantEvidenceItem"
+        ruleTrace:
+          oneOf:
+            - $ref: "#/components/schemas/RuleEvaluationTrace"
+            - type: "null"
+    RuleEvaluationTrace:
+      type: object
+      required:
+        - ruleId
+        - ruleTitle
+        - taxYear
+        - verdictStatus
+        - headline
+        - summary
+        - factsUsed
+        - missingFacts
+        - quickFollowUps
+        - steps
+        - exceptionsChecked
+        - parametersUsed
+        - citations
+      properties:
+        ruleId:
+          type: string
+        ruleTitle:
+          type: string
+        taxYear:
+          type: integer
+        verdictStatus:
+          type: string
+          enum: [determined_pass, determined_fail, needs_facts, conditional]
+        headline:
+          type: string
+        summary:
+          type: string
+        calculatorTab:
+          type: ["string", "null"]
+        calculatorLabel:
+          type: ["string", "null"]
+        factsUsed:
+          type: array
+          items:
+            type: object
+            required: [key, label, value, origin]
+            properties:
+              key: { type: string }
+              label: { type: string }
+              value: { type: string }
+              origin: { type: string, enum: [extracted, user_input] }
+        missingFacts:
+          type: array
+          items: { type: string }
+        quickFollowUps:
+          type: array
+          items: { type: string }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [id, label, ruleText, status, authorityCitation, authorityUrl]
+            properties:
+              id: { type: string }
+              label: { type: string }
+              ruleText: { type: string }
+              status: { type: string, enum: [pass, fail, unknown] }
+              calculation: { type: string }
+              authorityCitation: { type: string }
+              authorityUrl: { type: string }
+        exceptionsChecked:
+          type: array
+          items:
+            type: object
+            required: [id, label, status, detail, authorityCitation]
+            properties:
+              id: { type: string }
+              label: { type: string }
+              status: { type: string, enum: [applies, not_applicable, check_needed] }
+              detail: { type: string }
+              authorityCitation: { type: string }
+        parametersUsed:
+          type: array
+          items:
+            type: object
+            required: [parameterKey, label, valueText, valueNumeric, taxYear, effectiveFrom, authorityCitation, authorityUrl]
+            properties:
+              parameterKey: { type: string }
+              label: { type: string }
+              valueText: { type: string }
+              valueNumeric: { type: ["number", "null"] }
+              taxYear: { type: integer }
+              effectiveFrom: { type: ["string", "null"] }
+              authorityCitation: { type: string }
+              authorityUrl: { type: string }
+        citations:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssistantPrimarySource"
+    AssistantRulesCatalog:
+      type: object
+      required: [activeTaxYear, taxYears, rules]
+      properties:
+        activeTaxYear: { type: integer }
+        taxYears:
+          type: array
+          items: { type: integer }
+        rules:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+    EvaluateRuleInput:
+      type: object
+      required: [ruleId]
+      properties:
+        ruleId:
+          type: string
+          enum: [vita_scope, standard_deduction, eitc, ctc, social_security, spt_residency, hardship_fpl, tax_court_post_filing]
+        taxYear:
+          type: integer
+          minimum: 2020
+          maximum: 2035
+        facts:
+          type: object
+          additionalProperties: true
+    EvaluateRuleResponse:
+      type: object
+      required: [ruleTrace, evidence]
+      properties:
+        ruleTrace:
+          $ref: "#/components/schemas/RuleEvaluationTrace"
         evidence:
           type: array
           items:

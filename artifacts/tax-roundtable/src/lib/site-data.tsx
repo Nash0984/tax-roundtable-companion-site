@@ -471,6 +471,123 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
+export type AssistantSourceScope =
+  | "all"
+  | "guides_and_numbers"
+  | "irs_pubs"
+  | "letters_and_rejects"
+  | "corrections";
+
+export type RuleId =
+  | "vita_scope"
+  | "standard_deduction"
+  | "eitc"
+  | "ctc"
+  | "social_security"
+  | "spt_residency"
+  | "hardship_fpl"
+  | "tax_court_post_filing";
+
+export type RuleVerdictStatus =
+  | "determined_pass"
+  | "determined_fail"
+  | "needs_facts"
+  | "conditional";
+
+export type RuleConditionStatus = "pass" | "fail" | "unknown";
+
+export interface RuleStepData {
+  id: string;
+  label: string;
+  ruleText: string;
+  status: RuleConditionStatus;
+  calculation?: string;
+  authorityCitation: string;
+  authorityUrl: string;
+}
+
+export interface RuleExceptionCheckData {
+  id: string;
+  label: string;
+  status: "applies" | "not_applicable" | "check_needed";
+  detail: string;
+  authorityCitation: string;
+}
+
+export interface RuleParameterUsedData {
+  parameterKey: string;
+  label: string;
+  valueText: string;
+  valueNumeric: number | null;
+  taxYear: number;
+  effectiveFrom: string | null;
+  authorityCitation: string;
+  authorityUrl: string;
+}
+
+export interface RuleFactInputData {
+  key: string;
+  label: string;
+  value: string;
+  origin: "extracted" | "user_input";
+}
+
+export interface RuleEvaluationTrace {
+  ruleId: RuleId;
+  ruleTitle: string;
+  taxYear: number;
+  verdictStatus: RuleVerdictStatus;
+  headline: string;
+  summary: string;
+  calculatorTab: string | null;
+  calculatorLabel: string | null;
+  factsUsed: RuleFactInputData[];
+  missingFacts: string[];
+  quickFollowUps: string[];
+  steps: RuleStepData[];
+  exceptionsChecked: RuleExceptionCheckData[];
+  parametersUsed: RuleParameterUsedData[];
+  citations: { label: string; url: string }[];
+}
+
+export interface RuleFieldSpec {
+  key: string;
+  label: string;
+  type: "number" | "boolean" | "select";
+  placeholder?: string;
+  hint?: string;
+  options?: { value: string; label: string }[];
+}
+
+export interface RulePresetScenario {
+  id: string;
+  label: string;
+  facts: Record<string, string | number | boolean>;
+}
+
+export interface RuleCatalogEntry {
+  id: RuleId;
+  title: string;
+  shortDescription: string;
+  statuteSummary: string;
+  calculatorTab: string | null;
+  calculatorLabel: string | null;
+  parameterKeys: string[];
+  fields: RuleFieldSpec[];
+  presets: RulePresetScenario[];
+}
+
+export interface AssistantRulesCatalogData {
+  activeTaxYear: number;
+  taxYears: number[];
+  rules: RuleCatalogEntry[];
+}
+
+export interface EvaluateRuleResponseData {
+  ruleTrace: RuleEvaluationTrace;
+  evidence: AssistantEvidenceItemData[];
+}
+
 export interface AssistantStatusData {
   providerConfigured: boolean;
   provider: string | null;
@@ -522,15 +639,32 @@ export interface AssistantAnswerData {
   message: string;
   verification: AssistantVerificationData;
   evidence: AssistantEvidenceItemData[];
+  ruleTrace?: RuleEvaluationTrace | null;
 }
 
 export async function fetchAssistantStatus(): Promise<AssistantStatusData> {
   return fetchJson("api/assistant/status");
 }
 
+export async function fetchAssistantRules(): Promise<AssistantRulesCatalogData> {
+  return fetchJson("api/assistant/rules");
+}
+
+export async function evaluateAssistantRule(payload: {
+  ruleId: RuleId;
+  taxYear?: number;
+  facts?: Record<string, string | number | boolean | null>;
+}): Promise<EvaluateRuleResponseData> {
+  return fetchJson("api/assistant/evaluate-rule", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function askGroundedAssistant(payload: {
   question: string;
   taxYear?: number;
+  sourceScope?: AssistantSourceScope;
 }): Promise<AssistantAnswerData> {
   return fetchJson("api/assistant/ask", {
     method: "POST",
@@ -541,6 +675,7 @@ export async function askGroundedAssistant(payload: {
 export interface AssistantStreamHandlers {
   onStage?: (stage: "retrieving" | "generating", providerId?: string) => void;
   onEvidence?: (evidence: AssistantEvidenceItemData[]) => void;
+  onRuleTrace?: (ruleTrace: RuleEvaluationTrace) => void;
   onDelta?: (delta: string) => void;
   onDone?: (response: AssistantAnswerData) => void;
 }
@@ -549,6 +684,7 @@ export async function streamGroundedAssistant(
   payload: {
     question: string;
     taxYear?: number;
+    sourceScope?: AssistantSourceScope;
     history?: { question: string; answer: string }[];
   },
   handlers: AssistantStreamHandlers,
@@ -599,6 +735,8 @@ export async function streamGroundedAssistant(
       handlers.onStage?.(data.stage, data.providerId);
     } else if (eventName === "evidence") {
       handlers.onEvidence?.(data.evidence ?? []);
+    } else if (eventName === "rule_trace") {
+      if (data.ruleTrace) handlers.onRuleTrace?.(data.ruleTrace as RuleEvaluationTrace);
     } else if (eventName === "delta") {
       if (typeof data.text === "string") handlers.onDelta?.(data.text);
     } else if (eventName === "done") {

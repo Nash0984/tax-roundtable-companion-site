@@ -18,4 +18,5 @@ export interface AssistantAnswer {
   message: string;
   verification: AssistantVerification;
   evidence: AssistantEvidenceItem[];
+  ruleTrace?: unknown;
 }

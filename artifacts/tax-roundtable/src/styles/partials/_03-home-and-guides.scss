@@ -398,3 +398,95 @@
 .milestone-admin-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .milestone-admin-heading h3 { margin: 0; font-size: 18px; }
 
+/* Living Manual features inside GuideDetailPage */
+.living-manual-errata {
+  margin: 0 0 20px;
+  padding: 16px 20px;
+  background: var(--y5);
+  border: 1px solid var(--ybd);
+  border-radius: var(--r);
+  color: var(--ink);
+}
+.living-manual-errata-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.living-manual-errata-head h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.living-manual-errata-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.living-manual-errata-list li {
+  padding-top: 10px;
+  border-top: 1px solid var(--ybd);
+  max-width: none;
+}
+.living-manual-errata-pub,
+.living-manual-errata-detail,
+.living-manual-errata-src {
+  margin: 0 0 4px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.living-manual-errata-foot {
+  margin: 12px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.living-manual-params {
+  margin: 0 0 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.living-manual-params summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 14px 18px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--navy);
+}
+.living-manual-params summary:hover { background: var(--head); }
+.living-manual-params-meta {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+.living-manual-params-body {
+  padding: 0 18px 16px;
+  border-top: 1px solid var(--line);
+}
+.living-manual-params-foot {
+  margin: 12px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.guide-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 44px 0 14px;
+}
+.guide-section-head h2 {
+  margin: 0;
+}
+.guide-section-ask-btn {
+  flex: none;
+  font-size: 0.8rem;
+}
+

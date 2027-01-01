@@ -5,6 +5,7 @@ import {
 } from "./embedding-provider";
 import { assertOutboundHostAllowed, normalizeProviderBaseUrl } from "./llm-provider";
 import type { EvidenceRecord } from "./assistant-verification";
+import type { AssistantSourceScope, TaxParameterInputRow } from "./neurosymbolic-rules";
 import { resolveGuideTemplateTokens, stripMarkdownLinks, trimEdgeMarks } from "./text-utils";
 
 /**
@@ -591,17 +592,95 @@ export function keepCurrentYearFigures<T extends { kind: string; section: string
   return items.filter((item) => item.kind !== "tax_parameter" || item.taxYear === year || !current.has(figure(item)));
 }
 
+function matchesSourceScope(candidate: CandidateEvidence, sourceScope: AssistantSourceScope): boolean {
+  switch (sourceScope) {
+    case "all":
+      return true;
+    case "guides_and_numbers":
+      return (
+        candidate.kind === "tax_parameter" ||
+        candidate.kind === "shared_rule" ||
+        (candidate.kind === "guide" &&
+          !candidate.id.startsWith("irs_letter:") &&
+          !candidate.id.startsWith("reject_code:"))
+      );
+    case "irs_pubs":
+      return candidate.kind === "irs_publication" || candidate.kind === "shared_rule";
+    case "letters_and_rejects":
+      return candidate.id.startsWith("irs_letter:") || candidate.id.startsWith("reject_code:");
+    case "corrections":
+      return candidate.kind === "correction";
+  }
+}
+
+function rowToTaxParameterInput(row: Record<string, unknown>): TaxParameterInputRow {
+  const numeric =
+    row.value_numeric !== undefined && row.value_numeric !== null && row.value_numeric !== ""
+      ? Number(row.value_numeric)
+      : null;
+  return {
+    parameterKey: String(row.parameter_key ?? ""),
+    label: String(row.label ?? ""),
+    jurisdiction: String(row.jurisdiction ?? "US-FED"),
+    taxYear: Number(row.tax_year),
+    effectiveFrom: toIsoDate(row.effective_from) || null,
+    effectiveTo: toIsoDate(row.effective_to) || null,
+    valueType: String(row.value_type ?? "text"),
+    valueNumeric: numeric !== null && Number.isFinite(numeric) ? numeric : null,
+    valueText: String(row.value_text ?? ""),
+    unit: String(row.unit ?? ""),
+    authorityCitation: String(row.authority_citation ?? "").trim(),
+    authorityUrl: String(row.authority_url ?? "").trim(),
+    verifiedOn: toIsoDate(row.verified_on),
+    notes: String(row.notes ?? "").trim(),
+  };
+}
+
+export async function loadActiveTaxParametersAndYear(): Promise<{
+  activeTaxYear: number;
+  taxYears: number[];
+  taxParameters: TaxParameterInputRow[];
+}> {
+  const pool = getNeonPool();
+  const [seasonsRes, paramsRes] = await Promise.all([
+    pool.query(`SELECT tax_year, is_active FROM tax_seasons ORDER BY tax_year DESC`),
+    pool.query(
+      `SELECT id, parameter_key, label, jurisdiction, tax_year, effective_from, effective_to,
+              value_type, value_numeric, value_text, unit, authority_citation, authority_url, verified_on, notes
+       FROM tax_parameters
+       WHERE status = 'active'
+       ORDER BY tax_year DESC, parameter_key ASC`,
+    ),
+  ]);
+  const activeRow = seasonsRes.rows.find((r) => Boolean(r.is_active)) ?? seasonsRes.rows[0];
+  const activeTaxYear = Number(activeRow?.tax_year ?? new Date().getUTCFullYear());
+  const taxYears = seasonsRes.rows
+    .map((r) => Number(r.tax_year))
+    .filter((y) => Number.isFinite(y));
+  return {
+    activeTaxYear,
+    taxYears: taxYears.length ? taxYears : [activeTaxYear],
+    taxParameters: paramsRes.rows.map((row) => rowToTaxParameterInput(row as Record<string, unknown>)),
+  };
+}
+
 export async function retrieveGroundedEvidence(
   question: string,
   requestedTaxYear?: number,
   limit = 8,
-): Promise<{ evidence: EvidenceRecord[]; rulesApiConnected: boolean }> {
+  sourceScope: AssistantSourceScope = "all",
+): Promise<{
+  evidence: EvidenceRecord[];
+  rulesApiConnected: boolean;
+  activeTaxYear: number;
+  taxParameters: TaxParameterInputRow[];
+}> {
   const pool = getNeonPool();
   const [seasonRes, paramsRes, guidesRes, correctionsRes, ragStatsRes] = await Promise.all([
     pool.query(`SELECT tax_year FROM tax_seasons WHERE is_active = true ORDER BY tax_year DESC LIMIT 1`),
     pool.query(
       `SELECT id, parameter_key, label, jurisdiction, tax_year, effective_from, effective_to,
-              value_text, unit, authority_citation, authority_url, verified_on, notes
+              value_type, value_numeric, value_text, unit, authority_citation, authority_url, verified_on, notes
        FROM tax_parameters
        WHERE status = 'active'
        ORDER BY tax_year DESC, parameter_key ASC`,
@@ -628,9 +707,11 @@ export async function retrieveGroundedEvidence(
   const activeTaxYear = Number(seasonRes.rows[0]?.tax_year ?? new Date().getUTCFullYear());
   const embeddedChunksCount = Number(ragStatsRes.rows[0]?.embedded_cnt ?? 0);
   const paramLookup = new Map<string, string>();
+  const taxParameters: TaxParameterInputRow[] = [];
   const candidates: CandidateEvidence[] = [];
 
   for (const row of paramsRes.rows) {
+    taxParameters.push(rowToTaxParameterInput(row as Record<string, unknown>));
     const key = String(row.parameter_key);
     const taxYear = Number(row.tax_year);
     const valueText = String(row.value_text ?? "");
@@ -803,13 +884,19 @@ export async function retrieveGroundedEvidence(
   ]);
   candidates.push(...ragCandidates, ...sharedRules, ...lookups);
 
+  const scopedCandidates = candidates.filter((candidate) => matchesSourceScope(candidate, sourceScope));
   const synonyms = synonymRes.rows.map((row) => ({ phrase: String(row.phrase), means: list(row.means) }));
   const queryTerms = [...new Set(tokenizeForSearch(addSiteWords(question, synonyms)))];
-  if (queryTerms.length === 0 || candidates.length === 0) {
-    return { evidence: [], rulesApiConnected: Boolean(rulesApiBase) };
+  if (queryTerms.length === 0 || scopedCandidates.length === 0) {
+    return {
+      evidence: [],
+      rulesApiConnected: Boolean(rulesApiBase),
+      activeTaxYear,
+      taxParameters,
+    };
   }
 
-  const docs = candidates.map((candidate) => {
+  const docs = scopedCandidates.map((candidate) => {
     const tokens = tokenizeForSearch(`${candidate.title} ${candidate.section} ${candidate.text}`);
     return { candidate, counts: countTerms(tokens), length: tokens.length };
   });
@@ -853,5 +940,10 @@ export async function retrieveGroundedEvidence(
     primarySources: candidate.primarySources,
   }));
 
-  return { evidence, rulesApiConnected: Boolean(rulesApiBase) };
+  return {
+    evidence,
+    rulesApiConnected: Boolean(rulesApiBase),
+    activeTaxYear,
+    taxParameters,
+  };
 }

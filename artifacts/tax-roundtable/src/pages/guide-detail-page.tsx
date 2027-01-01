@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useRoute } from "wouter";
-import { CalendarDays, Check, Printer } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, GitBranch, Printer, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RefundableCreditsCheck } from "@/components/refundable-credits-check";
 import {
@@ -11,6 +11,7 @@ import {
   SiteDataGate,
   SiteShell,
 } from "@/components/content-ui";
+import { useAssistantChat } from "@/lib/assistant-context";
 import {
   buildReportCorrectionHref,
   formatApiError,
@@ -18,9 +19,15 @@ import {
   submitGuideHelpful,
   topicNameFromList,
   useGuide,
+  useSiteFigures,
   type SiteShellData,
 } from "@/lib/site-data";
 import { NotFoundPage } from "@/pages/not-found-page";
+import {
+  matchGuideCorrections,
+  matchGuideParameters,
+  suggestSimulatorRuleForGuide,
+} from "@/tools/living-manual";
 
 function GuideDetailPageContent({
   data,
@@ -32,6 +39,8 @@ function GuideDetailPageContent({
   slug: string | undefined;
 }) {
   const summary = data.guides.find((item) => item.slug === slug);
+  const figuresQuery = useSiteFigures(Boolean(summary));
+  const { openWithQuestion, setSelectedYear } = useAssistantChat();
   const queryClient = useQueryClient();
   const [feedbackStatus, setFeedbackStatus] = useState<{
     kind: "success" | "error";
@@ -44,8 +53,25 @@ function GuideDetailPageContent({
   const groupsIoUrl = safeHttpsHref(data.settings.groups_io_url || "");
   const groupsIoLabel = data.settings.groups_io_label || groupsIoUrl;
 
+  const currentGuide = guideQuery.data?.guide;
+  const matchedCorrections = useMemo(
+    () => (currentGuide ? matchGuideCorrections(currentGuide, data.corrections) : []),
+    [currentGuide, data.corrections],
+  );
+  const matchedParameters = useMemo(
+    () =>
+      currentGuide
+        ? matchGuideParameters(currentGuide, figuresQuery.data?.parameters ?? [])
+        : [],
+    [currentGuide, figuresQuery.data?.parameters],
+  );
+  const simulatorRuleId = useMemo(
+    () => (currentGuide ? suggestSimulatorRuleForGuide(currentGuide) : null),
+    [currentGuide],
+  );
+
   if (!summary) return <NotFoundPage />;
-  if (!guideQuery.data) {
+  if (!currentGuide) {
     const apiError = guideQuery.error ? formatApiError(guideQuery.error, "general") : null;
     return (
       <SiteShell section="guides">
@@ -70,22 +96,29 @@ function GuideDetailPageContent({
       </SiteShell>
     );
   }
-  const guide = guideQuery.data.guide;
-  const currentGuide = guide;
 
-  const displayCounts = counts ?? currentGuide.helpful;
+  const guide = currentGuide;
+  const displayCounts = counts ?? guide.helpful;
+
+  function askAboutGuide(sectionHeading?: string) {
+    setSelectedYear(guide.taxYear);
+    const prompt = sectionHeading
+      ? `For tax year ${guide.taxYear}, summarize the IRS rules and volunteer steps for "${sectionHeading}" from the guide "${guide.title}".`
+      : `For tax year ${guide.taxYear}, explain the key eligibility rules, limits, and exceptions for "${guide.title}".`;
+    openWithQuestion(prompt, true);
+  }
 
   async function recordHelpful(helpful: boolean) {
     setSubmitting(true);
     setFeedbackStatus(null);
     try {
-      const updated = await submitGuideHelpful(currentGuide.slug, helpful);
+      const updated = await submitGuideHelpful(guide.slug, helpful);
       setCounts(updated.helpful);
       setFeedbackStatus({
         kind: "success",
-        message: "Thank you — your feedback was saved.",
+        message: "Thank you, your feedback was saved.",
       });
-      void queryClient.invalidateQueries({ queryKey: ["site-guide", currentGuide.slug] });
+      void queryClient.invalidateQueries({ queryKey: ["site-guide", guide.slug] });
       void queryClient.invalidateQueries({ queryKey: ["site-shell"] });
     } catch (err) {
       const apiError = formatApiError(err, "helpful");
@@ -135,17 +168,139 @@ function GuideDetailPageContent({
             </li>
           )}
         </ul>
-        <GuideContent guide={currentGuide} />
+
+        {matchedCorrections.length > 0 && (
+          <aside
+            className="living-manual-errata"
+            role="note"
+            aria-label="IRS publication updates affecting sources cited in this guide"
+            data-testid="living-manual-errata"
+          >
+            <div className="living-manual-errata-head">
+              <AlertTriangle size={18} aria-hidden="true" />
+              <h2>
+                {matchedCorrections.length === 1
+                  ? "1 publication correction affects sources cited in this guide"
+                  : `${matchedCorrections.length} publication corrections affect sources cited in this guide`}
+              </h2>
+            </div>
+            <ul className="living-manual-errata-list">
+              {matchedCorrections.slice(0, 3).map((correction) => {
+                const srcUrl = safeHttpsHref(correction.primarySources[0]?.url ?? "");
+                return (
+                  <li key={correction.id}>
+                    <p className="living-manual-errata-pub">
+                      <strong>{correction.publication}</strong>
+                      {correction.page ? ` (p. ${correction.page})` : ""}
+                      {" · "}
+                      <span>{correction.status}</span>
+                    </p>
+                    <p className="living-manual-errata-detail">
+                      <strong>What changed:</strong> {correction.whatToDoInstead || correction.whatIsWrong}
+                    </p>
+                    {srcUrl && (
+                      <p className="living-manual-errata-src">
+                        <External href={srcUrl}>
+                          {correction.primarySources[0]?.label || "IRS source"}
+                        </External>
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="living-manual-errata-foot">
+              <Link href="/errata/">View full publication corrections tracker</Link>
+            </p>
+          </aside>
+        )}
+
+        {matchedParameters.length > 0 && (
+          <details className="living-manual-params" data-testid="living-manual-params">
+            <summary>
+              <span>
+                Live {currentGuide.taxYear} rules and tax numbers referenced in this topic ({matchedParameters.length})
+              </span>
+              <span className="living-manual-params-meta">
+                Effective-dated figures · Prior year comparison
+              </span>
+            </summary>
+            <div className="living-manual-params-body">
+              <div className="tbl-wrap">
+                <table className="tbl numbers-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Parameter</th>
+                      <th scope="col" className="num">TY {currentGuide.taxYear}</th>
+                      <th scope="col" className="num">TY {currentGuide.taxYear - 1}</th>
+                      <th scope="col" className="num">Change</th>
+                      <th scope="col">Authority</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matchedParameters.map((item) => {
+                      const authHref = safeHttpsHref(item.current.authorityUrl);
+                      return (
+                        <tr key={item.key}>
+                          <th scope="row">
+                            {item.current.label}
+                            {item.current.effectiveFrom ? (
+                              <span className="credits-note">
+                                Effective {item.current.effectiveFrom}
+                              </span>
+                            ) : null}
+                          </th>
+                          <td className="num numbers-now">{item.current.valueText}</td>
+                          <td className="num">{item.prior?.valueText ?? "Not listed"}</td>
+                          <td className="num">{item.changeText || "Not listed"}</td>
+                          <td>
+                            {authHref ? (
+                              <External href={authHref}>{item.current.authorityCitation}</External>
+                            ) : (
+                              item.current.authorityCitation
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className="living-manual-params-foot no-print">
+                <Link href="/figures/">Open complete {currentGuide.taxYear} tax numbers desk sheet</Link>
+              </p>
+            </div>
+          </details>
+        )}
+
+        <GuideContent guide={currentGuide} onAskSection={(heading) => askAboutGuide(heading)} />
         {currentGuide.slug === "itin-form-w7-and-prwora-refundable-credit-rules" && (
           <RefundableCreditsCheck embedded />
         )}
-        <div className="btn-row actions">
+        <div className="btn-row actions no-print">
+          <button
+            type="button"
+            className="btn btn-primary"
+            data-testid="button-ask-guide"
+            onClick={() => askAboutGuide()}
+          >
+            <Sparkles size={17} aria-hidden="true" /> Ask assistant about this guide
+          </button>
+          {simulatorRuleId && (
+            <Link
+              className="btn btn-outline"
+              href={`/assistant/?mode=simulator&rule=${simulatorRuleId}`}
+              data-testid="link-guide-rule-simulator"
+            >
+              <GitBranch size={17} aria-hidden="true" /> Test rule &amp; exceptions
+            </Link>
+          )}
           <Link
             data-testid="link-guide-print"
             className="btn btn-outline"
             href={`/guides/${currentGuide.slug}/print/`}
           >
-            <Printer size={18} /> Print or save PDF
+            <Printer size={18} aria-hidden="true" /> Print or save PDF
           </Link>
         </div>
         <section className="helpful">

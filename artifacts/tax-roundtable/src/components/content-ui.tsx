@@ -553,12 +553,29 @@ export function GuideCard({ guide }: { guide: LiveGuideSummary }) {
 }
 
 /** Headings, paragraphs, lists and tables, for guides and for pages about the site. */
-export function ContentSections({ sections }: { sections: GuideSection[] }) {
+export function ContentSections({
+  sections,
+  onAskSection,
+}: {
+  sections: GuideSection[];
+  onAskSection?: (heading: string) => void;
+}) {
   return (
     <>
       {sections.map((section, index) => (
         <section key={section.heading} aria-labelledby={`guide-section-${index}`}>
-          <h2 id={`guide-section-${index}`}>{section.heading}</h2>
+          <div className="guide-section-head">
+            <h2 id={`guide-section-${index}`}>{section.heading}</h2>
+            {onAskSection && (
+              <button
+                type="button"
+                className="figures-action-btn no-print guide-section-ask-btn"
+                onClick={() => onAskSection(section.heading)}
+              >
+                Ask about this section
+              </button>
+            )}
+          </div>
           {section.blocks.map((block, i) =>
             block.kind === "paragraph" ? (
               <p key={`${section.heading}-p-${i}`}>
@@ -615,7 +632,13 @@ export function ContentSections({ sections }: { sections: GuideSection[] }) {
   );
 }
 
-export function GuideContent({ guide }: { guide: LiveGuide }) {
+export function GuideContent({
+  guide,
+  onAskSection,
+}: {
+  guide: LiveGuide;
+  onAskSection?: (heading: string) => void;
+}) {
   return (
     <>
       <div className="summary">
@@ -668,7 +691,7 @@ export function GuideContent({ guide }: { guide: LiveGuide }) {
           </>
         ) : null}
       </div>
-      <ContentSections sections={guide.sections} />
+      <ContentSections sections={guide.sections} onAskSection={onAskSection} />
       <h2>Primary sources</h2>
       <ul className="sources">
         {guide.sources.map((source) => (

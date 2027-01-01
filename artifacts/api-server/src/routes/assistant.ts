@@ -1,10 +1,13 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { z } from "zod";
 import { NeonNotConfiguredError } from "@workspace/db/neon";
 import {
   AskAssistantBody,
   AskAssistantResponse,
+  EvaluateRuleBody,
+  EvaluateRuleResponse,
+  GetAssistantRulesResponse,
   GetAssistantStatusResponse,
+  StreamAssistantBody,
 } from "@workspace/api-zod";
 import {
   containsPersonalDetails,
@@ -18,6 +21,7 @@ import {
 } from "../lib/llm-provider";
 import {
   getAssistantCorpusSummary,
+  loadActiveTaxParametersAndYear,
   retrieveGroundedEvidence,
 } from "../lib/assistant-retrieval";
 import {
@@ -25,6 +29,13 @@ import {
   generateCheckedStreamAnswer,
   type CheckedAnswer,
 } from "../lib/assistant-answer";
+import {
+  evaluateNeurosymbolicRuleById,
+  evaluateQuestionWithNeurosymbolicRules,
+  RULE_CATALOG,
+  type AssistantSourceScope,
+  type RuleEvaluationTrace,
+} from "../lib/neurosymbolic-rules";
 import { assistantRateLimit } from "../middlewares/rate-limit";
 
 const router: IRouter = Router();
@@ -125,6 +136,63 @@ router.get("/assistant/status", async (req, res): Promise<void> => {
   }
 });
 
+router.get("/assistant/rules", async (req, res): Promise<void> => {
+  try {
+    const { activeTaxYear, taxYears } = await loadActiveTaxParametersAndYear();
+    const payload = GetAssistantRulesResponse.parse({
+      activeTaxYear,
+      taxYears,
+      rules: RULE_CATALOG as unknown as Record<string, unknown>[],
+    });
+    res.json(payload);
+  } catch (err) {
+    req.log.error({ err }, "Failed to load assistant rule catalog");
+    handleAssistantDbError(res, err);
+  }
+});
+
+router.post("/assistant/evaluate-rule", assistantRateLimit, async (req, res): Promise<void> => {
+  const parsed = EvaluateRuleBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Please select a valid rule module and non-identifying inputs.",
+      code: "INVALID_RULE_INPUT",
+    });
+    return;
+  }
+
+  const facts = parsed.data.facts ?? {};
+  const textValues = Object.values(facts)
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0);
+  if (textValues.length > 0 && !(await allowAssistantInput(req, res, textValues))) {
+    return;
+  }
+
+  try {
+    const { activeTaxYear, taxParameters } = await loadActiveTaxParametersAndYear();
+    const targetYear = parsed.data.taxYear ?? activeTaxYear;
+    const ruleTrace = evaluateNeurosymbolicRuleById(
+      parsed.data.ruleId,
+      targetYear,
+      taxParameters,
+      facts,
+    );
+    const ruleMeta = RULE_CATALOG.find((item) => item.id === parsed.data.ruleId);
+    const retrieved = ruleMeta
+      ? await retrieveGroundedEvidence(ruleMeta.title, targetYear, 4, "all")
+      : { evidence: [] };
+
+    const payload = EvaluateRuleResponse.parse({
+      ruleTrace,
+      evidence: retrieved.evidence,
+    });
+    res.json(payload);
+  } catch (err) {
+    req.log.error({ err }, "Failed to evaluate neurosymbolic tax rule");
+    handleAssistantDbError(res, err);
+  }
+});
+
 router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void> => {
   const parsed = AskAssistantBody.safeParse(req.body);
   if (!parsed.success) {
@@ -146,10 +214,22 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
 
   if (!(await allowAssistantInput(req, res, [question]))) return;
 
+  const sourceScope: AssistantSourceScope = parsed.data.sourceScope ?? "all";
   let evidence;
+  let ruleTrace: RuleEvaluationTrace | null = null;
   try {
-    const retrieved = await retrieveGroundedEvidence(question, parsed.data.taxYear);
+    const retrieved = await retrieveGroundedEvidence(
+      question,
+      parsed.data.taxYear,
+      8,
+      sourceScope,
+    );
     evidence = retrieved.evidence;
+    ruleTrace = evaluateQuestionWithNeurosymbolicRules(
+      question,
+      parsed.data.taxYear ?? retrieved.activeTaxYear,
+      retrieved.taxParameters,
+    );
   } catch (err) {
     req.log.error({ err }, "Failed to retrieve grounded evidence");
     handleAssistantDbError(res, err);
@@ -165,6 +245,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
         "No verified tax parameter, rule, published guide, or Pub correction matched that question. Check the primary IRS source or ask a qualified site coordinator.",
       verification: EMPTY_VERIFICATION,
       evidence: [],
+      ruleTrace,
     });
     res.json(payload);
     return;
@@ -184,6 +265,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
         "Automated answers are unavailable right now. The matched tax parameters and verified sources are shown below instead.",
       verification: EMPTY_VERIFICATION,
       evidence,
+      ruleTrace,
     });
     res.json(payload);
     return;
@@ -207,6 +289,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
         "The configured LLM provider could not generate a response right now. Showing the matched tax parameters and verified sources directly.",
       verification: EMPTY_VERIFICATION,
       evidence,
+      ruleTrace,
     });
     res.json(payload);
     return;
@@ -222,6 +305,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
         message: NOT_COVERED_MESSAGE,
         verification: EMPTY_VERIFICATION,
         evidence,
+        ruleTrace,
       }),
     );
     return;
@@ -249,6 +333,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
         "The answer did not pass our check against its sources, so it is not shown. The closest sources are below.",
       verification,
       evidence,
+      ruleTrace,
     });
     res.json(payload);
     return;
@@ -272,19 +357,9 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
       "Grounded answer verified against retrieved tax parameters and approved sources.",
     verification,
     evidence,
+    ruleTrace,
   });
   res.json(payload);
-});
-
-const StreamHistoryTurn = z.object({
-  question: z.string().trim().min(1).max(400),
-  answer: z.string().trim().min(1).max(1200),
-});
-
-const StreamAssistantBody = z.object({
-  question: z.string().trim().min(1).max(1500),
-  taxYear: z.number().int().min(2000).max(2100).optional(),
-  history: z.array(StreamHistoryTurn).max(3).optional(),
 });
 
 router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promise<void> => {
@@ -340,11 +415,23 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
     history.length > 0 && question.split(/\s+/).length <= 8
       ? `${history[history.length - 1].question} ${question}`
       : question;
+  const sourceScope: AssistantSourceScope = parsed.data.sourceScope ?? "all";
 
   let evidence;
+  let ruleTrace: RuleEvaluationTrace | null = null;
   try {
-    const retrieved = await retrieveGroundedEvidence(retrievalQuery, parsed.data.taxYear);
+    const retrieved = await retrieveGroundedEvidence(
+      retrievalQuery,
+      parsed.data.taxYear,
+      8,
+      sourceScope,
+    );
     evidence = retrieved.evidence;
+    ruleTrace = evaluateQuestionWithNeurosymbolicRules(
+      retrievalQuery,
+      parsed.data.taxYear ?? retrieved.activeTaxYear,
+      retrieved.taxParameters,
+    );
   } catch (err) {
     req.log.error({ err }, "Failed to retrieve grounded evidence during stream");
     const code = err instanceof NeonNotConfiguredError ? err.code : "DB_ERROR";
@@ -358,6 +445,9 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
   }
 
   sendEvent("evidence", { evidence });
+  if (ruleTrace) {
+    sendEvent("rule_trace", { ruleTrace });
+  }
 
   if (evidence.length === 0) {
     sendEvent(
@@ -370,6 +460,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
           "No verified tax parameter, rule, published guide, or Pub correction matched that question. Check the primary IRS source or ask a qualified site coordinator.",
         verification: EMPTY_VERIFICATION,
         evidence: [],
+        ruleTrace,
       }),
     );
     res.end();
@@ -388,6 +479,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
           "Automated answers are unavailable right now. The matched tax parameters and verified sources are shown below instead.",
         verification: EMPTY_VERIFICATION,
         evidence,
+        ruleTrace,
       }),
     );
     res.end();
@@ -426,6 +518,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
           "The configured LLM provider could not generate a response right now. Showing the matched tax parameters and verified sources directly.",
         verification: EMPTY_VERIFICATION,
         evidence,
+        ruleTrace,
       }),
     );
     res.end();
@@ -445,6 +538,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
         message: NOT_COVERED_MESSAGE,
         verification: EMPTY_VERIFICATION,
         evidence,
+        ruleTrace,
       }),
     );
     res.end();
@@ -475,6 +569,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
           "The answer did not pass our check against its sources, so it is not shown. The closest sources are below.",
         verification,
         evidence,
+        ruleTrace,
       }),
     );
     res.end();
@@ -491,6 +586,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
         "Grounded answer verified against retrieved tax parameters and approved sources.",
       verification,
       evidence,
+      ruleTrace,
     }),
   );
   res.end();
