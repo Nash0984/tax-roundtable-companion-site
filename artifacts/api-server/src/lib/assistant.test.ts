@@ -9,7 +9,7 @@ import {
   resolveConfiguredLlmProvider,
 } from "./llm-provider";
 import { generateCheckedAnswer, generateCheckedStreamAnswer } from "./assistant-answer";
-import { addSiteWords, parseSharedRulesPayload } from "./assistant-retrieval";
+import { addSiteWords, keepCurrentYearFigures, parseSharedRulesPayload } from "./assistant-retrieval";
 import {
   buildGroundedPrompt,
   isNotCovered,
@@ -341,6 +341,18 @@ describe("Grounded assistant verification", () => {
     });
     assert.equal(rejected.verification.passed, false);
     assert.deepEqual(withheld, []);
+  });
+
+  it("keeps only this year's figure when the question names no year", () => {
+    const figure = (taxYear: number, key: string) => ({ kind: "tax_parameter", section: `Tax Year ${taxYear} parameter (${key})`, taxYear });
+    const guide = { kind: "guide", section: "Rule", taxYear: 2025 };
+    const items = [figure(2025, "senior"), figure(2026, "senior"), figure(2027, "w4_only"), guide];
+    const kept = (question: string, year = 2026) => keepCurrentYearFigures(items, question, year).map((item) => item.taxYear);
+    assert.deepEqual(kept("What is the senior deduction?"), [2026, 2027, 2025]);
+    assert.deepEqual(kept("What is the senior deduction this year?"), [2026, 2027, 2025]);
+    assert.equal(kept("What was it in 2025?").length, 4);
+    assert.equal(kept("What was it last year?").length, 4);
+    assert.deepEqual(kept("What is the senior deduction?", 2025), [2025, 2027, 2025]);
   });
 
   it("adds the site's words for an everyday phrase in the question", () => {
