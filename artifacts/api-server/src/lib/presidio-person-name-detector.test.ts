@@ -42,6 +42,22 @@ describe("Presidio person-name detector client", () => {
     assert.equal(requestCount, 0);
   });
 
+  it("leaves names to the pattern filter only where no detector address is set", async () => {
+    let requestCount = 0;
+    const fetcher = async () => {
+      requestCount += 1;
+      return new Response(null, { status: 503 });
+    };
+    for (const address of [undefined, "", "  "]) {
+      const detect = createPresidioPersonNameDetector({ getBaseUrl: () => address, fetcher });
+      assert.equal(await detect(["What is the standard deduction?"]), false);
+    }
+    assert.equal(requestCount, 0);
+
+    const misconfigured = createPresidioPersonNameDetector({ getBaseUrl: () => "not an address", fetcher });
+    await assert.rejects(misconfigured(["What is the standard deduction?"]), PrivacyScreeningUnavailableError);
+  });
+
   it("fails closed when the service fails or returns an invalid response", async () => {
     const failedResponse = createPresidioPersonNameDetector({
       getBaseUrl: () => "http://localhost:3000",

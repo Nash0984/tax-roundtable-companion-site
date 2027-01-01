@@ -16,11 +16,7 @@ type DetectorFetch = (
   init?: RequestInit,
 ) => Promise<Response>;
 
-function getLocalDetectorEndpoint(rawBaseUrl: string | undefined): string {
-  if (!rawBaseUrl?.trim()) {
-    throw new PrivacyScreeningUnavailableError();
-  }
-
+function getLocalDetectorEndpoint(rawBaseUrl: string): string {
   try {
     const url = new URL(rawBaseUrl);
     if (
@@ -50,7 +46,11 @@ export function createPresidioPersonNameDetector(
     ((input, init) => globalThis.fetch(input, init));
 
   return async (texts: string[]): Promise<boolean> => {
-    const endpoint = getLocalDetectorEndpoint(getBaseUrl());
+    const baseUrl = getBaseUrl();
+    // No detector is set up here, so the pattern filter that already ran is the only name check.
+    // Once an address is set, a detector that fails still blocks the question.
+    if (!baseUrl?.trim()) return false;
+    const endpoint = getLocalDetectorEndpoint(baseUrl);
 
     try {
       const response = await fetcher(endpoint, {
