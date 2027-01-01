@@ -6,16 +6,19 @@ export interface EvalCase {
   question: string;
   /** A pattern that at least one retrieved source must match. */
   source: string;
+  /** A pattern the shown answer must match, so an answer to some other question does not count. */
+  answer: string;
 }
 
 export interface Reply {
   status: string;
+  answer?: string | null;
   evidence?: { title: string; section: string; text: string }[];
   verification?: { rejectionReasons?: string[] };
 }
 
-/** Below the first measured share (14 of 28), with room for the model to vary. */
-const LOWEST_ANSWER_SHARE = 0.4;
+/** The goal is every question. This leaves room for one or two to vary between runs. */
+const LOWEST_ANSWER_SHARE = 0.9;
 
 export function score(cases: EvalCase[], replies: Reply[]) {
   const sources = replies.map((reply) =>
@@ -25,13 +28,16 @@ export function score(cases: EvalCase[], replies: Reply[]) {
     .filter(({ source }, i) => !sources[i]!.some((text) => new RegExp(source, "i").test(text)))
     .map(({ question }) => question);
   const leaked = cases.filter((_, i) => sources[i]!.some((text) => text.includes("{{"))).map(({ question }) => question);
-  const answered = replies.filter((reply) => reply.status === "verified_answer").length;
+  const shown = replies.map((reply) => reply.status === "verified_answer");
+  const right = cases.map(({ answer }, i) => shown[i]! && new RegExp(answer, "i").test(replies[i]!.answer ?? ""));
+  const answered = right.filter(Boolean).length;
+  const offTopic = cases.filter((_, i) => shown[i] && !right[i]).map(({ question }) => question);
   const failed = missed.length > 0 || leaked.length > 0 || answered < cases.length * LOWEST_ANSWER_SHARE;
   const reasons: Record<string, number> = {};
   for (const reason of replies.flatMap((reply) => reply.verification?.rejectionReasons ?? []).sort()) {
     reasons[reason] = (reasons[reason] ?? 0) + 1;
   }
-  return { answered, missed, leaked, failed, reasons };
+  return { answered, missed, leaked, offTopic, failed, reasons };
 }
 
 async function main(site: string) {
@@ -48,7 +54,7 @@ async function main(site: string) {
       const body = (await response.text()).slice(0, 300);
       throw new Error(`The live assistant refused "${question}" with HTTP ${response.status}: ${body}`);
     }
-    const raw = await response.json(); replies.push(raw as Reply); console.log('RAW ' + Buffer.from(JSON.stringify({ question, raw })).toString('base64'));
+    replies.push((await response.json()) as Reply);
     await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
   const result = score(cases, replies);
@@ -59,11 +65,13 @@ async function main(site: string) {
     "| --- | --- |",
     ...cases.map(({ question }, i) => `| ${question} | ${replies[i]!.status} |`),
     "",
+    `Shown, but without the expected fact: ${result.offTopic.join("; ") || "none"}`,
     `Expected source not retrieved: ${result.missed.join("; ") || "none"}`,
     `Raw placeholders shown: ${result.leaked.join("; ") || "none"}`,
     `Why drafts were rejected: ${Object.entries(result.reasons).map(([name, n]) => `${name} ${n}`).join(", ") || "none"}`,
   ].join("\n");
   console.log(report);
+  cases.forEach(({ question }, i) => console.log(`\n${question}\n${replies[i]!.answer ?? replies[i]!.status}`));
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
   if (result.failed) process.exitCode = 1;
 }
