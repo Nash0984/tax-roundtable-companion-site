@@ -34,6 +34,7 @@ const EMPTY_VERIFICATION = {
   unknownCitations: [] as string[],
   failedQuotes: [] as string[],
   uncitedSentenceCount: 0,
+  rejectionReasons: [] as string[],
   citationCount: 0,
 };
 
@@ -154,6 +155,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
   try {
     checked = await generateCheckedAnswer({
       question,
+      taxYear: parsed.data.taxYear,
       evidence,
       generate: (request) => provider.generate(request),
     });
@@ -195,6 +197,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
         unverifiedFigures: verification.unverifiedFigures.length,
         failedQuotes: verification.failedQuotes.length,
         uncitedSentenceCount: verification.uncitedSentenceCount,
+        rejectionReasons: verification.rejectionReasons,
         unsupportedSentenceCount: verification.unsupportedSentenceCount,
         citationCount: verification.citationCount,
       },
@@ -367,6 +370,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
   try {
     checked = await generateCheckedStreamAnswer({
       question,
+      taxYear: parsed.data.taxYear,
       evidence,
       history,
       generateStream: (request, onDraftChunk) =>
@@ -425,6 +429,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
         unverifiedFigures: verification.unverifiedFigures.length,
         failedQuotes: verification.failedQuotes.length,
         uncitedSentenceCount: verification.uncitedSentenceCount,
+        rejectionReasons: verification.rejectionReasons,
         unsupportedSentenceCount: verification.unsupportedSentenceCount,
         citationCount: verification.citationCount,
       },

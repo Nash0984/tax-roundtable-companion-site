@@ -1464,6 +1464,7 @@ export const AskAssistantResponse = zod.object({
   "unknownCitations": zod.array(zod.string()),
   "failedQuotes": zod.array(zod.string()),
   "uncitedSentenceCount": zod.int().min(askAssistantResponseVerificationUncitedSentenceCountMin),
+  "rejectionReasons": zod.array(zod.string()).optional().describe('Kinds of fault that kept a draft from being shown. Holds no draft text.'),
   "citationCount": zod.int()
 }),
   "evidence": zod.array(zod.object({

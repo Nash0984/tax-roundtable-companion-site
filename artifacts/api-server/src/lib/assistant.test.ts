@@ -431,3 +431,73 @@ describe("citation labels written together", () => {
     assert.equal(result.verification.passed, true);
   });
 });
+
+describe("bullet lists in source text", () => {
+  const check = (text: string, quote: string) =>
+    verifyGroundedAnswer(`“${quote}” [S1]`, [{ ...SAMPLE_EVIDENCE[0]!, text }], "q").passed;
+
+  it("lets one complete bullet be quoted", () => {
+    const afterSentence = "You must have a valid SSN. • If you are married, you must file a joint return. • Keep records.";
+    assert.equal(check(afterSentence, "If you are married, you must file a joint return."), true);
+    assert.equal(check(afterSentence, "You must have a valid SSN."), true);
+    const afterHeading = "TaxSlayer Income>Schedule E; or Keyword: SC • Rental of a residence only is in scope.";
+    assert.equal(check(afterHeading, "Rental of a residence only is in scope."), true);
+    const sub = "Scope limits apply. o Gambling losses are limited.";
+    assert.equal(check(sub, "Gambling losses are limited."), true);
+  });
+
+  it("never quotes a bullet without the lead-in that governs it", () => {
+    const denied = "You cannot claim the credit if: • You file a separate return. • You can be claimed by another person.";
+    assert.equal(check(denied, "You file a separate return."), false);
+    assert.equal(check(denied, "You can be claimed by another person."), false);
+  });
+
+  it("still rejects part of a sentence", () => {
+    assert.equal(check("Do not file. • You may not claim the credit if married.", "claim the credit if married."), false);
+  });
+});
+
+describe("why an answer was rejected", () => {
+  const record = (label: string, text: string) => ({ ...SAMPLE_EVIDENCE[0]!, label, text });
+  const evidence = [
+    record("S1", "You must file a joint return if married."),
+    record("S2", "Keep every record for three years."),
+  ];
+  const why = (answer: string) => verifyGroundedAnswer(answer, evidence, "q").rejectionReasons;
+
+  it("names each way a draft can fail, without repeating the draft", () => {
+    assert.deepEqual(why(""), ["empty_draft"]);
+    assert.deepEqual(why("“You must file a joint return” [S1]"), ["part_of_sentence"]);
+    assert.deepEqual(why("“Keep every record for three years.” [S1] “You must file a joint return if married.” [S2]"), ["wrong_label"]);
+    assert.deepEqual(why("“Married people file together.” [S1]"), ["changed_quote", "not_in_source"]);
+    assert.deepEqual(why("Married people file together."), ["uncited", "no_citation"]);
+    assert.deepEqual(why("“You must file a joint return if married.” [S1]"), []);
+  });
+});
+
+describe("order of a shown answer", () => {
+  const record = (label: string, taxYear: number | null, text: string) => ({ ...SAMPLE_EVIDENCE[0]!, label, taxYear, text });
+  const evidence = [
+    record("S1", 2026, "The 2026 limit is $5,300."),
+    record("S2", 2025, "The 2025 limit is $5,200."),
+    record("S3", null, "Keep the worksheet."),
+  ];
+  const draft = "“The 2025 limit is $5,200.” [S2]\n“The 2026 limit is $5,300.” [S1]\n“Keep the worksheet.” [S3]";
+  const ask = async (question: string, taxYear?: number) =>
+    (await generateCheckedAnswer({ question, taxYear, evidence, generate: async () => draft })).answer.split("\n");
+
+  it("puts the latest year first and older years last", async () => {
+    assert.deepEqual((await ask("What is the limit?")).map((line) => line.slice(-4)), ["[S1]", "[S3]", "[S2]"]);
+  });
+
+  it("leads with the year asked for", async () => {
+    assert.equal((await ask("What is the limit?", 2025))[0]!.slice(-4), "[S2]");
+    assert.equal((await ask("What was the 2025 limit?"))[0]!.slice(-4), "[S2]");
+  });
+
+  it("asks the model to lead with the direct sentence and to quote unmet requirements", () => {
+    const { system } = buildGroundedPrompt("q", evidence);
+    assert.match(system, /answers the question most directly/);
+    assert.match(system, /requirement the person in the question does not meet/);
+  });
+});

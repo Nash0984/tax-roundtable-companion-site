@@ -7,3 +7,9 @@
 @use "partials/05-assistant-and-command-palette" as assistant;
 @use "partials/06-figures-rejects-and-tools" as figures;
 @use "partials/07-responsive-handouts-and-media" as media;
+
+// A standalone outside link needs a 24px tall target. Padding on an inline link
+// enlarges the area that takes a tap without moving any text.
+main a[href^="http"]:not([class]) {
+  padding-block: 5px;
+}

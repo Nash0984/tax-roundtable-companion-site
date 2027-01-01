@@ -31,7 +31,20 @@ export interface VerificationResult {
   uncitedSentenceCount: number;
   unsupportedSentenceCount: number;
   citationCount: number;
+  /** Why the draft was rejected. Names the kind of fault and never repeats the draft. */
+  rejectionReasons: RejectionReason[];
 }
+
+export type RejectionReason =
+  | "empty_draft"
+  | "uncited"
+  | "unknown_label"
+  | "unverified_figure"
+  | "changed_quote"
+  | "part_of_sentence"
+  | "wrong_label"
+  | "not_in_source"
+  | "no_citation";
 
 const CITATION_PATTERN = /\[S(\d{1,2})\]/g;
 // Models also write two or more labels in one bracket, as in "[S1, S2]".
@@ -119,7 +132,9 @@ Strict rules you must obey:
 9. Keep answers plain and direct. Do not add greetings, headings, or unsupported framing.
 10. Write one factual sentence per line. Every sentence must be an exact sentence from its cited evidence record, in quotation marks, followed by a valid citation. Do not put multiple sentences on one line.
 11. If a correction or tax_parameter record disagrees with an irs_publication or guide record, follow the correction or tax_parameter record and leave the other statement out.
-12. If a rule differs by tax year, say which year each statement is for, and answer for the year asked about first.`;
+12. If a rule differs by tax year, say which year each statement is for, and answer for the year asked about first.
+13. The first line is the sentence that answers the question most directly.
+14. A requirement the person in the question does not meet answers whether they qualify. Quote that requirement instead of saying the sources do not answer.`;
 
 export interface AssistantHistoryTurn {
   question: string;
@@ -164,6 +179,52 @@ export function buildGroundedPrompt(
   };
 }
 
+// A bullet mark in text taken from a PDF: "•" and similar, or a lone "o" before a capital or figure.
+const BULLET_PATTERN = /(?:[•▪■●○◦]|(?<=\s)o(?= [A-Z0-9]))\s+/;
+
+/**
+ * The sentences a source may be quoted from. Each bullet is its own sentence, except
+ * after a lead-in ending in a colon ("You cannot claim it if:"), where a bullet
+ * alone could say the opposite of the source.
+ */
+function sourceSentences(text: string): string[] {
+  const parts: string[] = [];
+  let governed = false;
+  for (const part of text.split(BULLET_PATTERN)) {
+    const previous = parts.at(-1);
+    governed ||= previous !== undefined && previous.trimEnd().endsWith(":");
+    if (governed && previous !== undefined) parts[parts.length - 1] = `${previous} • ${part}`;
+    else parts.push(part);
+  }
+  return parts.flatMap(splitAnswerSentences);
+}
+
+const TAX_YEAR_PATTERN = /\b20\d{2}\b/g;
+
+/**
+ * Moves lines that cite only other tax years below the rest, keeping each group's order.
+ * The year wanted is the one requested, else one named in the question, else the latest cited.
+ */
+export function orderByTaxYear(
+  answer: string,
+  evidence: EvidenceRecord[],
+  question: string,
+  requestedYear?: number,
+): string {
+  const lines = answer.split("\n").filter((line) => line.trim().length > 0);
+  const yearsOf = (line: string) =>
+    [...line.matchAll(CITATION_PATTERN)].map((match) => evidence[Number(match[1]) - 1]?.taxYear ?? null);
+  const asked = requestedYear ? [requestedYear] : [...question.matchAll(TAX_YEAR_PATTERN)].map((match) => Number(match[0]));
+  const cited = lines.flatMap(yearsOf).filter((year): year is number => year !== null);
+  const wanted = asked.length > 0 ? asked : cited.length > 0 ? [Math.max(...cited)] : [];
+  if (wanted.length === 0) return answer;
+  const other = (line: string) => {
+    const years = yearsOf(line);
+    return years.length > 0 && years.every((year) => year !== null && !wanted.includes(year)) ? 1 : 0;
+  };
+  return [...lines].sort((a, b) => other(a) - other(b)).join("\n");
+}
+
 export function verifyGroundedAnswer(
   answer: string,
   evidence: EvidenceRecord[],
@@ -206,7 +267,7 @@ export function verifyGroundedAnswer(
   const uncitedSentenceCount = splitAnswerSentences(trimmed).filter(
     (sentence) => !/\[S\d{1,2}\]/.test(sentence),
   ).length;
-  const unsupportedSentenceCount = splitAnswerSentences(trimmed).filter((sentence) => {
+  const unsupported = splitAnswerSentences(trimmed).filter((sentence) => {
     const citedSentenceEvidence = [...sentence.matchAll(CITATION_PATTERN)]
       .map((match) => Number(match[1]))
       .filter((num) => num >= 1 && num <= evidence.length)
@@ -215,12 +276,24 @@ export function verifyGroundedAnswer(
     return (
       !answerSentence ||
       !citedSentenceEvidence.some((item) =>
-        splitAnswerSentences(item.text).some(
+        sourceSentences(item.text).some(
           (sourceSentence) => normalizeEvidenceSentence(sourceSentence) === answerSentence,
         ),
       )
     );
-  }).length;
+  });
+  const unsupportedSentenceCount = unsupported.length;
+
+  const isWholeSentence = (item: EvidenceRecord, sentence: string) =>
+    sourceSentences(item.text).some((source) => normalizeEvidenceSentence(source) === sentence);
+  // Uncited sentences are counted above, so only cited ones are explained here.
+  const faults = unsupported
+    .filter((sentence) => /\[S\d{1,2}\]/.test(sentence))
+    .map((sentence): RejectionReason => {
+      const words = normalizeEvidenceSentence(sentence);
+      if (evidence.some((item) => isWholeSentence(item, words))) return "wrong_label";
+      return evidence.some((item) => normalizeText(item.text).includes(words)) ? "part_of_sentence" : "not_in_source";
+    });
 
   const hasValidCitation = citedEvidence.length > 0;
   const passed =
@@ -232,7 +305,20 @@ export function verifyGroundedAnswer(
     uncitedSentenceCount === 0 &&
     unsupportedSentenceCount === 0;
 
+  const found: [boolean, RejectionReason][] = [
+    [trimmed.length === 0, "empty_draft"],
+    [uncitedSentenceCount > 0, "uncited"],
+    [unknownCitations.length > 0, "unknown_label"],
+    [unverifiedFigures.length > 0, "unverified_figure"],
+    [failedQuotes.length > 0, "changed_quote"],
+    ...(["part_of_sentence", "wrong_label", "not_in_source"] as const).map(
+      (reason): [boolean, RejectionReason] => [faults.includes(reason), reason],
+    ),
+    [trimmed.length > 0 && !hasValidCitation, "no_citation"],
+  ];
+
   return {
+    rejectionReasons: found.filter(([present]) => present).map(([, reason]) => reason),
     passed,
     checkedFigures,
     unverifiedFigures,

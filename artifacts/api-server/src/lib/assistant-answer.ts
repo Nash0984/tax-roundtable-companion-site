@@ -2,6 +2,7 @@ import type { LlmRequest } from "./llm-provider";
 import {
   buildGroundedPrompt,
   isNotCovered,
+  orderByTaxYear,
   splitGroupedCitations,
   verifyGroundedAnswer,
   type AssistantHistoryTurn,
@@ -37,12 +38,14 @@ function describeFailure(result: VerificationResult): string {
 /** Checks an answer and retries one failure; callers only show answers that pass. */
 export async function generateCheckedAnswer({
   question,
+  taxYear,
   evidence,
   history = [],
   generate,
   retry = generate,
 }: {
   question: string;
+  taxYear?: number;
   evidence: EvidenceRecord[];
   history?: AssistantHistoryTurn[];
   generate: (request: LlmRequest) => Promise<string>;
@@ -52,7 +55,7 @@ export async function generateCheckedAnswer({
   const prompt = buildGroundedPrompt(question, evidence, history);
   const request = { ...prompt, maxOutputTokens: 4096, temperature: 0 };
   const check = (draft: string, attempts: number): CheckedAnswer => {
-    const answer = splitGroupedCitations(draft);
+    const answer = orderByTaxYear(splitGroupedCitations(draft), evidence, question, taxYear);
     return {
       answer,
       notCovered: isNotCovered(answer),
@@ -77,6 +80,7 @@ export async function generateCheckedAnswer({
 
 export async function generateCheckedStreamAnswer({
   question,
+  taxYear,
   evidence,
   history = [],
   generateStream,
@@ -84,6 +88,7 @@ export async function generateCheckedStreamAnswer({
   onVerifiedAnswer,
 }: {
   question: string;
+  taxYear?: number;
   evidence: EvidenceRecord[];
   history?: AssistantHistoryTurn[];
   generateStream: (
@@ -95,6 +100,7 @@ export async function generateCheckedStreamAnswer({
 }): Promise<CheckedAnswer> {
   const checked = await generateCheckedAnswer({
     question,
+    taxYear,
     evidence,
     history,
     generate: (request) => generateStream(request, () => undefined),

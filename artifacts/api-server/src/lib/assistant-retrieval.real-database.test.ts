@@ -45,6 +45,31 @@ describe(
       process.env = saved;
     });
 
+    it("searches by meaning when the embeddings are in the second table", async () => {
+      const vector = [1, ...new Array(1535).fill(0)];
+      const pool = getNeonPool();
+      const { rows } = await pool.query(
+        `INSERT INTO rag_chunks (source_key, source_title, content, content_sha256, source_url)
+         VALUES ('test:meaning', 'Meaning only', 'Xylophone quartz.', repeat('a', 64), 'https://www.irs.gov/x.pdf') RETURNING id`,
+      );
+      await pool.query(
+        `INSERT INTO rag_chunk_embeddings_v2 (chunk_id, content_sha256, embedding, embedding_model)
+         VALUES ($1, repeat('a', 64), $2::vector, 'test')`,
+        [rows[0].id, JSON.stringify(vector)],
+      );
+      const realFetch = global.fetch;
+      Object.assign(process.env, { EMBEDDING_PROVIDER: "gemini", EMBEDDING_MODEL: "gemini-embedding-2", GEMINI_API_KEY: "test" });
+      global.fetch = (async () => Response.json({ embedding: { values: vector } })) as typeof fetch;
+      try {
+        const { evidence } = await retrieveGroundedEvidence("zebra wombat", undefined, 20);
+        assert.ok(evidence.some((item) => item.title === "Meaning only"));
+      } finally {
+        global.fetch = realFetch;
+        delete process.env.EMBEDDING_PROVIDER;
+        delete process.env.GEMINI_API_KEY;
+      }
+    });
+
     it("fills every figure placeholder before a reader sees it", async () => {
       const { evidence } = await retrieveGroundedEvidence(
         "qualifying relative gross income limit Pub 4012 credit deduction form return",
