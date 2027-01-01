@@ -48,7 +48,7 @@ async function main(site: string) {
       const body = (await response.text()).slice(0, 300);
       throw new Error(`The live assistant refused "${question}" with HTTP ${response.status}: ${body}`);
     }
-    replies.push((await response.json()) as Reply);
+    const raw = await response.json(); replies.push(raw as Reply); console.log('RAW ' + Buffer.from(JSON.stringify({ question, raw })).toString('base64'));
     await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
   const result = score(cases, replies);
