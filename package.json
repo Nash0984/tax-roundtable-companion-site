@@ -10,9 +10,12 @@
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
+    "validate:gitbook": "pnpm --filter @workspace/scripts run validate:gitbook",
+    "audit:deps": "pnpm audit --audit-level=high",
     "format": "prettier --write",
     "format:check": "prettier --check",
-    "lint": "pnpm run typecheck"
+    "lint": "pnpm run typecheck",
+    "smoke:browser": "node scripts/smoke-browser.mjs"
   },
   "private": true,
   "packageManager": "pnpm@10.26.1",
