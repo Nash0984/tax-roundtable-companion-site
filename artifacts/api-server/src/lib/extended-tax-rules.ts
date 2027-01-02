@@ -1,5 +1,5 @@
 /**
- * Extended neurosymbolic rule modules providing full parity with all standalone
+ * Extended deterministic statutory tax rule modules providing full parity with all standalone
  * calculators in artifacts/tax-roundtable/src/tools/:
  *  9. schedule_1a          - Full Schedule 1-A deductions (tips, overtime, car loan, senior)
  * 10. schedule_c_se        - Schedule C scope, split-year mileage & Schedule SE tax

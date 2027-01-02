@@ -197,7 +197,7 @@ router.post("/assistant/evaluate-rule", assistantRateLimit, async (req, res): Pr
     });
     res.json(payload);
   } catch (err) {
-    req.log.error({ err }, "Failed to evaluate neurosymbolic tax rule");
+    req.log.error({ err }, "Failed to evaluate statutory tax rule");
     handleAssistantDbError(res, err);
   }
 });

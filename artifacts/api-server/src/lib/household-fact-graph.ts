@@ -4,8 +4,8 @@
  * Cascades shared facts (filing status, income, Schedule C/SE, 1099-R pension,
  * Social Security benefits, Schedule 1-A deductions, capital gains, dependents,
  * age, citizenship/SSN flags, MFS separation, education, Saver's, CDCC, ACA
- * APTC, SPT days, hardship, and withholding) across ALL 18 neurosymbolic
- * statutory rule modules AND the full Form 1040 computation engine in a single pass.
+ * APTC, SPT days, hardship, and withholding) across all 18 deterministic statutory
+ * rule modules and the full Form 1040 computation engine in a single pass.
  */
 
 import {

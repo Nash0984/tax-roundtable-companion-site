@@ -1,9 +1,13 @@
 /**
- * Neurosymbolic deterministic tax & VITA policy rule engine.
+ * Deterministic statutory tax and VITA policy rule engine.
+ *
+ * This module runs TypeScript statutory decision trees and three-valued
+ * (`pass` | `fail` | `unknown`) missing-fact tracking over PostgreSQL
+ * `tax_parameters` rows, distinct from the Z3-backed `Nash0984/rules-jawn` service.
  *
  * Combines:
- * 1. Symbolic, statutory decision-tree evaluators grounded strictly in live
- *    PostgreSQL effective-dated `tax_parameters` rows (never hardcoded tax-year thresholds).
+ * 1. Statutory decision-tree evaluators grounded strictly in live PostgreSQL
+ *    effective-dated `tax_parameters` rows (never hardcoded tax-year thresholds).
  * 2. Fact-Graph incomplete-data inference ("pass" | "fail" | "unknown") that
  *    lists exact missing facts and clickable follow-up prompts when inputs are omitted.
  * 3. Catala / Blawx-style defeasible exceptions and priority overrides checklist.

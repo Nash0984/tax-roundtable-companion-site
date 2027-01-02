@@ -1034,7 +1034,7 @@ paths:
     get:
       operationId: getAssistantRules
       tags: [assistant]
-      summary: List neurosymbolic rule modules
+      summary: List deterministic statutory tax rule modules
       description: Returns available deterministic rule modules, structured input fields, and preset scenarios for the Rule Proof Simulator.
       responses:
         "200":
