@@ -1511,10 +1511,24 @@ export const RuleEvaluationTraceSchema = zod.object({
   })),
 });
 
+export const FactStateRecordSchema = zod.record(
+  zod.string(),
+  zod.union([zod.string().max(120), zod.number(), zod.boolean(), zod.null()]),
+);
+
+export const FactStateEntrySchema = zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "value": zod.string(),
+  "rawValue": zod.union([zod.string(), zod.number(), zod.boolean()]),
+  "origin": zod.enum(['extracted', 'user_input']),
+});
+
 export const AskAssistantBody = zod.object({
   "question": zod.string().min(askAssistantBodyQuestionMin).max(askAssistantBodyQuestionMax),
   "taxYear": zod.int().min(askAssistantBodyTaxYearMin).max(askAssistantBodyTaxYearMax).optional(),
   "sourceScope": AssistantSourceScope.optional(),
+  "factState": FactStateRecordSchema.optional(),
 })
 
 export const askAssistantResponseVerificationUncitedSentenceCountMin = 0;
@@ -1553,6 +1567,7 @@ export const AskAssistantResponse = zod.object({
 }),
   "evidence": zod.array(AssistantEvidenceItemSchema),
   "ruleTrace": RuleEvaluationTraceSchema.nullable().optional(),
+  "activeFacts": zod.array(FactStateEntrySchema).optional(),
 })
 
 
@@ -1572,7 +1587,7 @@ export const streamAssistantBodyHistoryItemQuestionMax = 400;
 export const streamAssistantBodyHistoryItemAnswerMin = 1;
 export const streamAssistantBodyHistoryItemAnswerMax = 1200;
 
-export const streamAssistantBodyHistoryMax = 3;
+export const streamAssistantBodyHistoryMax = 6;
 
 
 
@@ -1580,6 +1595,7 @@ export const StreamAssistantBody = zod.object({
   "question": zod.string().min(streamAssistantBodyQuestionMin).max(streamAssistantBodyQuestionMax),
   "taxYear": zod.int().min(streamAssistantBodyTaxYearMin).max(streamAssistantBodyTaxYearMax).optional(),
   "sourceScope": AssistantSourceScope.optional(),
+  "factState": FactStateRecordSchema.optional(),
   "history": zod.array(zod.object({
   "question": zod.string().min(streamAssistantBodyHistoryItemQuestionMin).max(streamAssistantBodyHistoryItemQuestionMax),
   "answer": zod.string().min(streamAssistantBodyHistoryItemAnswerMin).max(streamAssistantBodyHistoryItemAnswerMax)
@@ -1591,15 +1607,34 @@ export const StreamAssistantResponse = zod.unknown()
 export const EvaluateRuleBody = zod.object({
   "ruleId": RuleIdSchema,
   "taxYear": zod.int().min(askAssistantBodyTaxYearMin).max(askAssistantBodyTaxYearMax).optional(),
-  "facts": zod.record(
-    zod.string(),
-    zod.union([zod.string().max(120), zod.number(), zod.boolean(), zod.null()]),
-  ).optional(),
+  "facts": FactStateRecordSchema.optional(),
 })
 
 export const EvaluateRuleResponse = zod.object({
   "ruleTrace": RuleEvaluationTraceSchema,
   "evidence": zod.array(AssistantEvidenceItemSchema),
+})
+
+export const EvaluateHouseholdBody = zod.object({
+  "taxYear": zod.int().min(askAssistantBodyTaxYearMin).max(askAssistantBodyTaxYearMax).optional(),
+  "facts": FactStateRecordSchema.optional(),
+})
+
+export const RunDslBody = zod.object({
+  "source": zod.string().min(1).max(12000),
+  "taxYear": zod.int().min(askAssistantBodyTaxYearMin).max(askAssistantBodyTaxYearMax).optional(),
+  "inputs": zod.record(
+    zod.string(),
+    zod.union([zod.string().max(120), zod.number(), zod.boolean(), zod.null()]),
+  ).optional(),
+})
+
+export const DraftMemoBody = zod.object({
+  "issueTitle": zod.string().max(180).optional(),
+  "noticeCode": zod.string().max(40).optional(),
+  "focusRuleId": RuleIdSchema.optional(),
+  "taxYear": zod.int().min(askAssistantBodyTaxYearMin).max(askAssistantBodyTaxYearMax).optional(),
+  "facts": FactStateRecordSchema.optional(),
 })
 
 export const GetAssistantRulesResponse = zod.object({

@@ -9,6 +9,18 @@ export interface MatchedGuideParameter {
   current: TaxParameterRecord;
   prior: TaxParameterRecord | null;
   changeText: string;
+  yearlyHistory: { taxYear: number; valueText: string; effectiveFrom: string }[];
+}
+
+export interface GuideRevisionEntry {
+  id: string;
+  date: string;
+  kind: "review" | "correction" | "source_change";
+  title: string;
+  beforeText?: string;
+  afterText?: string;
+  status?: string;
+  sourceUrl?: string;
 }
 
 const PUB_PATTERN =
@@ -263,6 +275,14 @@ export function matchGuideParameters(
 
     if (score >= 4) {
       const prior = priorByKey.get(current.parameterKey) ?? null;
+      const yearlyHistory = parameters
+        .filter((p) => p.parameterKey === current.parameterKey)
+        .toSorted((a, b) => a.taxYear - b.taxYear)
+        .map((p) => ({
+          taxYear: p.taxYear,
+          valueText: p.valueText,
+          effectiveFrom: p.effectiveFrom,
+        }));
       scored.push({
         score,
         row: {
@@ -270,6 +290,7 @@ export function matchGuideParameters(
           current,
           prior,
           changeText: formatGuideParameterDelta(current, prior),
+          yearlyHistory,
         },
       });
     }
@@ -316,4 +337,51 @@ export function suggestSimulatorRuleForGuide(guide: LiveGuide): string | null {
     return "tax_court_post_filing";
   }
   return null;
+}
+
+/**
+ * Builds a chronological Living Manual revision & errata diff ledger combining
+ * guide review metadata, changed source URLs, and matched active pub_corrections.
+ */
+export function buildGuideRevisionHistory(
+  guide: LiveGuide,
+  matchedCorrections: readonly LiveCorrection[],
+): GuideRevisionEntry[] {
+  const entries: GuideRevisionEntry[] = [];
+  if (guide.lastReviewedOn) {
+    entries.push({
+      id: `review-${guide.slug}`,
+      date: guide.lastReviewedOn,
+      kind: "review",
+      title: `Last reviewed for Tax Year ${guide.taxYear}`,
+      status: guide.reviewDue ? "Review due" : "Current",
+      afterText: guide.nextReviewOn
+        ? `Next scheduled review: ${guide.nextReviewOn}`
+        : undefined,
+    });
+  }
+  for (const corr of matchedCorrections) {
+    entries.push({
+      id: `corr-${corr.id}`,
+      date: corr.verifiedOn || corr.reportedOn || "",
+      kind: "correction",
+      title: `${corr.publication}${corr.page ? ` (p. ${corr.page})` : ""}`,
+      beforeText: corr.whatIsWrong || undefined,
+      afterText: corr.whatToDoInstead || undefined,
+      status: corr.status,
+      sourceUrl: corr.primarySources[0]?.url,
+    });
+  }
+  for (let i = 0; i < (guide.sourceChangedUrls?.length ?? 0); i += 1) {
+    const url = guide.sourceChangedUrls[i]!;
+    entries.push({
+      id: `src-${i}`,
+      date: "",
+      kind: "source_change",
+      title: "Upstream IRS source update detected",
+      sourceUrl: url,
+      status: "Check update",
+    });
+  }
+  return entries.toSorted((a, b) => (b.date || "").localeCompare(a.date || ""));
 }

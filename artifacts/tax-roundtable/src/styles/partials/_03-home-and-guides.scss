@@ -490,3 +490,170 @@
   font-size: 0.8rem;
 }
 
+/* Inline statutory term popovers */
+.term-inline-wrap {
+  position: relative;
+  display: inline;
+}
+.term-inline-trigger {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dotted var(--blue-solid);
+  padding: 0 1px;
+  font: inherit;
+  color: var(--navy);
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.term-inline-trigger:hover,
+.term-inline-trigger:focus-visible {
+  background: var(--b5);
+  color: var(--navy);
+  outline: 2px solid color-mix(in srgb, var(--blue-solid) 35%, transparent);
+  outline-offset: 1px;
+}
+.term-inline-popover {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  width: min(320px, 85vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+}
+.term-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--navy);
+}
+.term-popover-close {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  padding: 2px;
+  color: var(--ink2);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.term-popover-close:hover {
+  background: var(--head);
+  color: var(--ink);
+}
+.term-popover-def {
+  color: var(--ink);
+}
+.term-popover-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 0.78rem;
+  color: var(--ink2);
+}
+.term-popover-foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--blue-solid);
+}
+
+/* Living manual multi-year trajectory & revision diff ledger */
+.living-manual-trajectory {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.76rem;
+  color: var(--ink2);
+  line-height: 1.35;
+}
+.living-manual-revisions {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.living-manual-revisions h3 {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  color: var(--navy);
+}
+.living-manual-rev-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.rev-item {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--head);
+  font-size: 0.85rem;
+}
+.rev-item.is-errata {
+  background: color-mix(in srgb, var(--y5) 60%, var(--surface));
+  border-color: var(--ybd);
+}
+.rev-item.is-parameter {
+  background: color-mix(in srgb, var(--b5) 55%, var(--surface));
+  border-color: var(--b10);
+}
+.rev-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+.rev-meta {
+  font-size: 0.78rem;
+  color: var(--ink2);
+}
+.rev-diff {
+  margin: 3px 0;
+  line-height: 1.4;
+  max-width: none;
+}
+.rev-diff.is-before {
+  color: var(--ink2);
+}
+.rev-diff.is-after {
+  color: var(--ink);
+  font-weight: 500;
+}
+.rev-diff-tag {
+  display: inline-block;
+  margin-right: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--navy);
+}
+.rev-src {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  color: var(--ink2);
+  max-width: none;
+}

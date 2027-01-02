@@ -155,8 +155,10 @@ export function AssistantChat({
     warning,
     selectedYear,
     sourceScope,
+    activeFacts,
     setSelectedYear,
     setSourceScope,
+    removeFact,
     clearTurns,
     stopStreaming,
     askQuestion,
@@ -458,6 +460,27 @@ export function AssistantChat({
           <p className="chat-warning" role="status">
             Live assistant status is unavailable. You can still ask a question: if a cited answer isn&apos;t available, we&apos;ll let you know.
           </p>
+        )}
+        {activeFacts.length > 0 && (
+          <div className="chat-active-facts" role="region" aria-label="Active household facts carried across turns" data-testid="chat-active-facts">
+            <span className="chat-active-facts-label">Household facts:</span>
+            <div className="chat-fact-pills">
+              {activeFacts.map((fact) => (
+                <button
+                  key={fact.key}
+                  type="button"
+                  className="chat-fact-pill"
+                  title={`Remove ${fact.label}`}
+                  onClick={() => removeFact(fact.key)}
+                >
+                  <span>
+                    {fact.label}: <strong>{fact.value}</strong>
+                  </span>
+                  <X size={12} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         <div className="chat-scope-bar" role="group" aria-label="Reference source filter">
           {SOURCE_SCOPE_OPTIONS.map((opt) => (

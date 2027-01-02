@@ -10,6 +10,11 @@
  * 4. Natural-language fact & rule-module extraction for seamless pairing with chat RAG.
  */
 
+import {
+  computeEitcAmount,
+  computeTaxableSocialSecurity,
+} from "./tax-computation-engine";
+
 export type AssistantSourceScope =
   | "all"
   | "guides_and_numbers"
@@ -1118,7 +1123,7 @@ function evaluateStandardDeduction(
       id: "std-senior-1a",
       label: "Schedule 1-A additional deduction for age 65+ (IRC 151(d)(5))",
       ruleText: `${seniorBonus.valueText} per eligible senior 65+, on top of the extra standard deduction (phases out over ${fmtUsd(phaseStart)} MAGI).`,
-      status: withinPhase === null ? "unknown" : withinPhase ? "pass" : "conditional" as RuleConditionStatus,
+      status: withinPhase === null ? "unknown" : withinPhase ? "pass" : "fail",
       calculation:
         withinPhase === null
           ? `Up to ${fmtUsd(seniorCount * seniorBonus.valueNumeric)} if MAGI is at or below ${fmtUsd(phaseStart)} (MFS ineligible).`
@@ -1149,7 +1154,7 @@ function evaluateStandardDeduction(
     verdictStatus = "determined_fail";
     headline = "$0 standard deduction (spouse itemizes on separate return)";
     summary = "Under 26 U.S.C. 63(c)(6)(A), when one Married Filing Separately spouse itemizes deductions, the other spouse's standard deduction is $0.";
-  } else if (totalStd !== null) {
+  } else if (totalStd !== null && filingStatus !== null) {
     verdictStatus = missingFacts.length > 0 ? "conditional" : "determined_pass";
     headline = `Tax year ${taxYear} standard deduction: ${fmtUsd(totalStd)}`;
     summary = `${statusLabel(filingStatus)}: ${fmtUsd(effectiveBasic!)} basic${
@@ -1405,14 +1410,56 @@ function evaluateEitc(
         : invStatus === "fail"
           ? `Investment income of ${fmtUsd(investIncome!)} exceeds the ${investLimitParam!.valueText} ceiling.`
           : `Income (${fmtUsd(maxIncomeToTest!)}) meets or exceeds the ${incomeLimitParam!.valueText} EITC phaseout limit.`;
-  } else if (incStatus === "pass" && invStatus !== "fail" && hasValidSsn === true) {
-    verdictStatus = "determined_pass";
-    headline = `Income & investment tests pass (up to ${maxParam?.valueText ?? "DB max"})`;
-    summary = `Both income (${fmtUsd(maxIncomeToTest!)}) and investment income pass tax year ${taxYear} thresholds. Exact credit depends on EITC table worksheet in tax software and T.D. 10064 / Schedule 3-A self-certification.`;
-  } else if (incStatus === "pass" && invStatus !== "fail") {
-    verdictStatus = "conditional";
-    headline = `Income passes EITC ceiling (up to ${maxParam?.valueText ?? "DB max"})`;
-    summary = `Income is under the ${incomeLimitParam!.valueText} threshold; verify investment income <= ${investLimitParam?.valueText ?? "limit"} and work-valid SSNs.`;
+  } else {
+    const exactEitc =
+      filingStatus && childBucket !== null && earnedIncome !== null && agi !== null
+        ? computeEitcAmount(
+            {
+              filingStatus,
+              qualifyingChildren: childBucket,
+              earnedIncome,
+              agi,
+              investmentIncome: investIncome ?? 0,
+              hasValidSsn,
+              mfsLivedApart,
+              age: readNum(facts, "age"),
+            },
+            params,
+            taxYear,
+          )
+        : null;
+
+    if (exactEitc && exactEitc.estimatedCredit !== null && incStatus === "pass" && invStatus !== "fail" && !mfsBlocksEitc) {
+      steps.push({
+        id: "eitc-dollar-estimate",
+        label: "Estimated EITC credit amount (IRC 32(b) formula)",
+        ruleText: exactEitc.methodologyNote,
+        status: hasValidSsn === true ? "pass" : "unknown",
+        calculation: `Estimated credit: ${fmtUsd(exactEitc.estimatedCredit)} (phase-in ${Math.round(exactEitc.phaseInRate * 100)}%, phase-out ${Math.round(exactEitc.phaseOutRate * 10000) / 100}% starting at ${fmtUsd(exactEitc.phaseOutStart)})`,
+        authorityCitation: exactEitc.citation,
+        authorityUrl: `${US_CODE_26_BASE}/32`,
+      });
+    }
+
+    if (incStatus === "pass" && invStatus !== "fail" && hasValidSsn === true && !mfsBlocksEitc) {
+      verdictStatus = "determined_pass";
+      headline =
+        exactEitc?.estimatedCredit != null
+          ? `Estimated EITC: ${fmtUsd(exactEitc.estimatedCredit)} (max ${maxParam?.valueText ?? "DB max"})`
+          : `Income & investment tests pass (up to ${maxParam?.valueText ?? "DB max"})`;
+      summary = `Both income (${fmtUsd(maxIncomeToTest!)}) and investment income pass tax year ${taxYear} thresholds.${
+        exactEitc?.estimatedCredit != null
+          ? ` Formula estimate is ${fmtUsd(exactEitc.estimatedCredit)} (confirm exact $50 IRS table bracket in software and T.D. 10064 / Schedule 3-A status).`
+          : " Exact credit depends on EITC table worksheet in tax software and T.D. 10064 / Schedule 3-A self-certification."
+      }`;
+    } else if (incStatus === "pass" && invStatus !== "fail") {
+      verdictStatus = "conditional";
+      headline =
+        exactEitc?.estimatedCredit != null
+          ? `Conditional EITC estimate: ${fmtUsd(exactEitc.estimatedCredit)}`
+          : `Income passes EITC ceiling (up to ${maxParam?.valueText ?? "DB max"})`;
+      summary = `Income is under the ${incomeLimitParam!.valueText} threshold; verify investment income <= ${investLimitParam?.valueText ?? "limit"} and work-valid SSNs.`;
+    }
   }
 
   return {
@@ -1807,17 +1854,48 @@ function evaluateSocialSecurity(
     authorityUrl: `${US_CODE_26_BASE}/86`,
   });
 
+  const ssExact =
+    filingStatus !== null && ssBenefits !== null
+      ? computeTaxableSocialSecurity(
+          {
+            filingStatus,
+            totalSsBenefits: ssBenefits,
+            otherTaxableIncome: otherIncome,
+            taxExemptInterest: taxExempt,
+            mfsLivedTogether: mfsLivedTogether === true,
+          },
+          params,
+          taxYear,
+        )
+      : null;
+
+  if (ssExact) {
+    steps.push({
+      id: "ss-taxable-dollars",
+      label: "Taxable Social Security amount (Pub. 915 Worksheet 1)",
+      ruleText: "Exact dollar portion of SSA-1099 Box 5 reported on Form 1040 line 6b.",
+      status: ssExact.taxableAmount === 0 ? "pass" : "fail",
+      calculation: `${fmtUsd(Math.round(ssExact.taxableAmount))} taxable (${ssExact.percentTaxable}% of benefits)`,
+      authorityCitation: ssExact.citation,
+      authorityUrl: "https://www.irs.gov/pub/irs-pdf/p915.pdf",
+    });
+  }
+
   let verdictStatus: RuleVerdictStatus = "needs_facts";
   let headline = "Social Security taxability thresholds";
   let summary = `Base threshold: ${baseSingle?.valueText ?? "$25,000"} non-joint / ${baseJoint?.valueText ?? "$32,000"} joint; 85% tier: ${upperSingle?.valueText ?? "$34,000"} non-joint / ${upperJoint?.valueText ?? "$44,000"} joint.`;
 
   if (provisional !== null && filingStatus !== null && tierLabel !== "unknown") {
     verdictStatus = tierLabel === "0% taxable" ? "determined_pass" : "conditional";
-    headline = `Social Security tier: ${tierLabel}`;
+    headline = ssExact
+      ? `Taxable Social Security: ${fmtUsd(Math.round(ssExact.taxableAmount))} (${ssExact.tier} taxable)`
+      : `Social Security tier: ${tierLabel}`;
     summary = `Provisional income is ${fmtUsd(provisional)}. ${
       tierLabel === "0% taxable"
         ? "Benefits are not subject to federal income tax."
-        : `Compute the exact dollar taxable amount via the IRS Pub. 915 worksheet (${tierLabel}).`
+        : ssExact
+          ? `Estimated Form 1040 line 6b taxable amount is ${fmtUsd(Math.round(ssExact.taxableAmount))} (${ssExact.percentTaxable}% of benefits) per IRS Pub. 915 Worksheet 1.`
+          : `Compute the exact dollar taxable amount via the IRS Pub. 915 worksheet (${tierLabel}).`
     }`;
   }
 

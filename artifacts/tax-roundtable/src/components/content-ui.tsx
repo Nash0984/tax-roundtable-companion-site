@@ -4,6 +4,7 @@ import { ChevronDown, Search } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { CommandPalette } from "@/components/command-palette";
 import { SourceInfoTooltip } from "@/components/source-info-tooltip";
+import { StatutoryTermText } from "@/components/statutory-term-text";
 import { ThemeToggle } from "@/components/theme-toggle";
 import type { GuideSection } from "@/site-content/site-content-types";
 import { updatePageMetadata, type HandoutPageMetadata } from "@/components/page-metadata";
@@ -461,7 +462,13 @@ function tokenizeInlineText(text: string): InlineToken[] {
   return tokens;
 }
 
-export function InlineText({ text }: { text: string }) {
+export function InlineText({
+  text,
+  annotateTerms = false,
+}: {
+  text: string;
+  annotateTerms?: boolean;
+}) {
   const tokens = tokenizeInlineText(text);
   return (
     <>
@@ -493,6 +500,8 @@ export function InlineText({ text }: { text: string }) {
           <code className="mono" key={`${index}-${token.value}`}>
             {token.value}
           </code>
+        ) : annotateTerms ? (
+          <StatutoryTermText key={`term-${index}`} text={token.value} />
         ) : (
           token.value
         );
@@ -579,7 +588,7 @@ export function ContentSections({
           {section.blocks.map((block, i) =>
             block.kind === "paragraph" ? (
               <p key={`${section.heading}-p-${i}`}>
-                <InlineText text={block.text} />
+                <InlineText text={block.text} annotateTerms={Boolean(onAskSection)} />
               </p>
             ) : block.kind === "steps" ? (
               <ol className="steps" key={`${section.heading}-s-${i}`}>

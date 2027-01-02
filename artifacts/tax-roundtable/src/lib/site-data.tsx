@@ -627,6 +627,163 @@ export interface AssistantVerificationData {
   citationCount: number;
 }
 
+export interface FactStateEntryData {
+  key: string;
+  label: string;
+  value: string;
+  rawValue: string | number | boolean;
+  origin: "extracted" | "user_input";
+}
+
+export interface HouseholdTaxEstimateData {
+  taxYear: number;
+  filingStatus: string | null;
+  ready: boolean;
+  missingForEstimate: string[];
+  grossEarnedAndOtherIncome: number | null;
+  estimatedAgi: number | null;
+  standardDeduction: number | null;
+  additionalAgeBlindDeduction: number;
+  schedule1aSeniorDeduction: number;
+  totalDeductions: number | null;
+  taxableIncome: number | null;
+  ordinaryIncomeTax: number | null;
+  marginalRate: number | null;
+  effectiveRate: number | null;
+  bracketSourceCitation: string;
+  taxAfterNonrefundableCredits: number | null;
+  totalRefundableCredits: number | null;
+  netTaxOrRefund: number | null;
+  lines: {
+    id: string;
+    label: string;
+    amount: number | null;
+    detail: string;
+    authorityCitation: string;
+  }[];
+  socialSecurity: {
+    provisionalIncome: number;
+    tier: string;
+    taxableAmount: number;
+    percentTaxable: number;
+  } | null;
+  eitc: {
+    eligible: boolean | null;
+    estimatedCredit: number | null;
+    maxCredit: number;
+    incomeLimit: number;
+    disqualifyingReason: string | null;
+  } | null;
+  ctc: {
+    estimatedTotalCredit: number;
+    nonrefundableApplied: number | null;
+    estimatedActc: number;
+    phaseoutReduction: number;
+  } | null;
+}
+
+export interface HouseholdGraphEvaluationData {
+  taxYear: number;
+  activeFacts: FactStateEntryData[];
+  taxEstimate: HouseholdTaxEstimateData;
+  ruleTraces: RuleEvaluationTrace[];
+  cascadeEdges: { from: string; to: string; effect: string }[];
+  priorityMissingFacts: { fact: string; unlocksRules: string[] }[];
+  verdictSummary: {
+    passedCount: number;
+    failedCount: number;
+    conditionalCount: number;
+    needsFactsCount: number;
+  };
+}
+
+export interface DslTemplateData {
+  id: string;
+  title: string;
+  description: string;
+  statuteSummary: string;
+  source: string;
+  defaultInputs: Record<string, string | number | boolean>;
+}
+
+export interface DslRunResultData {
+  ok: boolean;
+  errors: { line: number; message: string }[];
+  ruleId: string;
+  ruleTitle: string;
+  citation: string;
+  taxYear: number;
+  verdict: "pass" | "fail" | "unknown";
+  parametersBound: {
+    alias: string;
+    parameterKey: string;
+    resolved: boolean;
+    valueText: string;
+    valueNumeric: number | null;
+    authorityCitation: string;
+  }[];
+  missingInputs: string[];
+  computed: Record<string, string | number | boolean | null>;
+  steps: {
+    kind: "require" | "exception" | "compute";
+    label: string;
+    expression: string;
+    status: string;
+    value: string;
+    citation: string;
+  }[];
+  tests: {
+    name: string;
+    expected: string;
+    actual: string;
+    passed: boolean;
+  }[];
+  testsSummary: { passed: number; total: number };
+}
+
+export interface AuthoritySearchResultData {
+  query: string;
+  total: number;
+  scopeDisclosure: string;
+  authorities: {
+    entry: {
+      id: string;
+      citation: string;
+      title: string;
+      type: string;
+      hierarchyRank: number;
+      status: string;
+      summary: string;
+      keyHoldingOrRule: string;
+      url: string;
+      relatedRuleIds: RuleId[];
+      relatedTopics: string[];
+      parameterKeys: string[];
+      keywords: string[];
+    };
+    typeLabel: string;
+    matchingParameters: { parameterKey: string; label: string; valueText: string; taxYear: number }[];
+    correctionCount: number;
+  }[];
+}
+
+export interface DraftedMemoData {
+  title: string;
+  taxYear: number;
+  generatedOn: string;
+  issueSummary: string;
+  shortConclusion: string;
+  markdown: string;
+  authoritiesCited: { citation: string; url: string }[];
+  correctionsFlagged: {
+    publication: string;
+    page: string;
+    status: string;
+    whatToDoInstead: string;
+  }[];
+  household: HouseholdGraphEvaluationData;
+}
+
 export interface AssistantAnswerData {
   status:
     | "verified_answer"
@@ -640,6 +797,7 @@ export interface AssistantAnswerData {
   verification: AssistantVerificationData;
   evidence: AssistantEvidenceItemData[];
   ruleTrace?: RuleEvaluationTrace | null;
+  activeFacts?: FactStateEntryData[];
 }
 
 export async function fetchAssistantStatus(): Promise<AssistantStatusData> {
@@ -661,10 +819,64 @@ export async function evaluateAssistantRule(payload: {
   });
 }
 
+export async function evaluateHouseholdGraphApi(payload: {
+  taxYear?: number;
+  facts?: Record<string, string | number | boolean | null>;
+}): Promise<HouseholdGraphEvaluationData> {
+  return fetchJson("api/assistant/evaluate-household", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchDslTemplates(): Promise<{
+  activeTaxYear: number;
+  taxYears: number[];
+  templates: DslTemplateData[];
+}> {
+  return fetchJson("api/assistant/dsl/templates");
+}
+
+export async function runDslRule(payload: {
+  source: string;
+  taxYear?: number;
+  inputs?: Record<string, string | number | boolean | null>;
+}): Promise<DslRunResultData> {
+  return fetchJson("api/assistant/dsl/run", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function searchFederalAuthoritiesApi(
+  query: string,
+  typeFilter = "all",
+): Promise<AuthoritySearchResultData> {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim());
+  if (typeFilter && typeFilter !== "all") params.set("type", typeFilter);
+  const qs = params.toString();
+  return fetchJson(`api/assistant/authorities${qs ? `?${qs}` : ""}`);
+}
+
+export async function draftTechnicalMemoApi(payload: {
+  issueTitle?: string;
+  noticeCode?: string;
+  focusRuleId?: RuleId;
+  taxYear?: number;
+  facts?: Record<string, string | number | boolean | null>;
+}): Promise<DraftedMemoData> {
+  return fetchJson("api/assistant/draft-memo", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function askGroundedAssistant(payload: {
   question: string;
   taxYear?: number;
   sourceScope?: AssistantSourceScope;
+  factState?: Record<string, string | number | boolean | null>;
 }): Promise<AssistantAnswerData> {
   return fetchJson("api/assistant/ask", {
     method: "POST",
@@ -675,6 +887,7 @@ export async function askGroundedAssistant(payload: {
 export interface AssistantStreamHandlers {
   onStage?: (stage: "retrieving" | "generating", providerId?: string) => void;
   onEvidence?: (evidence: AssistantEvidenceItemData[]) => void;
+  onFactState?: (activeFacts: FactStateEntryData[]) => void;
   onRuleTrace?: (ruleTrace: RuleEvaluationTrace) => void;
   onDelta?: (delta: string) => void;
   onDone?: (response: AssistantAnswerData) => void;
@@ -685,6 +898,7 @@ export async function streamGroundedAssistant(
     question: string;
     taxYear?: number;
     sourceScope?: AssistantSourceScope;
+    factState?: Record<string, string | number | boolean | null>;
     history?: { question: string; answer: string }[];
   },
   handlers: AssistantStreamHandlers,
@@ -735,6 +949,10 @@ export async function streamGroundedAssistant(
       handlers.onStage?.(data.stage, data.providerId);
     } else if (eventName === "evidence") {
       handlers.onEvidence?.(data.evidence ?? []);
+    } else if (eventName === "fact_state") {
+      if (Array.isArray(data.activeFacts)) {
+        handlers.onFactState?.(data.activeFacts as FactStateEntryData[]);
+      }
     } else if (eventName === "rule_trace") {
       if (data.ruleTrace) handlers.onRuleTrace?.(data.ruleTrace as RuleEvaluationTrace);
     } else if (eventName === "delta") {

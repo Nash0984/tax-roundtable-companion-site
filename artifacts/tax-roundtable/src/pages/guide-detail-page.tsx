@@ -24,6 +24,7 @@ import {
 } from "@/lib/site-data";
 import { NotFoundPage } from "@/pages/not-found-page";
 import {
+  buildGuideRevisionHistory,
   matchGuideCorrections,
   matchGuideParameters,
   suggestSimulatorRuleForGuide,
@@ -68,6 +69,13 @@ function GuideDetailPageContent({
   const simulatorRuleId = useMemo(
     () => (currentGuide ? suggestSimulatorRuleForGuide(currentGuide) : null),
     [currentGuide],
+  );
+  const revisionHistory = useMemo(
+    () =>
+      currentGuide
+        ? buildGuideRevisionHistory(currentGuide, matchedCorrections)
+        : [],
+    [currentGuide, matchedCorrections],
   );
 
   if (!summary) return <NotFoundPage />;
@@ -249,6 +257,13 @@ function GuideDetailPageContent({
                                 Effective {item.current.effectiveFrom}
                               </span>
                             ) : null}
+                            {item.yearlyHistory.length > 1 && (
+                              <span className="living-manual-trajectory">
+                                {item.yearlyHistory
+                                  .map((h) => `TY${String(h.taxYear).slice(-2)}: ${h.valueText}`)
+                                  .join(" -> ")}
+                              </span>
+                            )}
                           </th>
                           <td className="num numbers-now">{item.current.valueText}</td>
                           <td className="num">{item.prior?.valueText ?? "Not listed"}</td>
@@ -266,6 +281,45 @@ function GuideDetailPageContent({
                   </tbody>
                 </table>
               </div>
+              {revisionHistory.length > 0 && (
+                <div className="living-manual-revisions" data-testid="living-manual-revisions">
+                  <h3>Revision &amp; errata diff history</h3>
+                  <ul className="living-manual-rev-list">
+                    {revisionHistory.map((rev) => {
+                      const revHref = safeHttpsHref(rev.sourceUrl ?? "");
+                      return (
+                        <li key={rev.id} className={`rev-item is-${rev.kind}`}>
+                          <div className="rev-head">
+                            <strong>{rev.title}</strong>
+                            <span className="rev-meta">
+                              {rev.date ? `${rev.date} · ` : ""}
+                              {rev.status ?? ""}
+                            </span>
+                          </div>
+                          {rev.beforeText && (
+                            <p className="rev-diff is-before">
+                              <span className="rev-diff-tag">Previously:</span> {rev.beforeText}
+                            </p>
+                          )}
+                          {rev.afterText && (
+                            <p className="rev-diff is-after">
+                              <span className="rev-diff-tag">
+                                {rev.kind === "correction" ? "Current rule:" : "Schedule:"}
+                              </span>{" "}
+                              {rev.afterText}
+                            </p>
+                          )}
+                          {revHref && (
+                            <p className="rev-src">
+                              <External href={revHref}>Source</External>
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
               <p className="living-manual-params-foot no-print">
                 <Link href="/figures/">Open complete {currentGuide.taxYear} tax numbers desk sheet</Link>
               </p>

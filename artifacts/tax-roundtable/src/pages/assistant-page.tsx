@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { GitBranch, MessageSquare } from "lucide-react";
+import { Code2, FileSearch, GitBranch, MessageSquare } from "lucide-react";
 import { useSearch } from "wouter";
 import { AssistantChat } from "@/components/assistant-chat";
 import { Breadcrumbs, SiteDataGate, SiteShell } from "@/components/content-ui";
+import { ResearchMemoWorkbench } from "@/components/research-memo-workbench";
 import { RuleProofSimulator } from "@/components/rule-proof-simulator";
+import { RulesDslWorkbench } from "@/components/rules-dsl-workbench";
 import type { RuleId } from "@/lib/site-data";
 import { PERSONAL_DETAILS_GUIDANCE } from "@/privacy/find-taxpayer-id-numbers";
 
-type AssistantMode = "chat" | "simulator";
+type AssistantMode = "chat" | "simulator" | "dsl" | "research";
 
 const VALID_RULE_IDS = new Set<RuleId>([
   "vita_scope",
@@ -20,11 +22,15 @@ const VALID_RULE_IDS = new Set<RuleId>([
   "tax_court_post_filing",
 ]);
 
+function parseMode(raw: string | null): AssistantMode {
+  if (raw === "simulator" || raw === "dsl" || raw === "research") return raw;
+  return "chat";
+}
+
 export function AssistantPage() {
   const searchString = useSearch();
   const initialParams = new URLSearchParams(searchString);
-  const initialMode: AssistantMode =
-    initialParams.get("mode") === "simulator" ? "simulator" : "chat";
+  const initialMode = parseMode(initialParams.get("mode"));
   const paramRule = initialParams.get("rule");
   const initialRule =
     paramRule && VALID_RULE_IDS.has(paramRule as RuleId)
@@ -37,8 +43,8 @@ export function AssistantPage() {
     setMode(nextMode);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
-      if (nextMode === "simulator") url.searchParams.set("mode", "simulator");
-      else url.searchParams.delete("mode");
+      if (nextMode === "chat") url.searchParams.delete("mode");
+      else url.searchParams.set("mode", nextMode);
       window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     }
   }
@@ -52,8 +58,9 @@ export function AssistantPage() {
               <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Tax law assistant" }]} />
               <h1>Tax law assistant</h1>
               <p className="lead">
-                Ask a tax-prep question or inspect statutory rule proof trees and exceptions against
-                live tax-year numbers. Not an official IRS service.
+                Ask a cited tax-prep question, run cascading Household Fact Graph and Form 1040
+                estimates, test declarative rules-as-code, or redact notices and draft zero-PII
+                memos against live tax-year numbers. Not an official IRS service.
               </p>
               <p className="hint">{PERSONAL_DETAILS_GUIDANCE}</p>
               <div className="assistant-mode-tabs" role="tablist" aria-label="Assistant mode">
@@ -77,7 +84,29 @@ export function AssistantPage() {
                   onClick={() => selectMode("simulator")}
                 >
                   <GitBranch size={16} aria-hidden="true" />
-                  <span>Rule proof simulator</span>
+                  <span>Rule proofs &amp; household</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "dsl"}
+                  className={`assistant-mode-tab${mode === "dsl" ? " is-active" : ""}`}
+                  data-testid="tab-assistant-dsl"
+                  onClick={() => selectMode("dsl")}
+                >
+                  <Code2 size={16} aria-hidden="true" />
+                  <span>Rules DSL</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "research"}
+                  className={`assistant-mode-tab${mode === "research" ? " is-active" : ""}`}
+                  data-testid="tab-assistant-research"
+                  onClick={() => selectMode("research")}
+                >
+                  <FileSearch size={16} aria-hidden="true" />
+                  <span>Research &amp; memo</span>
                 </button>
               </div>
             </div>
@@ -87,6 +116,13 @@ export function AssistantPage() {
               <RuleProofSimulator
                 data={data}
                 initialRuleId={initialRule}
+                onSwitchToChat={() => selectMode("chat")}
+              />
+            ) : mode === "dsl" ? (
+              <RulesDslWorkbench data={data} />
+            ) : mode === "research" ? (
+              <ResearchMemoWorkbench
+                data={data}
                 onSwitchToChat={() => selectMode("chat")}
               />
             ) : (

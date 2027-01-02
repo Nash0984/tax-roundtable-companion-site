@@ -1,12 +1,15 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { NeonNotConfiguredError } from "@workspace/db/neon";
+import { getNeonPool, NeonNotConfiguredError } from "@workspace/db/neon";
 import {
   AskAssistantBody,
   AskAssistantResponse,
+  DraftMemoBody,
+  EvaluateHouseholdBody,
   EvaluateRuleBody,
   EvaluateRuleResponse,
   GetAssistantRulesResponse,
   GetAssistantStatusResponse,
+  RunDslBody,
   StreamAssistantBody,
 } from "@workspace/api-zod";
 import {
@@ -31,11 +34,17 @@ import {
 } from "../lib/assistant-answer";
 import {
   evaluateNeurosymbolicRuleById,
-  evaluateQuestionWithNeurosymbolicRules,
   RULE_CATALOG,
   type AssistantSourceScope,
   type RuleEvaluationTrace,
 } from "../lib/neurosymbolic-rules";
+import {
+  evaluateHouseholdGraph,
+  extractFactsFromConversation,
+} from "../lib/household-fact-graph";
+import { DSL_TEMPLATES, runDeclarativeDsl } from "../lib/declarative-rules-dsl";
+import { searchFederalAuthorities } from "../lib/legal-authorities";
+import { draftTechnicalMemo, type MemoCorrectionRef } from "../lib/memo-drafter";
 import { assistantRateLimit } from "../middlewares/rate-limit";
 
 const router: IRouter = Router();
@@ -193,6 +202,179 @@ router.post("/assistant/evaluate-rule", assistantRateLimit, async (req, res): Pr
   }
 });
 
+router.post("/assistant/evaluate-household", assistantRateLimit, async (req, res): Promise<void> => {
+  const parsed = EvaluateHouseholdBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Please supply valid non-identifying household facts.",
+      code: "INVALID_HOUSEHOLD_INPUT",
+    });
+    return;
+  }
+
+  const facts = parsed.data.facts ?? {};
+  const textValues = Object.values(facts).filter(
+    (v): v is string => typeof v === "string" && v.trim().length > 0,
+  );
+  if (textValues.length > 0 && !(await allowAssistantInput(req, res, textValues))) {
+    return;
+  }
+
+  try {
+    const { activeTaxYear, taxParameters } = await loadActiveTaxParametersAndYear();
+    const targetYear = parsed.data.taxYear ?? activeTaxYear;
+    const evaluation = evaluateHouseholdGraph(targetYear, taxParameters, facts);
+    res.json(evaluation);
+  } catch (err) {
+    req.log.error({ err }, "Failed to evaluate household fact graph");
+    handleAssistantDbError(res, err);
+  }
+});
+
+router.get("/assistant/dsl/templates", async (req, res): Promise<void> => {
+  try {
+    const { activeTaxYear, taxYears } = await loadActiveTaxParametersAndYear();
+    res.json({
+      activeTaxYear,
+      taxYears,
+      templates: DSL_TEMPLATES,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to load declarative DSL templates");
+    handleAssistantDbError(res, err);
+  }
+});
+
+router.post("/assistant/dsl/run", assistantRateLimit, async (req, res): Promise<void> => {
+  const parsed = RunDslBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Please provide valid rule source text (up to 12,000 characters).",
+      code: "INVALID_DSL_INPUT",
+    });
+    return;
+  }
+
+  const stringInputs = Object.values(parsed.data.inputs ?? {}).filter(
+    (v): v is string => typeof v === "string" && v.trim().length > 0,
+  );
+  if (!(await allowAssistantInput(req, res, [parsed.data.source, ...stringInputs]))) {
+    return;
+  }
+
+  try {
+    const { activeTaxYear, taxParameters } = await loadActiveTaxParametersAndYear();
+    const targetYear = parsed.data.taxYear ?? activeTaxYear;
+    const result = runDeclarativeDsl(
+      parsed.data.source,
+      targetYear,
+      taxParameters,
+      parsed.data.inputs ?? {},
+    );
+    res.json(result);
+  } catch (err) {
+    req.log.error({ err }, "Failed to run declarative rules DSL");
+    handleAssistantDbError(res, err);
+  }
+});
+
+router.get("/assistant/authorities", async (req, res): Promise<void> => {
+  const q = typeof req.query.q === "string" ? req.query.q.slice(0, 200) : "";
+  const typeFilter = typeof req.query.type === "string" ? req.query.type.slice(0, 40) : "all";
+  if (q && !(await allowAssistantInput(req, res, [q]))) {
+    return;
+  }
+
+  try {
+    const { taxParameters } = await loadActiveTaxParametersAndYear();
+    let correctionPubs: { publicationLabel: string; count: number }[] = [];
+    try {
+      const pool = getNeonPool();
+      const corrRes = await pool.query<{ publication_label: string; cnt: string }>(
+        `SELECT publication_label, COUNT(*)::text AS cnt
+           FROM pub_corrections
+          WHERE show_on_site = true
+          GROUP BY publication_label`,
+      );
+      correctionPubs = corrRes.rows.map((r) => ({
+        publicationLabel: r.publication_label,
+        count: Number(r.cnt) || 0,
+      }));
+    } catch {
+      correctionPubs = [];
+    }
+    res.json(searchFederalAuthorities(q, typeFilter, taxParameters, correctionPubs));
+  } catch (err) {
+    req.log.error({ err }, "Failed to search federal authorities");
+    handleAssistantDbError(res, err);
+  }
+});
+
+router.post("/assistant/draft-memo", assistantRateLimit, async (req, res): Promise<void> => {
+  const parsed = DraftMemoBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Please supply valid non-identifying memo inputs.",
+      code: "INVALID_MEMO_INPUT",
+    });
+    return;
+  }
+
+  const facts = parsed.data.facts ?? {};
+  const screenTexts = [
+    parsed.data.issueTitle ?? "",
+    parsed.data.noticeCode ?? "",
+    ...Object.values(facts).filter((v): v is string => typeof v === "string"),
+  ].filter((t) => t.trim().length > 0);
+  if (screenTexts.length > 0 && !(await allowAssistantInput(req, res, screenTexts))) {
+    return;
+  }
+
+  try {
+    const { activeTaxYear, taxParameters } = await loadActiveTaxParametersAndYear();
+    const targetYear = parsed.data.taxYear ?? activeTaxYear;
+    let corrections: MemoCorrectionRef[] = [];
+    try {
+      const pool = getNeonPool();
+      const corrRes = await pool.query<{
+        publication_label: string;
+        page: string;
+        status: string;
+        what_to_do_instead: string;
+      }>(
+        `SELECT publication_label, page, status, what_to_do_instead
+           FROM pub_corrections
+          WHERE show_on_site = true AND tax_year = $1
+          ORDER BY updated_at DESC
+          LIMIT 8`,
+        [targetYear],
+      );
+      corrections = corrRes.rows.map((r) => ({
+        publication: r.publication_label,
+        page: r.page,
+        status: r.status,
+        whatToDoInstead: r.what_to_do_instead,
+      }));
+    } catch {
+      corrections = [];
+    }
+
+    const memo = draftTechnicalMemo({
+      issueTitle: parsed.data.issueTitle ?? "",
+      noticeCode: parsed.data.noticeCode,
+      focusRuleId: parsed.data.focusRuleId,
+      taxYear: targetYear,
+      facts,
+      params: taxParameters,
+      corrections,
+    });
+    res.json(memo);
+  } catch (err) {
+    req.log.error({ err }, "Failed to draft technical memo");
+    handleAssistantDbError(res, err);
+  }
+});
+
 router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void> => {
   const parsed = AskAssistantBody.safeParse(req.body);
   if (!parsed.success) {
@@ -212,9 +394,16 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
     return;
   }
 
-  if (!(await allowAssistantInput(req, res, [question]))) return;
+  const screenTexts = [
+    question,
+    ...Object.values(parsed.data.factState ?? {}).filter(
+      (v): v is string => typeof v === "string" && v.trim().length > 0,
+    ),
+  ];
+  if (!(await allowAssistantInput(req, res, screenTexts))) return;
 
   const sourceScope: AssistantSourceScope = parsed.data.sourceScope ?? "all";
+  const extracted = extractFactsFromConversation(question, [], parsed.data.factState);
   let evidence;
   let ruleTrace: RuleEvaluationTrace | null = null;
   try {
@@ -225,11 +414,15 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
       sourceScope,
     );
     evidence = retrieved.evidence;
-    ruleTrace = evaluateQuestionWithNeurosymbolicRules(
-      question,
-      parsed.data.taxYear ?? retrieved.activeTaxYear,
-      retrieved.taxParameters,
-    );
+    if (extracted.primaryRuleId) {
+      ruleTrace = evaluateNeurosymbolicRuleById(
+        extracted.primaryRuleId,
+        parsed.data.taxYear ?? retrieved.activeTaxYear,
+        retrieved.taxParameters,
+        extracted.facts,
+        extracted.origins,
+      );
+    }
   } catch (err) {
     req.log.error({ err }, "Failed to retrieve grounded evidence");
     handleAssistantDbError(res, err);
@@ -246,6 +439,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
       verification: EMPTY_VERIFICATION,
       evidence: [],
       ruleTrace,
+      activeFacts: extracted.factEntries,
     });
     res.json(payload);
     return;
@@ -266,6 +460,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
       verification: EMPTY_VERIFICATION,
       evidence,
       ruleTrace,
+      activeFacts: extracted.factEntries,
     });
     res.json(payload);
     return;
@@ -358,6 +553,7 @@ router.post("/assistant/ask", assistantRateLimit, async (req, res): Promise<void
     verification,
     evidence,
     ruleTrace,
+    activeFacts: extracted.factEntries,
   });
   res.json(payload);
 });
@@ -385,6 +581,9 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
   const privacyScreeningTexts = [
     question,
     ...history.flatMap((turn) => [turn.question, turn.answer]),
+    ...Object.values(parsed.data.factState ?? {}).filter(
+      (v): v is string => typeof v === "string" && v.trim().length > 0,
+    ),
   ];
   if (!(await allowAssistantInput(req, res, privacyScreeningTexts))) return;
 
@@ -411,6 +610,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
 
   sendEvent("stage", { stage: "retrieving" });
 
+  const extracted = extractFactsFromConversation(question, history, parsed.data.factState);
   const retrievalQuery =
     history.length > 0 && question.split(/\s+/).length <= 8
       ? `${history[history.length - 1].question} ${question}`
@@ -427,11 +627,15 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
       sourceScope,
     );
     evidence = retrieved.evidence;
-    ruleTrace = evaluateQuestionWithNeurosymbolicRules(
-      retrievalQuery,
-      parsed.data.taxYear ?? retrieved.activeTaxYear,
-      retrieved.taxParameters,
-    );
+    if (extracted.primaryRuleId) {
+      ruleTrace = evaluateNeurosymbolicRuleById(
+        extracted.primaryRuleId,
+        parsed.data.taxYear ?? retrieved.activeTaxYear,
+        retrieved.taxParameters,
+        extracted.facts,
+        extracted.origins,
+      );
+    }
   } catch (err) {
     req.log.error({ err }, "Failed to retrieve grounded evidence during stream");
     const code = err instanceof NeonNotConfiguredError ? err.code : "DB_ERROR";
@@ -445,6 +649,9 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
   }
 
   sendEvent("evidence", { evidence });
+  if (extracted.factEntries.length > 0) {
+    sendEvent("fact_state", { activeFacts: extracted.factEntries });
+  }
   if (ruleTrace) {
     sendEvent("rule_trace", { ruleTrace });
   }
@@ -461,6 +668,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
         verification: EMPTY_VERIFICATION,
         evidence: [],
         ruleTrace,
+        activeFacts: extracted.factEntries,
       }),
     );
     res.end();
@@ -480,6 +688,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
         verification: EMPTY_VERIFICATION,
         evidence,
         ruleTrace,
+        activeFacts: extracted.factEntries,
       }),
     );
     res.end();
@@ -587,6 +796,7 @@ router.post("/assistant/ask/stream", assistantRateLimit, async (req, res): Promi
       verification,
       evidence,
       ruleTrace,
+      activeFacts: extracted.factEntries,
     }),
   );
   res.end();

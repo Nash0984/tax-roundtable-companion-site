@@ -18,6 +18,7 @@ import {
   type AssistantAnswerData,
   type AssistantEvidenceItemData,
   type AssistantSourceScope,
+  type FactStateEntryData,
   type RuleEvaluationTrace,
 } from "@/lib/site-data";
 
@@ -38,9 +39,13 @@ interface AssistantContextValue {
   warning: string;
   selectedYear: number | undefined;
   sourceScope: AssistantSourceScope;
+  activeFacts: FactStateEntryData[];
+  factStateMap: Record<string, string | number | boolean | null>;
   drawerOpen: boolean;
   setSelectedYear: (year: number | undefined) => void;
   setSourceScope: (scope: AssistantSourceScope) => void;
+  removeFact: (key: string) => void;
+  mergeFacts: (incoming: Record<string, string | number | boolean | null>) => void;
   setDrawerOpen: (open: boolean) => void;
   clearTurns: () => void;
   stopStreaming: () => void;
@@ -59,6 +64,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const [warning, setWarning] = useState("");
   const [selectedYear, setSelectedYear] = useState<number | undefined>(undefined);
   const [sourceScope, setSourceScope] = useState<AssistantSourceScope>("all");
+  const [activeFacts, setActiveFacts] = useState<FactStateEntryData[]>([]);
+  const [factStateMap, setFactStateMap] = useState<Record<string, string | number | boolean | null>>({});
   const [yearInitialized, setYearInitialized] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [draftQuestion, setDraftQuestion] = useState("");
@@ -66,6 +73,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const abortRef = useRef<AbortController | null>(null);
   const turnsRef = useRef<ChatTurn[]>(turns);
   turnsRef.current = turns;
+  const factStateRef = useRef<Record<string, string | number | boolean | null>>(factStateMap);
+  factStateRef.current = factStateMap;
 
   useEffect(() => {
     if (!yearInitialized && data?.activeTaxYear) {
@@ -92,6 +101,28 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     setIsStreaming(false);
     setWarning("");
     setTurns([]);
+    setActiveFacts([]);
+    setFactStateMap({});
+  }, []);
+
+  const removeFact = useCallback((key: string) => {
+    setActiveFacts((prev) => prev.filter((f) => f.key !== key));
+    setFactStateMap((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }, []);
+
+  const mergeFacts = useCallback((incoming: Record<string, string | number | boolean | null>) => {
+    setFactStateMap((prev) => {
+      const next = { ...prev };
+      for (const [k, v] of Object.entries(incoming)) {
+        if (v === null || v === undefined || v === "") continue;
+        next[k] = v;
+      }
+      return next;
+    });
   }, []);
 
   const askQuestion = useCallback(
@@ -101,7 +132,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
       const priorHistory = turnsRef.current
         .filter((t) => t.stage === "done" && t.response?.status === "verified_answer" && t.response.answer)
-        .slice(-2)
+        .slice(-6)
         .map((t) => ({
           question: t.question.slice(0, 400),
           answer: (t.response?.answer ?? "").slice(0, 1200),
@@ -145,6 +176,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
             question: text,
             taxYear: selectedYear,
             sourceScope,
+            factState: Object.keys(factStateRef.current).length > 0 ? factStateRef.current : undefined,
             history: priorHistory.length > 0 ? priorHistory : undefined,
           },
           {
@@ -153,6 +185,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
             },
             onEvidence: (evidence) => {
               setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, evidence } : t)));
+            },
+            onFactState: (entries) => {
+              setActiveFacts(entries);
+              const nextMap: Record<string, string | number | boolean | null> = {};
+              for (const entry of entries) nextMap[entry.key] = entry.rawValue;
+              setFactStateMap(nextMap);
             },
             onRuleTrace: (ruleTrace) => {
               setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, ruleTrace } : t)));
@@ -167,6 +205,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
               );
             },
             onDone: (response) => {
+              if (response.activeFacts && response.activeFacts.length > 0) {
+                setActiveFacts(response.activeFacts);
+                const nextMap: Record<string, string | number | boolean | null> = {};
+                for (const entry of response.activeFacts) nextMap[entry.key] = entry.rawValue;
+                setFactStateMap(nextMap);
+              }
               setTurns((prev) =>
                 prev.map((t) =>
                   t.id === turnId
@@ -246,9 +290,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         warning,
         selectedYear,
         sourceScope,
+        activeFacts,
+        factStateMap,
         drawerOpen,
         setSelectedYear,
         setSourceScope,
+        removeFact,
+        mergeFacts,
         setDrawerOpen,
         clearTurns,
         stopStreaming,
