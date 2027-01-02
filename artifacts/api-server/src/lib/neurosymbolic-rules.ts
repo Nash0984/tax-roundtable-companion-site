@@ -2461,7 +2461,7 @@ export function detectRuleAndFactsFromQuestion(question: string): {
   // Dollar amount extraction near labeled context
   const agiMatch = lower.match(
     /(?:\$|usd\s*)?(\d{1,3}(?:,\d{3})+|\d{4,6})\s*(?:agi|adjusted\s+gross\s+income|income|earning|wages|salary)/i,
-  ) ?? lower.match(/(?:agi|income|earn(?:s|ing)?|makes?)\s*(?:of|is|=|about)?\s*\$?(\d{1,3}(?:,\d{3})+|\d{4,6})/i);
+  ) ?? lower.match(/(?:agi|income|earn(?:s|ing)?|makes?)\s{0,16}(?:(?:of|is|=|about)\s{0,16})?\$?(\d{1,3}(?:,\d{3})+|\d{4,6})/i);
   if (agiMatch?.[1]) {
     const val = Number(agiMatch[1].replace(/,/g, ""));
     if (Number.isFinite(val)) {
