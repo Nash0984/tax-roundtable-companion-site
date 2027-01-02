@@ -13,10 +13,19 @@ import type { Auth, User } from "firebase/auth";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { clearAccessToken } from "@/services/googleAuth";
-const firebaseConfigModules = import.meta.glob<{ default?: FirebaseOptions & { apiKey?: string; projectId?: string; appId?: string; authDomain?: string; storageBucket?: string; messagingSenderId?: string } }>(
-  "../../../../firebase-applet-config.json",
-  { eager: true },
-);
+const firebaseConfigModules =
+  typeof import.meta.glob === "function"
+    ? import.meta.glob<{
+        default?: FirebaseOptions & {
+          apiKey?: string;
+          projectId?: string;
+          appId?: string;
+          authDomain?: string;
+          storageBucket?: string;
+          messagingSenderId?: string;
+        };
+      }>("../../../../firebase-applet-config.json", { eager: true })
+    : {};
 const firebaseAppletConfig = Object.values(firebaseConfigModules)[0]?.default;
 
 export interface AuthUser {
