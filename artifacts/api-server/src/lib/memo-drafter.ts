@@ -87,13 +87,17 @@ export function draftTechnicalMemo(input: {
     conclusionParts.push(focusRule.headline);
   }
   if (est.ready && est.netTaxOrRefund !== null) {
+    const scopeNote =
+      est.totalPayments > 0
+        ? "after self-employment tax, NIIT, excess APTC, and reported payments/withholding"
+        : "including self-employment tax, NIIT, and excess APTC where entered; before W-2 withholding";
     if (est.netTaxOrRefund < 0) {
       conclusionParts.push(
-        `Estimated net refundable federal credits of $${Math.abs(est.netTaxOrRefund).toLocaleString("en-US")} (before W-2 withholding and self-employment tax).`,
+        `Estimated net federal refund of $${Math.abs(est.netTaxOrRefund).toLocaleString("en-US")} (${scopeNote}).`,
       );
     } else {
       conclusionParts.push(
-        `Estimated net federal income tax of $${est.netTaxOrRefund.toLocaleString("en-US")} (before W-2 withholding and self-employment tax).`,
+        `Estimated net federal balance due of $${est.netTaxOrRefund.toLocaleString("en-US")} (${scopeNote}).`,
       );
     }
   }

@@ -15,6 +15,7 @@ import { safeHttpsHref } from "@/components/content-ui";
 import { useAssistantChat } from "@/lib/assistant-context";
 import {
   draftTechnicalMemoApi,
+  fetchAssistantRules,
   formatApiError,
   searchFederalAuthoritiesApi,
   type DraftedMemoData,
@@ -67,6 +68,13 @@ export function ResearchMemoWorkbench({
     staleTime: 60_000,
     retry: 1,
   });
+  const rulesQuery = useQuery({
+    queryKey: ["assistant-rules"],
+    queryFn: fetchAssistantRules,
+    staleTime: 300_000,
+    retry: 1,
+  });
+  const ruleCatalog = rulesQuery.data?.rules ?? [];
 
   // Zero-PII local redactor state
   const [rawNoticeText, setRawNoticeText] = useState("");
@@ -304,14 +312,34 @@ export function ResearchMemoWorkbench({
                 onChange={(e) => setFocusRuleId(e.target.value as RuleId | "")}
               >
                 <option value="">Auto-select from active facts</option>
-                <option value="vita_scope">VITA / TCE intake scope</option>
-                <option value="standard_deduction">Standard deduction &amp; age 65+</option>
-                <option value="eitc">Earned Income Tax Credit (EITC)</option>
-                <option value="ctc">Child Tax Credit &amp; ODC</option>
-                <option value="social_security">Taxable Social Security</option>
-                <option value="spt_residency">Substantial Presence Test</option>
-                <option value="hardship_fpl">Hardship &amp; 250% FPL</option>
-                <option value="tax_court_post_filing">Tax Court &amp; deficiency</option>
+                {ruleCatalog.length > 0 ? (
+                  ruleCatalog.map((rule) => (
+                    <option key={rule.id} value={rule.id}>
+                      {rule.title}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="vita_scope">VITA / TCE intake scope</option>
+                    <option value="standard_deduction">Standard deduction &amp; age 65+</option>
+                    <option value="eitc">Earned Income Tax Credit (EITC)</option>
+                    <option value="ctc">Child Tax Credit &amp; ODC</option>
+                    <option value="social_security">Taxable Social Security</option>
+                    <option value="spt_residency">Substantial Presence Test</option>
+                    <option value="hardship_fpl">Hardship &amp; 250% FPL</option>
+                    <option value="tax_court_post_filing">Tax Court &amp; deficiency</option>
+                    <option value="schedule_1a">Schedule 1-A deductions (tips, OT, car loan, senior)</option>
+                    <option value="schedule_c_se">Schedule C scope, mileage &amp; SE tax</option>
+                    <option value="education_credits">Education credits (AOTC / LLC, Form 8863)</option>
+                    <option value="aca_ptc">ACA Form 8962 &amp; 400% FPL cliff</option>
+                    <option value="pension_1099r">1099-R Simplified Method (Pub. 575)</option>
+                    <option value="filing_status">Filing status decision tree</option>
+                    <option value="dependent_qualifier">Dependent qualifier (QC / QR)</option>
+                    <option value="prwora_credits">PRWORA / T.D. 10064 credit matrix</option>
+                    <option value="refund_deadlines">IRC 6511 refund &amp; e-file deadlines</option>
+                    <option value="w4_withholding">Form W-4 Step 3 withholding</option>
+                  </>
+                )}
               </select>
             </div>
             <div className="rule-sim-field">

@@ -21,6 +21,55 @@ import {
   containsPersonalDetails,
 } from "@/privacy/find-taxpayer-id-numbers";
 
+const CORE_RULE_IDS = new Set<RuleId>([
+  "vita_scope",
+  "standard_deduction",
+  "eitc",
+  "ctc",
+  "social_security",
+  "spt_residency",
+  "hardship_fpl",
+  "tax_court_post_filing",
+]);
+
+const ADVANCED_NUMBER_FIELDS: { id: string; key: string; label: string }[] = [
+  { id: "hh-spouse-age", key: "spouseAge", label: "Spouse age" },
+  { id: "hh-other-deps", key: "otherDependents", label: "Other dependents (ODC)" },
+  { id: "hh-exempt-int", key: "taxExemptInterest", label: "Tax-exempt interest" },
+  { id: "hh-qdcg", key: "qualifiedDividendsAndLtcg", label: "Qual. dividends & LTCG" },
+  { id: "hh-tips", key: "qualifiedTips", label: "Qualified tips (Sch. 1-A)" },
+  { id: "hh-ot", key: "qualifiedOvertime", label: "Qualified overtime (Sch. 1-A)" },
+  { id: "hh-car", key: "carLoanInterest", label: "Car loan interest (Sch. 1-A)" },
+  { id: "hh-sc-gross", key: "scheduleCGrossReceipts", label: "Schedule C gross receipts" },
+  { id: "hh-sc-m1", key: "scheduleCFirstHalfMiles", label: "Sch. C miles (Jan-Jun)" },
+  { id: "hh-sc-m2", key: "scheduleCSecondHalfMiles", label: "Sch. C miles (Jul-Dec)" },
+  { id: "hh-sc-exp", key: "scheduleCOtherExpenses", label: "Schedule C other expenses" },
+  { id: "hh-ira", key: "traditionalIraContribution", label: "Traditional IRA deduction" },
+  { id: "hh-hsa", key: "hsaContribution", label: "HSA deduction" },
+  { id: "hh-1099r-g", key: "pensionGross", label: "1099-R gross distribution" },
+  { id: "hh-1099r-c", key: "pensionPlanCost", label: "1099-R employee cost (9b)" },
+  { id: "hh-1099r-prev", key: "pensionPreviouslyRecovered", label: "1099-R previously recovered" },
+  { id: "hh-1099r-age", key: "pensionStartAge", label: "1099-R annuity start age" },
+  { id: "hh-1099r-mo", key: "pensionMonthsPaid", label: "1099-R months paid (1-12)" },
+  { id: "hh-edu", key: "educationExpenses", label: "Education expenses (8863)" },
+  { id: "hh-savers", key: "retirementContributionForSavers", label: "Saver's contrib. (8880)" },
+  { id: "hh-cdcc", key: "dependentCareExpenses", label: "Dependent care exp. (2441)" },
+  { id: "hh-cdcc-n", key: "dependentCareCount", label: "Qualifying care persons" },
+  { id: "hh-hhsize", key: "householdSize", label: "ACA household size" },
+  { id: "hh-aptc", key: "annualAptc", label: "Annual APTC (1095-A)" },
+  { id: "hh-withheld", key: "federalTaxWithheld", label: "Federal tax withheld" },
+  { id: "hh-estpay", key: "estimatedTaxPayments", label: "Estimated tax payments" },
+];
+
+const ADVANCED_BOOL_FIELDS: { id: string; key: string; label: string }[] = [
+  { id: "hh-blind", key: "isBlind", label: "Primary filer blind" },
+  { id: "hh-spouse-blind", key: "spouseBlind", label: "Spouse blind" },
+  { id: "hh-dep", key: "isDependent", label: "Claimed as dependent" },
+  { id: "hh-mfs-apart", key: "mfsLivedApart", label: "MFS lived apart 6+ mo" },
+  { id: "hh-1099r-joint", key: "pensionJoint", label: "1099-R joint & survivor" },
+  { id: "hh-aotc", key: "aotcEligible", label: "AOTC eligible (first 4 yrs)" },
+];
+
 const HOUSEHOLD_DEFAULT_FACTS: Record<string, string | number | boolean> = {
   filingStatus: "mfj",
   age: 42,
@@ -82,6 +131,29 @@ export function RuleProofSimulator({
   const [evaluating, setEvaluating] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [lastPresetId, setLastPresetId] = useState<string | null>(null);
+  const [ruleSearch, setRuleSearch] = useState("");
+  const [verdictFilter, setVerdictFilter] = useState<
+    "all" | "determined_pass" | "conditional" | "determined_fail" | "needs_facts"
+  >("all");
+
+  const filteredCatalog = useMemo(() => {
+    const q = ruleSearch.trim().toLowerCase();
+    if (!q) return catalog;
+    return catalog.filter(
+      (r) =>
+        r.title.toLowerCase().includes(q) ||
+        r.statuteSummary.toLowerCase().includes(q) ||
+        r.shortDescription.toLowerCase().includes(q),
+    );
+  }, [catalog, ruleSearch]);
+  const coreRules = useMemo(
+    () => filteredCatalog.filter((r) => CORE_RULE_IDS.has(r.id)),
+    [filteredCatalog],
+  );
+  const extendedRules = useMemo(
+    () => filteredCatalog.filter((r) => !CORE_RULE_IDS.has(r.id)),
+    [filteredCatalog],
+  );
 
   const activeRule = useMemo(
     () => catalog.find((r) => r.id === selectedRuleId) ?? catalog[0],
@@ -281,26 +353,67 @@ export function RuleProofSimulator({
             onClick={handleSelectGraphMode}
           >
             <strong>
-              <Layers size={14} aria-hidden="true" /> Household graph (all 8 rules)
+              <Layers size={14} aria-hidden="true" /> Household graph (all {catalog.length} rules)
             </strong>
             <span>Cascading Form 1040, credits &amp; scope</span>
           </button>
-          {catalog.map((rule) => {
-            const active = !graphMode && rule.id === activeRule.id;
-            return (
-              <button
-                key={rule.id}
-                type="button"
-                className={`rule-sim-nav-btn${active ? " is-active" : ""}`}
-                aria-current={active ? "true" : undefined}
-                data-testid={`button-sim-rule-${rule.id}`}
-                onClick={() => handleSelectRule(rule)}
-              >
-                <strong>{rule.title}</strong>
-                <span>{rule.statuteSummary}</span>
-              </button>
-            );
-          })}
+
+          <input
+            type="search"
+            className="input rule-sim-search"
+            aria-label="Filter statutory rule modules"
+            placeholder={`Filter ${catalog.length} rules...`}
+            value={ruleSearch}
+            onChange={(e) => setRuleSearch(e.target.value)}
+          />
+
+          {coreRules.length > 0 && (
+            <>
+              <span className="rule-sim-group-label">
+                Core gates &amp; credits ({coreRules.length})
+              </span>
+              {coreRules.map((rule) => {
+                const active = !graphMode && rule.id === activeRule.id;
+                return (
+                  <button
+                    key={rule.id}
+                    type="button"
+                    className={`rule-sim-nav-btn${active ? " is-active" : ""}`}
+                    aria-current={active ? "true" : undefined}
+                    data-testid={`button-sim-rule-${rule.id}`}
+                    onClick={() => handleSelectRule(rule)}
+                  >
+                    <strong>{rule.title}</strong>
+                    <span>{rule.statuteSummary}</span>
+                  </button>
+                );
+              })}
+            </>
+          )}
+
+          {extendedRules.length > 0 && (
+            <>
+              <span className="rule-sim-group-label">
+                Calculator-parity rules ({extendedRules.length})
+              </span>
+              {extendedRules.map((rule) => {
+                const active = !graphMode && rule.id === activeRule.id;
+                return (
+                  <button
+                    key={rule.id}
+                    type="button"
+                    className={`rule-sim-nav-btn${active ? " is-active" : ""}`}
+                    aria-current={active ? "true" : undefined}
+                    data-testid={`button-sim-rule-${rule.id}`}
+                    onClick={() => handleSelectRule(rule)}
+                  >
+                    <strong>{rule.title}</strong>
+                    <span>{rule.statuteSummary}</span>
+                  </button>
+                );
+              })}
+            </>
+          )}
         </nav>
       </aside>
 
@@ -312,9 +425,10 @@ export function RuleProofSimulator({
                 <div>
                   <h2>Unified Household Fact Graph &amp; Form 1040 estimate</h2>
                   <p>
-                    Enter shared non-identifying facts once. Taxable Social Security, AGI, standard
-                    and senior deductions, bracket tax, CTC/ACTC, EITC, and all 8 statutory gates
-                    update together.
+                    Enter shared non-identifying facts once. Schedule C/SE tax, 1099-R Simplified
+                    Method, taxable Social Security, above-the-line deductions, AGI, standard and
+                    Schedule 1-A deductions, LTCG/NIIT, CTC/ACTC, EITC, education, Saver&apos;s,
+                    CDCC, ACA Form 8962, withholding, and all 18 statutory gates update together.
                   </p>
                 </div>
                 <button type="button" className="figures-action-btn" onClick={handleClearFacts}>
@@ -478,6 +592,63 @@ export function RuleProofSimulator({
                 </div>
               </div>
 
+              <details className="rule-sim-advanced">
+                <summary>
+                  Additional income, deductions, credits, status &amp; withholding
+                </summary>
+                <div className="rule-sim-fields rule-sim-fields--nested">
+                  {ADVANCED_NUMBER_FIELDS.map((f) => (
+                    <div className="rule-sim-field" key={f.key}>
+                      <label htmlFor={f.id}>{f.label}</label>
+                      <input
+                        id={f.id}
+                        type="number"
+                        className="input"
+                        placeholder="0"
+                        value={facts[f.key] === undefined ? "" : String(facts[f.key])}
+                        onChange={(e) =>
+                          setFacts((p) => {
+                            const next = { ...p };
+                            if (e.target.value === "") delete next[f.key];
+                            else next[f.key] = Number(e.target.value);
+                            return next;
+                          })
+                        }
+                      />
+                    </div>
+                  ))}
+                  {ADVANCED_BOOL_FIELDS.map((f) => (
+                    <div className="rule-sim-field" key={f.key}>
+                      <label htmlFor={f.id}>{f.label}</label>
+                      <select
+                        id={f.id}
+                        className="input"
+                        value={
+                          facts[f.key] === true
+                            ? "true"
+                            : facts[f.key] === false
+                              ? "false"
+                              : ""
+                        }
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setFacts((p) => {
+                            const next = { ...p };
+                            if (v === "") delete next[f.key];
+                            else next[f.key] = v === "true";
+                            return next;
+                          });
+                        }}
+                      >
+                        <option value="">Unknown</option>
+                        <option value="true">Yes</option>
+                        <option value="false">No</option>
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              </details>
+
               {errorMessage && (
                 <div className="alert alert-warn" role="alert">
                   {errorMessage}
@@ -527,6 +698,43 @@ export function RuleProofSimulator({
                       Marginal bracket: {Math.round((est.marginalRate ?? 0) * 100)}% · Effective
                       rate: {est.effectiveRate ?? 0}% of AGI · {est.bracketSourceCitation}
                     </p>
+                    <div className="household-summary-grid hh-form1040-kpis">
+                      <div className="hh-kpi">
+                        <span>Estimated AGI</span>
+                        <strong>
+                          {est.estimatedAgi !== null
+                            ? `$${Math.round(est.estimatedAgi).toLocaleString("en-US")}`
+                            : "N/A"}
+                        </strong>
+                      </div>
+                      <div className="hh-kpi">
+                        <span>Total tax before payments</span>
+                        <strong>
+                          {est.totalTaxBeforePayments != null
+                            ? `$${Math.round(est.totalTaxBeforePayments).toLocaleString("en-US")}`
+                            : `$${Math.round(est.taxAfterNonrefundableCredits ?? 0).toLocaleString("en-US")}`}
+                        </strong>
+                      </div>
+                      <div className="hh-kpi">
+                        <span>Credits &amp; payments</span>
+                        <strong>
+                          $
+                          {Math.round(
+                            (est.totalRefundableCredits ?? 0) + (est.totalPayments ?? 0),
+                          ).toLocaleString("en-US")}
+                        </strong>
+                      </div>
+                      <div className="hh-kpi">
+                        <span>
+                          {(est.netTaxOrRefund ?? 0) < 0 ? "Estimated refund" : "Balance due"}
+                        </span>
+                        <strong>
+                          {est.netTaxOrRefund !== null
+                            ? `$${Math.abs(Math.round(est.netTaxOrRefund)).toLocaleString("en-US")}`
+                            : "N/A"}
+                        </strong>
+                      </div>
+                    </div>
                     <div className="tbl-wrap">
                       <table className="tbl numbers-table">
                         <thead>
@@ -557,6 +765,27 @@ export function RuleProofSimulator({
                   </section>
                 )}
 
+                {householdResult.priorityMissingFacts.length > 0 && (
+                  <section className="rule-trace-card" aria-label="Highest-impact missing facts">
+                    <h3 className="rule-trace-subhead">
+                      Top missing facts unlocking multiple rules
+                    </h3>
+                    <ul className="hh-priority-missing">
+                      {householdResult.priorityMissingFacts.map((item) => (
+                        <li key={item.fact}>
+                          <strong>{item.fact}</strong> ({item.unlocksRules.length}{" "}
+                          {item.unlocksRules.length === 1 ? "rule" : "rules"}:{" "}
+                          {item.unlocksRules.slice(0, 3).join(", ")}
+                          {item.unlocksRules.length > 3
+                            ? ` +${item.unlocksRules.length - 3} more`
+                            : ""}
+                          )
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+
                 {householdResult.cascadeEdges.length > 0 && (
                   <section className="rule-trace-card" aria-label="Fact dependency cascade">
                     <h3 className="rule-trace-subhead">Cascaded dependencies</h3>
@@ -571,10 +800,35 @@ export function RuleProofSimulator({
                   </section>
                 )}
 
-                <div className="hh-traces-stack">
-                  {householdResult.ruleTraces.map((trace) => (
-                    <RuleTraceCard key={trace.ruleId} trace={trace} compact />
+                <div className="hh-filter-bar" role="group" aria-label="Filter rule traces by verdict">
+                  {(
+                    [
+                      { id: "all", label: `All (${householdResult.ruleTraces.length})` },
+                      { id: "determined_pass", label: `Passed (${householdResult.verdictSummary.passedCount})` },
+                      { id: "conditional", label: `Conditional (${householdResult.verdictSummary.conditionalCount})` },
+                      { id: "determined_fail", label: `Ineligible / out (${householdResult.verdictSummary.failedCount})` },
+                      { id: "needs_facts", label: `Needs facts (${householdResult.verdictSummary.needsFactsCount})` },
+                    ] as const
+                  ).map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      className={`chat-year-pill${verdictFilter === chip.id ? " is-active" : ""}`}
+                      onClick={() => setVerdictFilter(chip.id)}
+                    >
+                      {chip.label}
+                    </button>
                   ))}
+                </div>
+
+                <div className="hh-traces-stack">
+                  {householdResult.ruleTraces
+                    .filter((trace) =>
+                      verdictFilter === "all" ? true : trace.verdictStatus === verdictFilter,
+                    )
+                    .map((trace) => (
+                      <RuleTraceCard key={trace.ruleId} trace={trace} compact />
+                    ))}
                 </div>
               </div>
             )}

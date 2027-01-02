@@ -603,7 +603,7 @@ export function TippedOccupationsTool() {
 
       <div className="alert alert-info">
         <p>
-          <strong>Qualified tips scope (Schedule 1-A):</strong> Voluntary tips only &mdash;
+          <strong>Qualified tips scope (Schedule 1-A):</strong> Voluntary tips only:
           mandatory service charges or automatic gratuities the customer cannot remove do not
           qualify. Tips must be reported on Form W-2, 1099-NEC, 1099-MISC, 1099-K, or Form 4137.
           Specified Service Trades or Businesses (SSTBs) under IRC &sect; 199A(d)(2) are excluded.

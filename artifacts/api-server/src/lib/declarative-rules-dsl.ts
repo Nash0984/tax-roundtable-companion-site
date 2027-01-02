@@ -217,6 +217,82 @@ compute net_ctc_before_tax_cap = max(0, gross_credit - reduction)
 test "Two children under phaseout" given { qualifying_children: 2, magi: 85000, child_has_work_ssn: true, is_joint: false } expect pass
 test "Missing child SSN" given { qualifying_children: 2, magi: 85000, child_has_work_ssn: false, is_joint: false } expect fail`,
   },
+  {
+    id: "schedule_1a_dsl",
+    title: "Schedule 1-A Deductions (P.L. 119-21)",
+    description: "Combined caps and phaseouts for qualified tips, overtime, car loan interest, and senior bonus.",
+    statuteSummary: "P.L. 119-21; Form 1040 Sch. 1-A",
+    defaultInputs: {
+      qualified_tips: 8000,
+      qualified_overtime: 6000,
+      car_loan_interest: 3200,
+      is_senior_65_plus: true,
+      magi: 68000,
+      is_mfs: false,
+    },
+    source: `rule schedule_1a_total "Schedule 1-A Combined Deduction Check" cite "P.L. 119-21; Form 1040 Schedule 1-A"
+param tips_cap = db.schedule_1a_tips_max
+param ot_cap = db.schedule_1a_overtime_max
+param car_cap = db.schedule_1a_car_loan_interest_max
+param senior_cap = db.schedule_1a_senior_max
+
+input qualified_tips: number
+input qualified_overtime: number
+input car_loan_interest: number
+input is_senior_65_plus: boolean
+input magi: number
+input is_mfs: boolean
+
+let tips_ded = min(max(0, qualified_tips), tips_cap)
+let ot_ded = min(max(0, qualified_overtime), ot_cap)
+let car_ded = min(max(0, car_loan_interest), car_cap)
+let senior_ded = if is_senior_65_plus == true then senior_cap else 0
+
+require not is_mfs message "Married Filing Separately generally cannot claim Schedule 1-A deductions."
+require magi < 250000 message "MAGI must stay below full phaseout ceiling for single filers."
+
+compute estimated_schedule_1a = round(tips_ded + ot_ded + car_ded + senior_ded)
+
+test "Eligible single senior with tips and overtime" given { qualified_tips: 8000, qualified_overtime: 6000, car_loan_interest: 2000, is_senior_65_plus: true, magi: 68000, is_mfs: false } expect pass
+test "Blocked for MFS" given { qualified_tips: 8000, qualified_overtime: 0, car_loan_interest: 0, is_senior_65_plus: false, magi: 40000, is_mfs: true } expect fail`,
+  },
+  {
+    id: "education_aotc_dsl",
+    title: "Education Credits (AOTC, IRC 25A)",
+    description: "First $2,000 at 100% plus next $2,000 at 25% with 40% refundable cap and work-valid SSN check.",
+    statuteSummary: "26 U.S.C. 25A; Form 8863",
+    defaultInputs: {
+      qualified_expenses: 4500,
+      has_work_ssn: true,
+      is_mfs: false,
+      in_first_four_years: true,
+      magi: 55000,
+    },
+    source: `rule aotc_eligibility "American Opportunity Tax Credit (Form 8863)" cite "26 U.S.C. 25A; IRS Pub. 970"
+param aotc_max = db.american_opportunity_credit_max
+param refundable_cap = db.american_opportunity_refundable_max
+
+input qualified_expenses: number
+input has_work_ssn: boolean
+input is_mfs: boolean
+input in_first_four_years: boolean
+input magi: number
+
+let first_tier = min(2000, max(0, qualified_expenses))
+let second_tier = min(2000, max(0, qualified_expenses - 2000)) * 0.25
+let gross_aotc = min(aotc_max, first_tier + second_tier)
+
+require not is_mfs message "Married Filing Separately cannot claim AOTC or LLC."
+require has_work_ssn == true message "Work-valid SSN required for TY 2026+ AOTC claims."
+require in_first_four_years == true message "AOTC applies only to first 4 years of postsecondary study."
+require magi < 90000 message "Single MAGI must be below $90,000 phaseout end."
+
+compute estimated_aotc = round(gross_aotc)
+compute refundable_portion = round(min(refundable_cap, gross_aotc * 0.4))
+
+test "Eligible undergraduate with $4,500 expenses" given { qualified_expenses: 4500, has_work_ssn: true, is_mfs: false, in_first_four_years: true, magi: 55000 } expect pass
+test "Blocked without work SSN" given { qualified_expenses: 4500, has_work_ssn: false, is_mfs: false, in_first_four_years: true, magi: 55000 } expect fail`,
+  },
 ];
 
 type TokenKind =

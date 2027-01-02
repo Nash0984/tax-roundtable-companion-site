@@ -1572,7 +1572,7 @@ describe("API server endpoints", () => {
       const body = (await res.json()) as { activeTaxYear: number; taxYears: number[]; rules: unknown[] };
       assert.equal(body.activeTaxYear, 2026);
       assert.deepEqual(body.taxYears, [2026, 2025]);
-      assert.equal(body.rules.length, 8);
+      assert.equal(body.rules.length, 18);
     });
 
     it("blocks personal details on POST /api/assistant/evaluate-rule", async () => {

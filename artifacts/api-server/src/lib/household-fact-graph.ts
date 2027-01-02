@@ -1,10 +1,11 @@
 /**
  * Unified Household Fact Graph & multi-turn persistent fact accumulator.
  *
- * Cascades shared facts (filing status, income, Social Security benefits,
- * dependents, age, citizenship/SSN flags, MFS separation, SPT days, hardship)
- * across ALL 8 neurosymbolic statutory rule modules AND the full Form 1040
- * computation engine in a single pass.
+ * Cascades shared facts (filing status, income, Schedule C/SE, 1099-R pension,
+ * Social Security benefits, Schedule 1-A deductions, capital gains, dependents,
+ * age, citizenship/SSN flags, MFS separation, education, Saver's, CDCC, ACA
+ * APTC, SPT days, hardship, and withholding) across ALL 18 neurosymbolic
+ * statutory rule modules AND the full Form 1040 computation engine in a single pass.
  */
 
 import {
@@ -86,6 +87,45 @@ const FACT_LABELS: Record<string, string> = {
   hasCreditBan: "Prior credit ban",
   creditBanYears: "Credit ban duration",
   deficiencyAmount: "Disputed tax amount",
+  // Extended Schedule 1-A, Schedule C/SE, 1099-R, QDCG, Credits, ACA & Payments
+  qualifiedDividendsAndLtcg: "Qualified dividends & LTCG",
+  qualifiedTips: "Qualified tips (Sch. 1-A)",
+  qualifiedOvertime: "Qualified overtime (Sch. 1-A)",
+  carLoanInterest: "US-assembled car loan interest",
+  scheduleCGrossReceipts: "Schedule C gross receipts",
+  scheduleCFirstHalfMiles: "Schedule C miles (Jan-Jun)",
+  scheduleCSecondHalfMiles: "Schedule C miles (Jul-Dec)",
+  scheduleCOtherExpenses: "Schedule C other expenses",
+  traditionalIraContribution: "Traditional IRA contribution",
+  hsaContribution: "HSA contribution",
+  pensionGross: "1099-R gross distribution",
+  pensionPlanCost: "1099-R employee cost (Box 9b)",
+  pensionPreviouslyRecovered: "1099-R previously recovered",
+  pensionStartAge: "1099-R start age",
+  pensionMonthsPaid: "1099-R months paid",
+  pensionJoint: "1099-R joint-and-survivor",
+  educationExpenses: "Qualified education expenses",
+  aotcEligible: "AOTC eligible (first 4 yrs)",
+  retirementContributionForSavers: "Saver's Credit contribution",
+  dependentCareExpenses: "Dependent care expenses",
+  dependentCareCount: "Qualifying care persons",
+  annualAptc: "Annual APTC (Form 1095-A)",
+  federalTaxWithheld: "Federal tax withheld",
+  estimatedTaxPayments: "Estimated tax payments",
+  // Filing status, dependent qualifier, PRWORA & deadline tree flags
+  marriedAtYearEnd: "Married at year end",
+  fileJointly: "Filing jointly",
+  spouseDiedInPrior2Years: "Spouse died in prior 2 yrs",
+  hasHohQualifyingPerson: "Has HoH qualifying person",
+  paidOverHalfHomeCost: "Paid over half home cost",
+  personCitizenOrResident: "US citizen or resident",
+  meetsChildRelationship: "Meets child relationship test",
+  livedWithFilerOverHalfYear: "Lived w/ filer over 6 mo",
+  depGrossIncome: "Dependent gross income",
+  filerProvidedOverHalfSupport: "Filer paid over half support",
+  spouseHasWorkSsn: "Spouse work-valid SSN",
+  claimTaxYear: "Tax year being claimed",
+  hadExtension: "Had valid extension",
 };
 
 const VALID_FILING_STATUSES = new Set<FilingStatusCode>([
@@ -110,7 +150,7 @@ function formatFactValue(key: string, val: string | number | boolean): string {
   }
   if (typeof val === "number") {
     if (
-      /agi|income|benefits|expenses|amount|interest/i.test(key)
+      /agi|income|benefits|expenses|amount|interest|tips|overtime|receipts|contribution|gross|cost|recovered|aptc|withheld|payments|ltcg/i.test(key)
     ) {
       return `$${Math.round(val).toLocaleString("en-US")}`;
     }
@@ -235,9 +275,11 @@ function asFilingStatus(v: StructuredRuleFacts[string]): FilingStatusCode | null
 }
 
 /**
- * Evaluates ALL 8 statutory rule modules plus the full Form 1040 computation
- * engine with cascaded derived facts (e.g., taxable Social Security flows into
- * AGI, which then drives VITA scope, EITC, CTC, and Senior Deduction).
+ * Evaluates ALL 18 statutory rule modules plus the full Form 1040 computation
+ * engine with cascaded derived facts (e.g., Schedule C net profit and half-SE
+ * deduction, 1099-R Simplified Method taxable pension, taxable Social Security,
+ * and above-the-line deductions flow into AGI, which then drives VITA scope,
+ * EITC, CTC, Schedule 1-A, Education, Saver's, CDCC, and ACA Form 8962).
  */
 export function evaluateHouseholdGraph(
   taxYear: number,
@@ -266,6 +308,7 @@ export function evaluateHouseholdGraph(
       taxExemptInterest: asNum(facts.taxExemptInterest),
       socialSecurityBenefits: asNum(facts.socialSecurityBenefits),
       investmentIncome: asNum(facts.investmentIncome),
+      qualifiedDividendsAndLtcg: asNum(facts.qualifiedDividendsAndLtcg),
       qualifyingChildren: asNum(facts.qualifyingChildren),
       qualifyingChildrenUnder17: asNum(facts.qualifyingChildrenUnder17),
       otherDependents: asNum(facts.otherDependents),
@@ -275,11 +318,36 @@ export function evaluateHouseholdGraph(
       mfsLivedApart: asBool(facts.mfsLivedApart),
       mfsLivedTogether: asBool(facts.mfsLivedTogether),
       mfsSpouseItemizes: asBool(facts.mfsSpouseItemizes),
+      qualifiedTips: asNum(facts.qualifiedTips),
+      qualifiedOvertime: asNum(facts.qualifiedOvertime),
+      carLoanInterest: asNum(facts.carLoanInterest),
+      scheduleCGrossReceipts: asNum(facts.scheduleCGrossReceipts),
+      scheduleCFirstHalfMiles: asNum(facts.scheduleCFirstHalfMiles),
+      scheduleCSecondHalfMiles: asNum(facts.scheduleCSecondHalfMiles),
+      scheduleCOtherExpenses: asNum(facts.scheduleCOtherExpenses),
+      scheduleCExpenses: asNum(facts.scheduleCExpenses),
+      traditionalIraContribution: asNum(facts.traditionalIraContribution),
+      hsaContribution: asNum(facts.hsaContribution),
+      pensionGross: asNum(facts.pensionGross),
+      pensionPlanCost: asNum(facts.pensionPlanCost),
+      pensionPreviouslyRecovered: asNum(facts.pensionPreviouslyRecovered),
+      pensionStartAge: asNum(facts.pensionStartAge),
+      pensionMonthsPaid: asNum(facts.pensionMonthsPaid),
+      pensionJoint: asBool(facts.pensionJoint),
+      educationExpenses: asNum(facts.educationExpenses),
+      aotcEligible: asBool(facts.aotcEligible),
+      retirementContributionForSavers: asNum(facts.retirementContributionForSavers),
+      dependentCareExpenses: asNum(facts.dependentCareExpenses),
+      dependentCareCount: asNum(facts.dependentCareCount),
+      householdSize: asNum(facts.householdSize),
+      annualAptc: asNum(facts.annualAptc),
+      federalTaxWithheld: asNum(facts.federalTaxWithheld),
+      estimatedTaxPayments: asNum(facts.estimatedTaxPayments),
     },
     params,
   );
 
-  // Build cascaded facts so downstream rules automatically see computed AGI & MAGI.
+  // Build cascaded facts so downstream rules automatically see computed AGI, MAGI, and Schedule C figures.
   const cascadedFacts: StructuredRuleFacts = { ...facts };
   const cascadedOrigins = new Map<string, "extracted" | "user_input">(origins);
   if (taxEstimate.estimatedAgi !== null && cascadedFacts.agi === undefined) {
@@ -290,8 +358,37 @@ export function evaluateHouseholdGraph(
     cascadedFacts.magi = taxEstimate.estimatedAgi;
     cascadedOrigins.set("magi", "extracted");
   }
+  if (taxEstimate.scheduleCSe && cascadedFacts.scheduleCExpenses === undefined) {
+    cascadedFacts.scheduleCExpenses = taxEstimate.scheduleCSe.totalExpenses;
+    cascadedOrigins.set("scheduleCExpenses", "extracted");
+  }
+  if (taxEstimate.scheduleCSe && cascadedFacts.hasNetLoss === undefined) {
+    cascadedFacts.hasNetLoss = taxEstimate.scheduleCSe.netProfitOrLoss < 0;
+    cascadedOrigins.set("hasNetLoss", "extracted");
+  }
 
   const cascadeEdges: HouseholdCascadeEdge[] = [];
+  if (taxEstimate.scheduleCSe) {
+    cascadeEdges.push({
+      from: "Schedule C & mileage",
+      to: "AGI & SE tax",
+      effect: `$${taxEstimate.scheduleCSe.netProfitOrLoss.toLocaleString("en-US")} net profit, $${taxEstimate.scheduleCSe.totalSeTax.toLocaleString("en-US")} SE tax, and -$${taxEstimate.scheduleCSe.halfSeDeduction.toLocaleString("en-US")} half-SE deduction.`,
+    });
+  }
+  if (taxEstimate.pensionSimplified) {
+    cascadeEdges.push({
+      from: "1099-R Simplified Method",
+      to: "Estimated AGI",
+      effect: `$${taxEstimate.pensionSimplified.taxableAmount.toLocaleString("en-US")} taxable pension ($${taxEstimate.pensionSimplified.taxFreeThisYear.toLocaleString("en-US")} tax-free cost recovery).`,
+    });
+  }
+  if (taxEstimate.aboveTheLineDeductions > 0) {
+    cascadeEdges.push({
+      from: "Above-the-line deductions",
+      to: "Estimated AGI",
+      effect: `-$${taxEstimate.aboveTheLineDeductions.toLocaleString("en-US")} (half SE tax, IRA, HSA) lowers AGI before credit phaseouts.`,
+    });
+  }
   if (taxEstimate.socialSecurity && taxEstimate.socialSecurity.taxableAmount > 0) {
     cascadeEdges.push({
       from: "Social Security benefits",
@@ -302,15 +399,22 @@ export function evaluateHouseholdGraph(
   if (taxEstimate.estimatedAgi !== null) {
     cascadeEdges.push({
       from: "Estimated AGI",
-      to: "VITA scope, EITC, CTC & Sch. 1-A",
-      effect: `$${taxEstimate.estimatedAgi.toLocaleString("en-US")} AGI cascades into scope ceilings and credit phaseouts.`,
+      to: "VITA scope, EITC, CTC, Sch. 1-A & ACA",
+      effect: `$${taxEstimate.estimatedAgi.toLocaleString("en-US")} AGI cascades into scope ceilings, credit phaseouts, and FPL checks.`,
     });
   }
   if (taxEstimate.totalDeductions !== null) {
     cascadeEdges.push({
-      from: "Standard & senior deductions",
+      from: "Standard & Schedule 1-A deductions",
       to: "Taxable income & income tax",
-      effect: `$${taxEstimate.totalDeductions.toLocaleString("en-US")} subtracted from AGI before Form 1040 bracket tax.`,
+      effect: `$${taxEstimate.totalDeductions.toLocaleString("en-US")} subtracted from AGI (includes $${taxEstimate.schedule1a.total.toLocaleString("en-US")} Sch. 1-A).`,
+    });
+  }
+  if (taxEstimate.capitalGains && taxEstimate.capitalGains.preferentialIncome > 0) {
+    cascadeEdges.push({
+      from: "Qualified dividends & LTCG",
+      to: "Total income tax & NIIT",
+      effect: `$${taxEstimate.capitalGains.preferentialTax.toLocaleString("en-US")} preferential tax + $${taxEstimate.capitalGains.niitTax.toLocaleString("en-US")} NIIT.`,
     });
   }
   if (taxEstimate.ctc && taxEstimate.ctc.estimatedTotalCredit > 0) {
@@ -320,11 +424,39 @@ export function evaluateHouseholdGraph(
       effect: `$${(taxEstimate.ctc.nonrefundableApplied ?? 0).toLocaleString("en-US")} reduces tax; $${taxEstimate.ctc.estimatedActc.toLocaleString("en-US")} refundable ACTC.`,
     });
   }
+  if (taxEstimate.education && (taxEstimate.education.aotcTotal > 0 || taxEstimate.education.llcTotal > 0)) {
+    cascadeEdges.push({
+      from: "Education credits (Form 8863)",
+      to: "Net federal tax / refund",
+      effect: `Recommends ${taxEstimate.education.recommended.toUpperCase()} (AOTC $${taxEstimate.education.aotcTotal.toLocaleString("en-US")} / LLC $${taxEstimate.education.llcTotal.toLocaleString("en-US")}).`,
+    });
+  }
+  if (taxEstimate.saversCredit && taxEstimate.saversCredit.nonrefundableCredit > 0) {
+    cascadeEdges.push({
+      from: "Saver's Credit (Form 8880)",
+      to: "Nonrefundable credits",
+      effect: `$${taxEstimate.saversCredit.nonrefundableCredit.toLocaleString("en-US")} reduces tax (${Math.round(taxEstimate.saversCredit.rate * 100)}% tier).`,
+    });
+  }
+  if (taxEstimate.cdcc && taxEstimate.cdcc.nonrefundableCredit > 0) {
+    cascadeEdges.push({
+      from: "Dependent care credit (Form 2441)",
+      to: "Nonrefundable credits",
+      effect: `$${taxEstimate.cdcc.nonrefundableCredit.toLocaleString("en-US")} reduces tax (${Math.round(taxEstimate.cdcc.rate * 100)}% tier).`,
+    });
+  }
   if (taxEstimate.eitc && (taxEstimate.eitc.estimatedCredit ?? 0) > 0) {
     cascadeEdges.push({
       from: "Earned Income Tax Credit",
       to: "Refundable total",
       effect: `$${(taxEstimate.eitc.estimatedCredit ?? 0).toLocaleString("en-US")} refundable credit added to net estimate.`,
+    });
+  }
+  if (taxEstimate.acaReconciliation && taxEstimate.acaReconciliation.excessAptcRepayment > 0) {
+    cascadeEdges.push({
+      from: "ACA Form 8962 reconciliation",
+      to: "Total tax before payments",
+      effect: `$${taxEstimate.acaReconciliation.excessAptcRepayment.toLocaleString("en-US")} excess APTC added (${taxEstimate.acaReconciliation.percentOfFpl}% FPL).`,
     });
   }
 

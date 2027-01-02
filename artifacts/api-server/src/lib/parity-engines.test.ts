@@ -16,9 +16,16 @@ import { draftTechnicalMemo } from "./memo-drafter";
 import type { TaxParameterInputRow } from "./neurosymbolic-rules";
 import {
   computeBracketTax,
+  computeCapitalGainsAndNiit,
+  computeCdcc,
   computeCtcAndOdc,
+  computeEducationCredits,
   computeEitcAmount,
   computeHouseholdTaxEstimate,
+  computePensionSimplifiedMethod,
+  computeSaversCredit,
+  computeSchedule1ADeductions,
+  computeScheduleCAndSeTax,
   computeTaxableSocialSecurity,
   getFederalOrdinaryBrackets,
 } from "./tax-computation-engine";
@@ -84,6 +91,28 @@ const TEST_PARAMS: TaxParameterInputRow[] = [
   makeParam("social_security_upper_joint", 2026, 44000, "$44,000", "SS upper threshold (joint)"),
   makeParam("ptc_income_limit_household_1", 2026, 62600, "$62,600", "PTC 400% FPL (1)"),
   makeParam("ptc_income_limit_household_2", 2026, 84600, "$84,600", "PTC 400% FPL (2)"),
+  makeParam("ptc_income_limit_household_3", 2026, 106600, "$106,600", "PTC 400% FPL (3)"),
+  makeParam("ptc_income_limit_household_4", 2026, 128600, "$128,600", "PTC 400% FPL (4)"),
+  makeParam("schedule_1a_tips_max", 2026, 25000, "$25,000", "Schedule 1-A tips max"),
+  makeParam("schedule_1a_overtime_max", 2026, 12500, "$12,500", "Schedule 1-A overtime max (single)"),
+  makeParam("schedule_1a_overtime_max_joint", 2026, 25000, "$25,000", "Schedule 1-A overtime max (joint)"),
+  makeParam("schedule_1a_car_loan_interest_max", 2026, 10000, "$10,000", "Schedule 1-A car loan interest max"),
+  makeParam("mileage_business_first_half", 2026, 72.5, "72.5 cents per mile", "Business mileage Jan-Jun"),
+  makeParam("mileage_business_second_half", 2026, 72.5, "72.5 cents per mile", "Business mileage Jul-Dec"),
+  makeParam("american_opportunity_credit_max", 2026, 2500, "$2,500", "AOTC max"),
+  makeParam("american_opportunity_refundable_max", 2026, 1000, "$1,000", "AOTC refundable max"),
+  makeParam("lifetime_learning_credit_max", 2026, 2000, "$2,000", "LLC max"),
+  makeParam("education_credit_phaseout_single", 2026, null, "$80,000 to $90,000", "Education credit phaseout (single)"),
+  makeParam("education_credit_phaseout_joint", 2026, null, "$160,000 to $180,000", "Education credit phaseout (joint)"),
+  makeParam("savers_credit_limit_single", 2026, 40250, "$40,250", "Saver's Credit limit (single)"),
+  makeParam("savers_credit_limit_hoh", 2026, 60375, "$60,375", "Saver's Credit limit (HoH)"),
+  makeParam("savers_credit_limit_joint", 2026, 80500, "$80,500", "Saver's Credit limit (joint)"),
+  makeParam("capital_gains_zero_single", 2026, 49450, "$49,450", "0% LTCG ceiling (single)"),
+  makeParam("capital_gains_zero_hoh", 2026, 66200, "$66,200", "0% LTCG ceiling (HoH)"),
+  makeParam("capital_gains_zero_joint", 2026, 98900, "$98,900", "0% LTCG ceiling (joint)"),
+  makeParam("ira_contribution_limit", 2026, 7500, "$7,500", "IRA contribution limit"),
+  makeParam("hsa_limit_self", 2026, 4400, "$4,400", "HSA self-only limit"),
+  makeParam("qualifying_relative_gross_income_limit", 2026, 5300, "$5,300", "QR gross income limit"),
 ];
 
 describe("tax-computation-engine", () => {
@@ -237,6 +266,121 @@ describe("tax-computation-engine", () => {
     assert.equal(seniorEst.additionalAgeBlindDeduction, 3300);
     assert.ok((seniorEst.socialSecurity?.taxableAmount ?? 0) > 0);
   });
+
+  it("computes Schedule 1-A, Schedule C/SE, 1099-R Simplified Method, LTCG/NIIT, Education, Saver's, CDCC, ACA cliff, and withholding", () => {
+    const s1a = computeSchedule1ADeductions(
+      {
+        filingStatus: "mfj",
+        modifiedAgi: 120000,
+        tips: 30000,
+        overtimePremium: 20000,
+        carLoanInterest: 4500,
+        peopleAge65: 2,
+      },
+      TEST_PARAMS,
+      2026,
+    );
+    assert.equal(s1a.tips, 25000);
+    assert.equal(s1a.overtime, 20000);
+    assert.equal(s1a.carLoanInterest, 4500);
+    assert.equal(s1a.seniors, 12000);
+    assert.equal(s1a.total, 61500);
+
+    const sc = computeScheduleCAndSeTax(
+      {
+        filingStatus: "single",
+        grossReceipts: 40000,
+        firstHalfMiles: 10000,
+        secondHalfMiles: 5000,
+        otherExpenses: 2000,
+        w2Wages: 0,
+      },
+      TEST_PARAMS,
+      2026,
+    );
+    assert.equal(sc.totalMileageDeduction, 10875);
+    assert.equal(sc.netProfitOrLoss, 27125);
+    assert.ok(sc.totalSeTax > 3800);
+    assert.equal(sc.inScope, true);
+
+    const pen = computePensionSimplifiedMethod({
+      grossDistribution: 24000,
+      planCost: 31000,
+      previouslyRecovered: 0,
+      ageAtStart: 65,
+      monthsPaid: 12,
+      planType: "single",
+      startPeriod: "after-1997",
+    });
+    assert.equal(pen.tableUsed, "table-1");
+    assert.equal(pen.expectedPayments, 260);
+    assert.ok(pen.taxFreeThisYear > 1400 && pen.taxFreeThisYear < 1500);
+    assert.ok(pen.taxableAmount > 22500);
+
+    const cg = computeCapitalGainsAndNiit(
+      {
+        filingStatus: "single",
+        taxableIncome: 60000,
+        preferentialIncome: 20000,
+        investmentIncome: 20000,
+        magi: 210000,
+      },
+      TEST_PARAMS,
+      2026,
+    );
+    assert.equal(cg.taxedAt0, 9450);
+    assert.equal(cg.taxedAt15, 10550);
+    assert.equal(cg.niitTax, 380);
+
+    const edu = computeEducationCredits(
+      {
+        filingStatus: "single",
+        magi: 55000,
+        qualifiedExpenses: 4500,
+        aotcEligible: true,
+        hasWorkValidSsn: true,
+      },
+      TEST_PARAMS,
+      2026,
+    );
+    assert.equal(edu.aotcTotal, 2500);
+    assert.equal(edu.aotcRefundable, 1000);
+    assert.equal(edu.recommended, "aotc");
+
+    const savers = computeSaversCredit(
+      { filingStatus: "single", agi: 20000, contribution: 2000, isDependent: false, age: 35 },
+      TEST_PARAMS,
+      2026,
+    );
+    assert.equal(savers.rate, 0.5);
+    assert.equal(savers.nonrefundableCredit, 1000);
+
+    const cdcc = computeCdcc({
+      agi: 20000,
+      expenses: 4000,
+      qualifyingPersons: 2,
+      earnedIncome: 30000,
+    });
+    assert.equal(cdcc.qualifyingExpensesCap, 4000);
+    assert.ok(cdcc.nonrefundableCredit > 1000);
+
+    const fullEst = computeHouseholdTaxEstimate(
+      {
+        taxYear: 2026,
+        filingStatus: "single",
+        earnedIncome: 65000,
+        householdSize: 1,
+        annualAptc: 4200,
+        federalTaxWithheld: 10000,
+      },
+      TEST_PARAMS,
+    );
+    assert.ok(fullEst.acaReconciliation);
+    assert.equal(fullEst.acaReconciliation.exceeds400Cliff, true);
+    assert.equal(fullEst.excessAptcRepayment, 4200);
+    assert.equal(fullEst.totalPayments, 10000);
+    assert.ok(fullEst.netTaxOrRefund !== null);
+  });
 });
 
 describe("household-fact-graph", () => {
@@ -254,14 +398,14 @@ describe("household-fact-graph", () => {
     assert.equal(extracted.facts.hasValidSsn, true);
   });
 
-  it("cascades taxable Social Security into AGI and evaluates all 8 rules", () => {
+  it("cascades taxable Social Security into AGI and evaluates all 18 rules", () => {
     const graph = evaluateHouseholdGraph(2026, TEST_PARAMS, {
       filingStatus: "single",
       age: 67,
       otherIncome: 38000,
       socialSecurityBenefits: 22000,
     });
-    assert.equal(graph.ruleTraces.length, 8);
+    assert.equal(graph.ruleTraces.length, 18);
     assert.ok(graph.taxEstimate.ready);
     assert.ok((graph.taxEstimate.socialSecurity?.taxableAmount ?? 0) > 0);
     assert.ok(graph.cascadeEdges.some((e) => e.from === "Social Security benefits"));
@@ -270,8 +414,8 @@ describe("household-fact-graph", () => {
 });
 
 describe("declarative-rules-dsl", () => {
-  it("passes inline assertion test suites on all 4 built-in templates using DB params", () => {
-    assert.equal(DSL_TEMPLATES.length, 4);
+  it("passes inline assertion test suites on all 6 built-in templates using DB params", () => {
+    assert.equal(DSL_TEMPLATES.length, 6);
     for (const tpl of DSL_TEMPLATES) {
       const res = runDeclarativeDsl(tpl.source, 2026, TEST_PARAMS, tpl.defaultInputs);
       assert.equal(res.ok, true, `${tpl.id} failed to parse: ${res.errors.map((e) => e.message).join("; ")}`);

@@ -27,7 +27,7 @@ import {
   SiteDataGate,
   SiteShell,
 } from "@/components/content-ui";
-import type { SiteShellData } from "@/lib/site-data";
+import type { RuleId, SiteShellData } from "@/lib/site-data";
 import {
   AcaPaybackTool,
   ChildAccountTool,
@@ -112,6 +112,23 @@ const TOOL_TABS: Array<{
     Icon: Scale,
   },
 ];
+
+const TOOL_TO_RULE_ID: Partial<Record<ToolTab, RuleId>> = {
+  triage: "vita_scope",
+  "filing-status": "filing_status",
+  "refund-cutoff": "refund_deadlines",
+  spt: "spt_residency",
+  dependent: "dependent_qualifier",
+  "education-credits": "education_credits",
+  "aca-payback": "aca_ptc",
+  "w4-step3": "w4_withholding",
+  "ss-tax": "social_security",
+  "gig-schedule-c": "schedule_c_se",
+  "1099r": "pension_1099r",
+  obbba: "schedule_1a",
+  "balance-due-hardship": "hardship_fpl",
+  "post-filing-flags": "tax_court_post_filing",
+};
 
 function ToolsPageContent({ data }: { data: SiteShellData }) {
   const [activeTab, setActiveTab] = useState<ToolTab>(() => {
@@ -265,6 +282,20 @@ function ToolsPageContent({ data }: { data: SiteShellData }) {
               el.onbeforematch = () => activateTab(id);
             }}
           >
+            {TOOL_TO_RULE_ID[id] && (
+              <div className="tool-rule-bridge" role="region" aria-label="Unified rule engine links">
+                <span>
+                  Connected to the unified 18-rule statutory engine and Form 1040 Household Fact
+                  Graph.
+                </span>
+                <div className="tool-rule-bridge-links">
+                  <Link href={`/assistant/?mode=simulator&rule=${TOOL_TO_RULE_ID[id]}`}>
+                    Open rule proof tree
+                  </Link>
+                  <Link href="/assistant/?mode=simulator">Household graph</Link>
+                </div>
+              </div>
+            )}
             {node}
           </div>
         ))}

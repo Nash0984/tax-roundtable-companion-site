@@ -160,6 +160,9 @@ export function RulesDslWorkbench({ data }: { data: SiteShellData }) {
           </div>
         </div>
         <nav className="rule-sim-nav" aria-label="Built-in rules-as-code specs">
+          <span className="rule-sim-group-label">
+            Built-in templates ({templates.length})
+          </span>
           {templates.map((tpl) => {
             const active = activeTemplate?.id === tpl.id;
             return (

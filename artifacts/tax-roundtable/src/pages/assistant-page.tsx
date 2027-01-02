@@ -20,6 +20,16 @@ const VALID_RULE_IDS = new Set<RuleId>([
   "spt_residency",
   "hardship_fpl",
   "tax_court_post_filing",
+  "schedule_1a",
+  "schedule_c_se",
+  "education_credits",
+  "aca_ptc",
+  "pension_1099r",
+  "filing_status",
+  "dependent_qualifier",
+  "prwora_credits",
+  "refund_deadlines",
+  "w4_withholding",
 ]);
 
 function parseMode(raw: string | null): AssistantMode {
@@ -58,9 +68,10 @@ export function AssistantPage() {
               <Breadcrumbs trail={[{ label: "Home", href: "/" }, { label: "Tax law assistant" }]} />
               <h1>Tax law assistant</h1>
               <p className="lead">
-                Ask a cited tax-prep question, run cascading Household Fact Graph and Form 1040
-                estimates, test declarative rules-as-code, or redact notices and draft zero-PII
-                memos against live tax-year numbers. Not an official IRS service.
+                Ask a cited tax-prep question, run the 18-rule Household Fact Graph and full Form
+                1040 estimate, test declarative rules-as-code templates against live tax-year
+                numbers, or redact notices and draft zero-PII technical memos. Not an official IRS
+                service.
               </p>
               <p className="hint">{PERSONAL_DETAILS_GUIDANCE}</p>
               <div className="assistant-mode-tabs" role="tablist" aria-label="Assistant mode">

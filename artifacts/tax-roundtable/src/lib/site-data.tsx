@@ -486,7 +486,17 @@ export type RuleId =
   | "social_security"
   | "spt_residency"
   | "hardship_fpl"
-  | "tax_court_post_filing";
+  | "tax_court_post_filing"
+  | "schedule_1a"
+  | "schedule_c_se"
+  | "education_credits"
+  | "aca_ptc"
+  | "pension_1099r"
+  | "filing_status"
+  | "dependent_qualifier"
+  | "prwora_credits"
+  | "refund_deadlines"
+  | "w4_withholding";
 
 export type RuleVerdictStatus =
   | "determined_pass"
@@ -641,18 +651,61 @@ export interface HouseholdTaxEstimateData {
   ready: boolean;
   missingForEstimate: string[];
   grossEarnedAndOtherIncome: number | null;
+  scheduleCSe?: {
+    firstHalfMileageDeduction: number;
+    secondHalfMileageDeduction: number;
+    totalMileageDeduction: number;
+    totalExpenses: number;
+    netProfitOrLoss: number;
+    seTaxableEarnings: number;
+    totalSeTax: number;
+    halfSeDeduction: number;
+    inScope: boolean;
+    citation: string;
+  } | null;
+  pensionSimplified?: {
+    tableUsed: string;
+    expectedPayments: number;
+    monthlyTaxFree: number;
+    taxFreeThisYear: number;
+    taxableAmount: number;
+    citation: string;
+  } | null;
+  aboveTheLineDeductions?: number;
   estimatedAgi: number | null;
   standardDeduction: number | null;
   additionalAgeBlindDeduction: number;
+  schedule1a?: {
+    tips: number;
+    overtime: number;
+    carLoanInterest: number;
+    seniors: number;
+    total: number;
+    citation: string;
+  };
   schedule1aSeniorDeduction: number;
   totalDeductions: number | null;
   taxableIncome: number | null;
   ordinaryIncomeTax: number | null;
+  capitalGains?: {
+    preferentialIncome: number;
+    taxedAt0: number;
+    taxedAt15: number;
+    taxedAt20: number;
+    preferentialTax: number;
+    niitTax: number;
+    citation: string;
+  } | null;
+  totalIncomeTaxBeforeCredits?: number | null;
   marginalRate: number | null;
   effectiveRate: number | null;
   bracketSourceCitation: string;
   taxAfterNonrefundableCredits: number | null;
+  selfEmploymentAndNiitTax?: number;
+  excessAptcRepayment?: number;
+  totalTaxBeforePayments?: number | null;
   totalRefundableCredits: number | null;
+  totalPayments?: number;
   netTaxOrRefund: number | null;
   lines: {
     id: string;
@@ -679,6 +732,38 @@ export interface HouseholdTaxEstimateData {
     nonrefundableApplied: number | null;
     estimatedActc: number;
     phaseoutReduction: number;
+  } | null;
+  education?: {
+    mfsBlocked: boolean;
+    aotcEligible: boolean;
+    aotcTotal: number;
+    aotcRefundable: number;
+    aotcNonrefundable: number;
+    llcTotal: number;
+    recommended: "aotc" | "llc" | "none";
+    phaseoutFactor: number;
+    citation: string;
+  } | null;
+  saversCredit?: {
+    rate: number;
+    incomeLimit: number;
+    contributionConsidered: number;
+    nonrefundableCredit: number;
+    citation: string;
+  } | null;
+  cdcc?: {
+    rate: number;
+    qualifyingExpensesCap: number;
+    nonrefundableCredit: number;
+    citation: string;
+  } | null;
+  acaReconciliation?: {
+    threshold400Fpl: number;
+    percentOfFpl: number;
+    exceeds400Cliff: boolean;
+    dollarsOverCliff: number;
+    excessAptcRepayment: number;
+    citation: string;
   } | null;
 }
 

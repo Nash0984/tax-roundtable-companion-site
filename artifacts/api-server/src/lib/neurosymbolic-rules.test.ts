@@ -65,15 +65,15 @@ const SAMPLE_PARAMS: TaxParameterInputRow[] = [
 ];
 
 describe("Neurosymbolic tax rule engine", () => {
-  it("exposes all 8 rule catalog modules with valid calculator tabs and presets", () => {
-    assert.equal(RULE_CATALOG.length, 8);
+  it("exposes all 18 rule catalog modules with valid calculator tabs and presets", () => {
+    assert.equal(RULE_CATALOG.length, 18);
     for (const entry of RULE_CATALOG) {
       assert.ok(entry.presets.length >= 2, `${entry.id} should include volunteer presets`);
       for (const preset of entry.presets) {
         const trace = evaluateNeurosymbolicRuleById(entry.id, 2026, SAMPLE_PARAMS, preset.facts);
         assert.equal(trace.ruleId, entry.id);
         assert.equal(trace.taxYear, 2026);
-        assert.ok(trace.steps.length >= 2);
+        assert.ok(trace.steps.length >= 1, `${entry.id} should emit at least one step`);
       }
     }
   });

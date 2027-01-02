@@ -14,6 +14,12 @@ import {
   computeEitcAmount,
   computeTaxableSocialSecurity,
 } from "./tax-computation-engine";
+import {
+  detectExtendedRuleFromQuestion,
+  evaluateExtendedRuleById,
+  EXTENDED_RULE_CATALOG,
+  type ExtendedRuleId,
+} from "./extended-tax-rules";
 
 export type AssistantSourceScope =
   | "all"
@@ -30,7 +36,8 @@ export type RuleId =
   | "social_security"
   | "spt_residency"
   | "hardship_fpl"
-  | "tax_court_post_filing";
+  | "tax_court_post_filing"
+  | ExtendedRuleId;
 
 export type RuleVerdictStatus =
   | "determined_pass"
@@ -613,6 +620,7 @@ export const RULE_CATALOG: RuleCatalogEntry[] = [
       },
     ],
   },
+  ...EXTENDED_RULE_CATALOG,
 ];
 
 function findParam(
@@ -2413,6 +2421,8 @@ export function evaluateNeurosymbolicRuleById(
       return evaluateHardshipFpl(taxYear, params, facts, origins);
     case "tax_court_post_filing":
       return evaluateTaxCourtPostFiling(taxYear, params, facts, origins);
+    default:
+      return evaluateExtendedRuleById(ruleId, taxYear, params, facts, origins);
   }
 }
 
@@ -2562,7 +2572,7 @@ export function detectRuleAndFactsFromQuestion(question: string): {
   if (daysMatches.length >= 2) setFact("daysPriorYear1", daysMatches[1]!);
   if (daysMatches.length >= 3) setFact("daysPriorYear2", daysMatches[2]!);
 
-  // Rule routing precedence
+  // Rule routing precedence (existing 8 core rules + 10 extended tool-parity rules)
   let ruleId: RuleId | null = null;
   if (/\b(?:tax\s+court|s-case|small\s+tax\s+case|credit\s+ban|deficiency|notice\s+deadline)\b/i.test(lower)) {
     ruleId = "tax_court_post_filing";
@@ -2576,10 +2586,12 @@ export function detectRuleAndFactsFromQuestion(question: string): {
     ruleId = "eitc";
   } else if (/\b(?:child\s+tax\s+credit|\bctc\b|\bactc\b|other\s+dependents)\b/i.test(lower)) {
     ruleId = "ctc";
-  } else if (/\b(?:standard\s+deduction|senior\s+deduction|schedule\s+1-a)\b/i.test(lower)) {
+  } else if (/\b(?:standard\s+deduction|senior\s+deduction)\b/i.test(lower)) {
     ruleId = "standard_deduction";
   } else if (/\b(?:vita\s+(?:income|scope|limit)|free\s+file|schedule\s+c\s+(?:limit|expense|scope))\b/i.test(lower)) {
     ruleId = "vita_scope";
+  } else {
+    ruleId = detectExtendedRuleFromQuestion(lower);
   }
 
   return { ruleId, facts, origins };

@@ -1460,6 +1460,16 @@ export const RuleIdSchema = zod.enum([
   "spt_residency",
   "hardship_fpl",
   "tax_court_post_filing",
+  "schedule_1a",
+  "schedule_c_se",
+  "education_credits",
+  "aca_ptc",
+  "pension_1099r",
+  "filing_status",
+  "dependent_qualifier",
+  "prwora_credits",
+  "refund_deadlines",
+  "w4_withholding",
 ]);
 
 export const RuleEvaluationTraceSchema = zod.object({
